@@ -213,19 +213,19 @@
 .pw-rules li[data-ok='true'] { color: var(--ok); font-weight: 700; }
 .pw-rules li[data-ok='true']::before { content: '✓ '; }
 
-/* ───── v3.3.0: 국가별 접속자 ───── */
+/* ───── v3.3.1: 국가별 접속자 ───── */
 .scopebar { display: flex; justify-content: flex-start; margin-bottom: 8px; }
 .countrybar { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; }
 .countrybar .select { width: 100%; max-width: 360px; }
 .person .dist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
 
-/* v3.3.0: 비밀번호 표시 토글 */
+/* v3.3.1: 비밀번호 표시 토글 */
 .pw-wrap { position: relative; }
 .pw-wrap .input { padding-right: 46px; }
 .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; cursor: pointer; font-size: 18px; line-height: 1; color: var(--muted, #9aa); }
 .pw-eye:hover, .pw-eye:focus-visible { background: rgba(255,255,255,.08); outline: none; }
 
-/* ───── v3.3.0: 성별 표시 · 지도 상단 접속자 · 사진 아바타 ───── */
+/* ───── v3.3.1: 성별 표시 · 지도 상단 접속자 · 사진 아바타 ───── */
 .gender { display: inline-block; margin-left: 4px; font-size: 13px; font-weight: 800; line-height: 1; vertical-align: baseline; }
 .gender-m { color: #2563eb; }
 .gender-f { color: #e11d74; }
@@ -242,7 +242,7 @@
 .av-preview { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .av-preview small { max-width: 180px; text-align: center; }
 
-/* ───── v3.3.0: 인물 아바타 목록(남 20 / 여 20) ───── */
+/* ───── v3.3.1: 인물 아바타 목록(남 20 / 여 20) ───── */
 .av-editor { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: start; }
 .av-list { min-width: 0; display: grid; gap: 10px; }
 .av-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; max-height: 280px; overflow-y: auto; padding: 2px; }
@@ -260,3 +260,13 @@
 .av-pick .avatar { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
 .av-gallery { grid-template-columns: repeat(auto-fill, 62px); grid-auto-rows: 62px; justify-content: start; }
 .av-pick { width: 62px; height: 62px; aspect-ratio: auto; min-height: 0; }
+
+/* v3.3.1: 지도 위 접속자 라벨(기본 표시) */
+.map-pin-wrap { background: transparent; border: 0; }
+.map-pin { position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% + 5px)); display: flex; flex-direction: column; align-items: center; pointer-events: auto; cursor: pointer; }
+.pin-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--surface, #fff); border: 1px solid var(--line, #ddd); box-shadow: 0 1px 4px rgb(0 0 0 / 22%); border-radius: 999px; padding: 2px 8px 2px 2px; font-size: 11px; font-weight: 700; white-space: nowrap; color: var(--text, #222); }
+.pin-chip .gender { margin-left: 0; font-size: 12px; }
+.pin-name { max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+.pin-dot { width: 10px; height: 10px; margin-top: 2px; border-radius: 50%; background: #ff5a4f; border: 2px solid #fff; box-shadow: 0 0 2px rgb(0 0 0 / 40%); }
+.map-pin:hover .pin-chip { border-color: var(--brand, #ff5a4f); }
+.leaflet-marker-icon.map-pin-wrap:hover { z-index: 1000 !important; }

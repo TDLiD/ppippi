@@ -61,7 +61,7 @@ export async function mount(root) {
   let meMarker = null;
   let radiusCircle = null;
   let fitKey = '';
-  const popup = L.popup({ closeButton: true, offset: [0, -6] });
+  const popup = L.popup({ closeButton: true, offset: [0, -34] });
 
   // 지도에서 바로 "채팅 요청": 이 앱의 채팅은 상대가 수락해야 열리므로 요청 = 인사(wave)이며, 수락되면 채팅방이 열린다
   function popupNode(p) {
@@ -78,6 +78,14 @@ export async function mount(root) {
       h('p', { class: 'muted small', text: p.b || t('map.noBio') }),
       h('div', { class: 'map-popup-foot' }, h('span', { class: 'dist', text: formatDistance(p.dist) }), btn),
     );
+  }
+  // 기본 표시: 위치 위에 작은 라벨(프로필 이미지 + 닉네임 + 성별). 누르면 상세 카드(채팅 요청)
+  const pinSig = (p) => `${p.n}|${p.e}|${p.gd}`;
+  function pinIcon(p) {
+    const el = h('div', { class: 'map-pin' },
+      h('div', { class: 'pin-chip' }, avatarEl(p.e, 'avatar xs', p.uid), h('span', { class: 'pin-name', text: p.n || '' }), genderEl(p.gd)),
+      h('span', { class: 'pin-dot' }));
+    return L.divIcon({ html: el, className: 'map-pin-wrap', iconSize: [0, 0], iconAnchor: [0, 0] });
   }
   function openUser(uid) {
     const cur = store.get().nearby.find((x) => x.uid === uid);
@@ -117,11 +125,16 @@ export async function mount(root) {
       const pos = [p.lat + o.dy / 111320, p.lng + o.dx / (111320 * Math.cos((p.lat * Math.PI) / 180))];
       let m = markers.get(p.uid);
       if (!m) {
-        m = L.circleMarker(pos, { renderer: canvas, radius: 10, color: '#fff', weight: 2, fillColor: BRAND, fillOpacity: 0.95 });
+        m = L.marker(pos, { icon: pinIcon(p), keyboard: false, riseOnHover: true });
+        m._sig = pinSig(p);
         m.on('click', () => openUser(p.uid));
         m.addTo(map);
         markers.set(p.uid, m);
-      } else m.setLatLng(pos);
+      } else {
+        m.setLatLng(pos);
+        const sig = pinSig(p);
+        if (sig !== m._sig) { m._sig = sig; m.setIcon(pinIcon(p)); }
+      }
     }
     for (const [uid, m] of markers) if (!seen.has(uid)) { m.remove(); markers.delete(uid); }
 
@@ -170,29 +183,13 @@ export async function mount(root) {
   };
   paintBadge();
   const unsubBadge = store.subscribe(['radius', 'nearby', 'friendShares'], paintBadge);
-  // 상단 접속자 표시(작게): 가까운 순 최대 8명 — 아바타 + 닉네임 + 성별. 누르면 해당 위치로 이동해 카드를 연다
-  const strip = h('div', { class: 'map-strip', role: 'list', 'aria-label': t('map.online') });
-  let stripSig = '';
-  const paintStrip = () => {
-    const st = store.get();
-    const list = st.nearby.slice(0, 8);
-    const sig = list.map((u) => `${u.uid}|${u.n}|${u.e}|${u.gd}`).join('~');
-    if (sig === stripSig) return;
-    stripSig = sig;
-    strip.hidden = list.length === 0;
-    strip.replaceChildren(...list.map((u) => h('button', { type: 'button', class: 'strip-chip', role: 'listitem', dataset: { uid: u.uid }, onclick: () => openUser(u.uid) },
-      avatarEl(u.e, 'avatar xs', u.uid), h('span', { class: 'strip-name', text: u.n || '' }), genderEl(u.gd))));
-  };
-  paintStrip();
-  const unsubStrip = store.subscribe(['nearby'], paintStrip);
-  holder.append(badge, strip);
+  holder.append(badge);
 
   return {
     unmount() {
       dead = true;
       unsub();
       unsubBadge();
-      unsubStrip();
       clearInterval(ticker);
       markers.clear();
       friendMarkers.clear();
