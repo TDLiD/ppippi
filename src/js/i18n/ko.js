@@ -676,4 +676,7 @@ export const ko = {
   "wel.imgAlt": "ppippi — 내 주변 친구를 찾고 실제로 만나요",
   "wel.streetAlt": "밤거리에서 ppippi 지도로 가까운 친구를 발견하는 모습",
   "wel.streetCap": "가까운 곳의 새 친구, 지금 만나 보세요",
+  "wel.globeTitle": "글로벌 위치기반 친구 만들기",
+  "wel.globeSub": "어느 나라에서든 내 주변과 전 세계 친구를 한 지도에서 만나요",
+  "wel.globeAlt": "핀이 꽂힌 3D 지구본 — 전 세계 도시가 연결선으로 이어진 글로벌 위치기반 친구 만들기",
 };

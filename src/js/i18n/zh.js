@@ -676,4 +676,7 @@ export const zh = {
   "wel.imgAlt": "ppippi — 发现身边的朋友并真实见面",
   "wel.streetAlt": "在夜晚的街头用 ppippi 地图发现附近的朋友",
   "wel.streetCap": "现在就去认识你身边的新朋友",
+  "wel.globeTitle": "全球定位交友",
+  "wel.globeSub": "在同一张地图上认识身边的人和世界各地的朋友",
+  "wel.globeAlt": "插着图钉的3D地球仪 — 世界各城市相连的全球定位交友",
 };

@@ -676,4 +676,7 @@ export const en = {
   "wel.imgAlt": "ppippi — find friends nearby and meet in real life",
   "wel.streetAlt": "Finding a nearby friend with the ppippi map on a night street",
   "wel.streetCap": "Meet new friends close to you, right now",
+  "wel.globeTitle": "Global location-based friend making",
+  "wel.globeSub": "Meet people near you and friends around the world on one map",
+  "wel.globeAlt": "3D globe with pins — cities around the world linked together for global, location-based friend making",
 };

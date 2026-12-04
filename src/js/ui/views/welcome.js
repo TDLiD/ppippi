@@ -4,10 +4,12 @@ import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
 import { createProfileForm } from '../components/profile-form.js';
 import { t } from '../../i18n/index.js';
+import { createGlobe } from '../components/globe.js';
 import { validId, validEmail, passwordChecks } from '../../utils/validate.js';
 
 export function mount(root) {
   const s = store.get();
+  let globe = null;
   const wrap = h('section', { class: 'page welcome' });
 
   if (s.phase === 'boot') {
@@ -44,7 +46,11 @@ export function mount(root) {
     const street = h('figure', { class: 'street-img' },
       h('img', { src: 'assets/img/ppippi-street.webp', width: '1200', height: '655', alt: t('wel.streetAlt'), loading: 'lazy', decoding: 'async' }),
       h('figcaption', { text: t('wel.streetCap') }));
-    wrap.append(heroBlock, panel, features, street);
+    // 두 이미지 사이: 글로벌 위치기반 친구만들기를 나타내는 3D 지구본(핀 + 연결선)
+    const globeFig = h('figure', { class: 'globe-fig', role: 'img', 'aria-label': t('wel.globeAlt') },
+      h('figcaption', null, h('strong', { text: t('wel.globeTitle') }), h('small', { text: t('wel.globeSub') })));
+    wrap.append(heroBlock, panel, features, globeFig, street);
+    globe = createGlobe(globeFig);
 
     const field = (id, label, attrs = {}) => {
       const input = h('input', { class: 'input', id, ...attrs });
@@ -181,5 +187,5 @@ export function mount(root) {
     go('home');
   }
   root.append(wrap);
-  return { unmount() {} };
+  return { unmount() { globe?.destroy(); globe = null; } };
 }

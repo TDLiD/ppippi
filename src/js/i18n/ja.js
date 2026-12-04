@@ -676,4 +676,7 @@ export const ja = {
   "wel.imgAlt": "ppippi — 近くの友だちを見つけて実際に会おう",
   "wel.streetAlt": "夜の街で ppippi の地図を使って近くの友だちを見つける様子",
   "wel.streetCap": "近くの新しい友だちに、今すぐ会いに行こう",
+  "wel.globeTitle": "グローバル位置情報フレンドづくり",
+  "wel.globeSub": "近くの人も世界中の友だちも、ひとつの地図で出会おう",
+  "wel.globeAlt": "ピンが刺さった3D地球儀 — 世界の都市がつながるグローバル位置情報フレンドづくり",
 };
