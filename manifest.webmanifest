@@ -1,0 +1,15 @@
+{
+  "name": "ppippi · 내 근처 친구 만들기",
+  "short_name": "ppippi",
+  "description": "내 근처에서 새 친구를 만나는 위치 기반 친구 만들기",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff8f5",
+  "theme_color": "#ff5a4f",
+  "lang": "ko",
+  "icons": [
+    { "src": "assets/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

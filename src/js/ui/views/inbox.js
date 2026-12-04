@@ -1,0 +1,108 @@
+// 받은 인사 + 채팅 목록
+import { h, reconcile, setText } from '../../utils/dom.js';
+import { store } from '../../core/state.js';
+import { actions } from '../../core/actions.js';
+import { formatAgo } from '../../utils/geo.js';
+import { rafOnce } from '../../utils/throttle.js';
+import { t } from '../../i18n/index.js';
+import { setAvatar } from '../avatar.js';
+
+export function mount(root) {
+  let tab = 'waves';
+  const waveCache = new Map();
+  const chatCache = new Map();
+
+  const tabWaves = h('button', { type: 'button', class: 'seg', role: 'tab', dataset: { tab: 'waves' } });
+  const tabChats = h('button', { type: 'button', class: 'seg', role: 'tab', dataset: { tab: 'chats' } });
+  const waveList = h('div', { class: 'list' });
+  const chatList = h('div', { class: 'list' });
+  const waveEmpty = h('div', { class: 'empty', text: t('inbox.waveEmpty') });
+  const chatEmpty = h('div', { class: 'empty', text: t('inbox.chatEmpty') });
+
+  root.append(
+    h('section', { class: 'page' },
+      h('div', { class: 'toolbar' }, h('div', { class: 'segmented', role: 'tablist' }, tabWaves, tabChats)),
+      waveList, waveEmpty, chatList, chatEmpty,
+    ),
+  );
+
+  function createWave() {
+    const avatar = h('div', { class: 'avatar', 'aria-hidden': 'true' });
+    const name = h('strong');
+    const sub = h('span', { class: 'muted small' });
+    const accept = h('button', { class: 'btn btn-primary btn-sm', type: 'button', dataset: { act: 'accept' }, text: t('friends.accept') });
+    const decline = h('button', { class: 'btn btn-plain btn-sm', type: 'button', dataset: { act: 'decline' }, text: t('friends.decline') });
+    const el = h('article', { class: 'card row' }, avatar, h('div', { class: 'row-main' }, name, sub), h('div', { class: 'row-actions' }, accept, decline));
+    el._r = { avatar, name, sub };
+    return el;
+  }
+  function updateWave(el, w) {
+    el.dataset.from = w.from;
+    setAvatar(el._r.avatar, w.e);
+    setText(el._r.name, w.n || '');
+    setText(el._r.sub, t('inbox.waved', { ago: formatAgo(w.t) }));
+  }
+
+  function createChat() {
+    const avatar = h('div', { class: 'avatar', 'aria-hidden': 'true' });
+    const name = h('strong');
+    const time = h('span', { class: 'muted small' });
+    const last = h('p', { class: 'muted ellipsis' });
+    const el = h('a', { class: 'card row link' }, avatar, h('div', { class: 'row-main' }, h('div', { class: 'row-top' }, name, time), last));
+    el._r = { avatar, name, time, last };
+    return el;
+  }
+  function updateChat(el, c) {
+    el.href = `#/chat/${encodeURIComponent(c.id)}`;
+    setAvatar(el._r.avatar, c.e);
+    setText(el._r.name, c.n || '');
+    setText(el._r.time, c.t ? formatAgo(c.t) : '');
+    setText(el._r.last, c.l || t('inbox.start'));
+  }
+
+  const render = rafOnce(() => {
+    const s = store.get();
+    setText(tabWaves, t('inbox.tabWaves', { n: s.waves.length }));
+    setText(tabChats, t('inbox.tabChats', { n: s.chats.length }));
+    tabWaves.setAttribute('aria-selected', String(tab === 'waves'));
+    tabChats.setAttribute('aria-selected', String(tab === 'chats'));
+    tabWaves.setAttribute('aria-checked', String(tab === 'waves'));
+    tabChats.setAttribute('aria-checked', String(tab === 'chats'));
+
+    waveList.hidden = tab !== 'waves';
+    waveEmpty.hidden = !(tab === 'waves' && s.waves.length === 0);
+    chatList.hidden = tab !== 'chats';
+    chatEmpty.hidden = !(tab === 'chats' && s.chats.length === 0);
+
+    if (tab === 'waves') reconcile(waveList, s.waves, { key: (w) => w.from, create: (w) => { const el = createWave(); updateWave(el, w); return el; }, update: updateWave }, waveCache);
+    else reconcile(chatList, s.chats, { key: (c) => c.id, create: (c) => { const el = createChat(); updateChat(el, c); return el; }, update: updateChat }, chatCache);
+  });
+
+  const onClick = async (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.tab) { tab = t.dataset.tab; render(); return; }
+    const row = t.closest('[data-from]');
+    if (!row) return;
+    const w = store.get().waves.find((x) => x.from === row.dataset.from);
+    if (!w) return;
+    if (t.dataset.act === 'accept') {
+      t.disabled = true;
+      const id = await actions.acceptWave(w);
+      if (id) location.hash = `#/chat/${encodeURIComponent(id)}`;
+      else t.disabled = false;
+    } else if (t.dataset.act === 'decline') actions.declineWave(w);
+  };
+  root.addEventListener('click', onClick);
+  const unsub = store.subscribe(['waves', 'chats'], render);
+  const tick = setInterval(render, 30000);
+
+  // 인사가 있으면 인사 탭, 없고 채팅이 있으면 채팅 탭으로 시작
+  const s0 = store.get();
+  tab = s0.waves.length === 0 && s0.chats.length > 0 ? 'chats' : 'waves';
+  render();
+
+  return {
+    unmount() { root.removeEventListener('click', onClick); unsub(); clearInterval(tick); waveCache.clear(); chatCache.clear(); },
+  };
+}

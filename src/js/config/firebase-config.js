@@ -1,0 +1,17 @@
+// Firebase 콘솔 → 프로젝트 설정 → 일반 → "내 앱(웹)"의 firebaseConfig 값을 붙여 넣으세요.
+// 웹 API 키는 비밀 값이 아닙니다(보안은 firebase/database.rules.json 이 담당).
+// 값이 비어 있으면 앱은 자동으로 "데모 모드"(가상 사용자)로 동작합니다.
+//
+// databaseURL 예) https://<프로젝트ID>-default-rtdb.asia-southeast1.firebasedatabase.app
+//   → 인도네시아/한국 사용자가 대상이면 DB 리전을 asia-southeast1(싱가포르)로 만드는 것을 권장.
+export const firebaseConfig = {
+  apiKey: 'AIzaSyBzfLAbXUN7d8MyJww2PpaMg58ckNj9lEY',
+  authDomain: 'ppippi-b67b0.firebaseapp.com',
+  databaseURL: 'https://ppippi-b67b0-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'ppippi-b67b0',
+  appId: '1:767734553847:web:b676247d945512720607f2',
+};
+
+export function isFirebaseConfigured() {
+  return Boolean(firebaseConfig.apiKey && firebaseConfig.databaseURL && firebaseConfig.projectId);
+}

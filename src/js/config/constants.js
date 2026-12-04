@@ -1,0 +1,132 @@
+// 튜닝 가능한 모든 상수는 여기 한 곳에 모은다. (CPU/메모리/네트워크 예산의 근거)
+
+export const GEO = {
+  STORE_PRECISION: 6, // 서버에 저장하는 geohash 길이: ≈1.2km × 0.6km 격자 (정확한 좌표는 저장 안 함)
+  PER_CELL_LIMIT: 60, // 격자(prefix) 하나당 최대 읽기 수 → 쿼리 1회 최악 9 × 60 = 540건
+};
+
+export const RADII_M = [1000, 3000, 5000, 10000, 20000];
+export const DEFAULT_RADIUS_M = 5000;
+
+export const LIMITS = {
+  MAX_RESULTS: 60, // 화면/메모리에 올리는 최대 사용자 수
+  STALE_MS: 15 * 60 * 1000, // 이보다 오래 갱신 없는 위치는 숨김
+  NAME_MAX: 20,
+  BIO_MAX: 80,
+  MSG_MAX: 500,
+  MAX_INTERESTS: 5,
+  CHAT_HISTORY: 50, // 채팅방 진입 시 불러오는 메시지 수
+  CHAT_DOM_MAX: 200, // 채팅 DOM 노드 상한(오래된 것부터 제거)
+  WAVE_COOLDOWN_MS: 10 * 60 * 1000, // 같은 상대에게 다시 인사 가능한 간격 (Rules와 동일해야 함)
+  MAP_MARKERS_MAX: 60,
+};
+
+export const POLL = {
+  BASE_MS: 30 * 1000, // 근처 목록 폴링 주기 (리스너 대신 폴링 → 대역폭/메모리 절약)
+  MAX_MS: 4 * 60 * 1000, // 실패 시 지수 백오프 상한
+  MANUAL_MIN_MS: 3000, // 수동 새로고침 최소 간격
+  RADIUS_DEBOUNCE_MS: 350,
+  MOVE_DEBOUNCE_MS: 2000,
+};
+
+export const LOC = {
+  MIN_MOVE_M: 150, // 이보다 적게 움직이면 위치 변경으로 보지 않음
+  MAX_SILENCE_MS: 120 * 1000,
+  CELL_SLACK_M: 700, // 격자 중심 기준 거리의 오차 허용치 (p6 격자 반대각선의 절반)
+};
+
+export const PRESENCE = {
+  MIN_INTERVAL_MS: 60 * 1000, // 이동으로 인한 위치 업로드 최소 간격
+  HEARTBEAT_MS: 4 * 60 * 1000, // 가만히 있어도 이 주기로 생존 신호
+};
+
+export const PRESETS = [
+  { id: 'jakarta', name: 'Jakarta', lat: -6.2088, lng: 106.8456 },
+  // 자카르타 광역권/동네(대략적인 중심점. 실제 주소가 아님 — 근처 발견 기준 위치로만 사용)
+  { id: 'scbd', name: 'SCBD', lat: -6.2245, lng: 106.8095 },
+  { id: 'sudirman', name: 'Sudirman', lat: -6.2150, lng: 106.8200 },
+  { id: 'kuningan', name: 'Kuningan', lat: -6.2300, lng: 106.8330 },
+  { id: 'senopati', name: 'Senopati', lat: -6.2300, lng: 106.8070 },
+  { id: 'kemang', name: 'Kemang', lat: -6.2615, lng: 106.8140 },
+  { id: 'blokm', name: 'Blok M', lat: -6.2442, lng: 106.7986 },
+  { id: 'menteng', name: 'Menteng', lat: -6.1960, lng: 106.8300 },
+  { id: 'kelapagading', name: 'Kelapa Gading', lat: -6.1575, lng: 106.9055 },
+  { id: 'pik', name: 'PIK', lat: -6.1100, lng: 106.7400 },
+  { id: 'cibubur', name: 'Cibubur', lat: -6.3700, lng: 106.8950 },
+  { id: 'tangerang', name: 'Tangerang', lat: -6.1783, lng: 106.6319 },
+  { id: 'bekasi', name: 'Bekasi', lat: -6.2383, lng: 106.9756 },
+  { id: 'depok', name: 'Depok', lat: -6.4025, lng: 106.7942 },
+  { id: 'bogor', name: 'Bogor', lat: -6.5950, lng: 106.8166 },
+  { id: 'bandung', name: 'Bandung', lat: -6.9175, lng: 107.6191 },
+  { id: 'seoul', name: 'Seoul', lat: 37.5665, lng: 126.978 },
+  { id: 'busan', name: 'Busan', lat: 35.1796, lng: 129.0756 },
+];
+
+export const EMOJIS = ['😀', '😎', '🥰', '🤓', '🦊', '🐱', '🐼', '🐯', '🦄', '🌸', '🔥', '🍀', '🐧', '🐶', '🐰', '🦁', '🐨', '🐸', '🍉', '🌈', '⭐', '🎧', '☕', '🎲'];
+
+export const INTERESTS = [
+  { id: 'cafe', label: '카페', icon: '☕' },
+  { id: 'run', label: '러닝', icon: '🏃' },
+  { id: 'hike', label: '등산', icon: '🥾' },
+  { id: 'food', label: '맛집', icon: '🍜' },
+  { id: 'board', label: '보드게임', icon: '🎲' },
+  { id: 'movie', label: '영화', icon: '🎬' },
+  { id: 'music', label: '음악', icon: '🎧' },
+  { id: 'book', label: '독서', icon: '📚' },
+  { id: 'photo', label: '사진', icon: '📷' },
+  { id: 'gym', label: '운동', icon: '🏋️' },
+  { id: 'travel', label: '여행', icon: '✈️' },
+  { id: 'lang', label: '언어교환', icon: '💬' },
+  { id: 'pet', label: '반려동물', icon: '🐶' },
+  { id: 'game', label: '게임', icon: '🎮' },
+  { id: 'cook', label: '요리', icon: '🍳' },
+  { id: 'art', label: '그림', icon: '🎨' },
+];
+export const INTEREST_BY_ID = Object.fromEntries(INTERESTS.map((x) => [x.id, x]));
+
+export const REPORT_REASONS = ['spam', 'profile', 'harass', 'scam', 'other']; // 서버에는 이 id 가 저장된다(언어 무관). 라벨은 i18n rr.*
+
+// ───── v2: 위치 공유 ─────
+// 기간 키 → 지속시간(ms). 'until' = 중지할 때까지(x = -1). 규칙의 최대값(8시간+1분)과 맞춰야 한다.
+export const SHARE_DURATIONS = {
+  '15m': 15 * 60 * 1000,
+  '1h': 60 * 60 * 1000,
+  '8h': 8 * 60 * 60 * 1000,
+  until: -1,
+};
+export const SHARE = {
+  MIN_INTERVAL_MS: 10 * 1000, // 서버 쓰기 최소 간격
+  HEARTBEAT_MS: 60 * 1000, // 가만히 있어도 이 주기로 갱신(신선도 유지)
+  MIN_MOVE_M: 25, // 이만큼 움직여야 즉시 갱신
+  LIVE_MS: 2 * 60 * 1000, // 이내 → live
+  RECENT_MS: 15 * 60 * 1000, // 이내 → recent, 초과 → last known
+};
+export const FRIEND_LIMITS = { MAX_FRIENDS: 200, USERNAME_RE: /^[a-z0-9_]{3,20}$/ };
+
+// ───── v3: 호환성 추천 / 프로필 확장 ─────
+export const LANGUAGES = [
+  { id: 'id', label: 'Bahasa Indonesia' },
+  { id: 'en', label: 'English' },
+  { id: 'ko', label: '한국어' },
+  { id: 'ja', label: '日本語' },
+  { id: 'zh', label: '中文' },
+];
+// 사용자가 자발적으로, 만료 시간과 함께 공개하는 활동 상태. open=true 는 "만날 의향이 있음"
+export const STATUSES = [
+  { id: 'avail', icon: '🙋', open: true },
+  { id: 'coffee', icon: '☕', open: true },
+  { id: 'dinner', icon: '🍽️', open: true },
+  { id: 'explore', icon: '🧭', open: true },
+  { id: 'shop', icon: '🛍️', open: true },
+  { id: 'sport', icon: '🏃', open: true },
+  { id: 'travel', icon: '✈️', open: true },
+  { id: 'work', icon: '💻', open: false },
+  { id: 'relax', icon: '🛋️', open: false },
+  { id: 'na', icon: '⛔', open: false },
+];
+export const STATUS_BY_ID = Object.fromEntries(STATUSES.map((x) => [x.id, x]));
+export const STATUS_DURATIONS = { '1h': 3600000, '4h': 4 * 3600000, '24h': 24 * 3600000 };
+export const MAX_LANGS = 5;
+// 초기 가중치(설정 가능). 데이터가 없는 항목은 제외하고 남은 가중치로 정규화한다.
+export const COMPAT_WEIGHTS = { interests: 30, activity: 20, mutual: 15, language: 10, social: 15, distance: 10 };
+export const SORTS = ['closest', 'recommended', 'interests', 'recent'];

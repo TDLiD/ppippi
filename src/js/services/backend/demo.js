@@ -1,0 +1,249 @@
+// 데모 백엔드: Firebase 설정 없이도 전체 흐름(로그인→근처→인사→채팅)을 체험/테스트할 수 있다.
+// 실제 백엔드와 같은 인터페이스 + 같은 geohash prefix 쿼리 경로(coverPrefixes)를 사용하므로
+// 반경/격자 로직과 성능(?demo=500 같은 부하 시나리오)을 그대로 검증할 수 있다.
+
+import { GEO, INTERESTS, EMOJIS } from '../../config/constants.js';
+import { coverPrefixes, encode } from '../../utils/geohash.js';
+import { pairId } from '../../utils/geo.js';
+import { sleep } from '../../utils/throttle.js';
+import { load, save, remove } from '../../utils/storage.js';
+import { t } from '../../i18n/index.js';
+import { randomAvatarCode } from '../../ui/avatar.js';
+
+const NAMES = ['민지', 'Dewi', 'Budi', '지호', 'Sari', 'Raka', '서연', 'Putri', 'Adi', '하준', 'Nadia', 'Rizky', '유나', 'Agus', 'Maya', '도윤', 'Lina', 'Fajar', '수아', 'Kevin'];
+const BIOS = [
+  '주말에 같이 카페 갈 친구 구해요 ☕',
+  '러닝 크루 찾는 중! 아침형 인간',
+  'Hobi fotografi, ngobrol santai yuk',
+  '언어교환 환영해요 (한국어 ↔ Bahasa)',
+  '맛집 탐방이 취미예요 🍜',
+  '새로 이사 와서 동네 친구가 필요해요',
+  'Suka main board game bareng',
+  '조용한 산책 좋아해요',
+  '영화 얘기 같이 해요 🎬',
+  '운동 메이트 구합니다 💪',
+];
+const GREETINGS = ['안녕하세요! 인사 반가워요 😊', 'Halo! Senang bertemu denganmu 👋', '반가워요~ 이 근처 사세요?'];
+const REPLIES = ['좋아요! 😄', '오 저도요!', 'Boleh banget!', '주말에 시간 괜찮으세요?', '그 근처 좋은 카페 알아요 ☕', 'ㅎㅎ 맞아요', '다음에 같이 가요!'];
+
+function mulberry32(a) {
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function createDemoBackend({ count = 24 } = {}) {
+  const rnd = mulberry32(20261204);
+  const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+  const authCbs = new Set();
+  const waveCbs = new Set();
+  const chatCbs = new Set();
+  const blockCbs = new Set();
+  const msgCbs = new Map(); // chatId → Set<cb>
+
+  let user = null;
+  let fakes = null;
+  const waves = [];
+  const chats = new Map();
+  const messages = new Map();
+  const blocks = new Set();
+  let seq = 0;
+  const shared = { last: null, cleared: 0 };
+  // v2 (메모리 전용 — 데모에는 실제 다른 사용자가 없다. 상대 쪽 동작은 _test 훅으로만 주입한다)
+  const usernames = new Map(); // name → uid
+  const incoming = new Map(); // from → {n,e,t}
+  const outgoing = new Map(); // to → {n,e,t}
+  const friends = new Map(); // uid → {n,e,t,f}
+  const shareCbs = new Map(); // owner → Set<cb>
+  const shareData = new Map(); // owner → node
+  const reqCbs = new Set();
+  const friendCbs = new Set();
+  const emitReqs = () => reqCbs.forEach((f) => f([...incoming].map(([from, v]) => ({ from, ...v }))));
+  const emitFriends = () => friendCbs.forEach((f) => f([...friends].map(([uid, v]) => ({ uid, ...v }))));
+  const emitShare = (owner) => shareCbs.get(owner)?.forEach((f) => f(shareData.get(owner) ?? null));
+
+  const emitWaves = () => waveCbs.forEach((f) => f([...waves].sort((a, b) => b.t - a.t)));
+  const emitChats = () => chatCbs.forEach((f) => f([...chats.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.t - a.t)));
+  const emitBlocks = () => blockCbs.forEach((f) => f([...blocks]));
+
+  function ensureFakes(lat, lng) {
+    if (fakes) return;
+    fakes = [];
+    const spread = Math.min(19000, 3000 + count * 40);
+    for (let i = 0; i < count; i++) {
+      const dist = 250 + Math.sqrt(rnd()) * spread;
+      const ang = rnd() * Math.PI * 2;
+      const dLat = (dist * Math.cos(ang)) / 111320;
+      const dLng = (dist * Math.sin(ang)) / (111320 * Math.cos((lat * Math.PI) / 180));
+      const picks = [...INTERESTS].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((x) => x.id);
+      fakes.push({ uid: `demo-${i}`, g: encode(lat + dLat, lng + dLng, GEO.STORE_PRECISION), n: pick(NAMES), e: randomAvatarCode(rnd), b: pick(BIOS), i: picks.join(','), l: [pick(['id', 'en', 'ko']), pick(['en', 'ja'])].filter((x, k, a) => a.indexOf(x) === k).join(',') });
+    }
+  }
+
+  function pushMessage(chatId, m) {
+    const list = messages.get(chatId) ?? [];
+    list.push(m);
+    messages.set(chatId, list);
+    const c = chats.get(chatId);
+    if (c) { c.l = m.x.slice(0, 40); c.t = m.t; }
+    msgCbs.get(chatId)?.forEach((f) => f(m));
+    emitChats();
+  }
+
+  function fakeSays(chatId, text, delay) {
+    const fakeUid = chatId.split('_').find((x) => x.startsWith('demo-'));
+    setTimeout(() => { if (chats.has(chatId)) pushMessage(chatId, { id: `m${++seq}`, u: fakeUid, x: text, t: Date.now() }); }, delay);
+  }
+
+  function openChat(me, peer) {
+    const id = pairId(me.uid, peer.uid);
+    if (!chats.has(id)) chats.set(id, { w: peer.uid, n: peer.n, e: peer.e, l: '', t: Date.now() });
+    emitChats();
+    return id;
+  }
+
+  return {
+    kind: 'demo',
+
+    onAuth(cb) {
+      authCbs.add(cb);
+      queueMicrotask(() => cb(load('demo.signedIn') ? user ?? (user = { uid: 'demo-me', name: '', anonymous: true }) : null));
+      return () => authCbs.delete(cb);
+    },
+    async signInGoogle() { return this.signInGuest(); },
+    async signInGuest() {
+      user = { uid: 'demo-me', name: '', anonymous: true };
+      save('demo.signedIn', true);
+      authCbs.forEach((f) => f(user));
+    },
+    async signOut() {
+      user = null;
+      remove('demo.signedIn');
+      authCbs.forEach((f) => f(null));
+    },
+
+    async getMyProfile() { await sleep(40); return load('demo.profile'); },
+    async saveProfile(uid, p) { const old = load('demo.profile') ?? {}; save('demo.profile', { ...p, ...(old.u ? { u: old.u } : {}) }); },
+    async deleteMyData() { remove('demo.profile'); remove('demo.signedIn'); user = null; waves.length = 0; chats.clear(); messages.clear(); authCbs.forEach((f) => f(null)); },
+
+    async publishLocation() { /* 데모: 서버 저장 없음 */ },
+    async removeLocation() {},
+    async queryNearby(lat, lng, radius) {
+      ensureFakes(lat, lng);
+      await sleep(60 + rnd() * 120); // 네트워크 지연 흉내
+      const { prefixes } = coverPrefixes(lat, lng, radius);
+      const per = new Map();
+      const out = [];
+      for (const f of fakes) {
+        const hit = prefixes.find((p) => f.g.startsWith(p));
+        if (!hit) continue;
+        const c = (per.get(hit) ?? 0) + 1;
+        if (c > GEO.PER_CELL_LIMIT) continue; // 실제 쿼리의 limitToFirst 와 동일한 상한
+        per.set(hit, c);
+        out.push({ uid: f.uid, g: f.g, t: Date.now() - Math.floor(rnd() * 120000), n: f.n, e: f.e, b: f.b, i: f.i, l: f.l });
+      }
+      return out;
+    },
+
+    async sendWave(toUid, fromUid, card) {
+      if (toUid.startsWith('demo-')) {
+        const peer = fakes?.find((f) => f.uid === toUid);
+        if (peer) {
+          setTimeout(() => { // 상대가 잠시 후 수락하고 먼저 말을 건다
+            const id = openChat({ uid: fromUid, ...card }, peer);
+            fakeSays(id, pick(GREETINGS), 1200);
+          }, 1800);
+        }
+      }
+    },
+    onWaves(uid, cb) {
+      waveCbs.add(cb);
+      cb([...waves]);
+      if (!waves.length && fakes === null) {
+        setTimeout(() => { // 처음 한 번, 근처 누군가가 먼저 인사를 보내온다
+          const f = fakes?.[3] ?? { uid: 'demo-3', n: pick(NAMES), e: randomAvatarCode(rnd) };
+          if (!waves.some((w) => w.from === f.uid)) { waves.push({ from: f.uid, n: f.n, e: f.e, t: Date.now() }); emitWaves(); }
+        }, 5000);
+      }
+      return () => waveCbs.delete(cb);
+    },
+    async declineWave(meUid, fromUid) {
+      const i = waves.findIndex((w) => w.from === fromUid);
+      if (i >= 0) waves.splice(i, 1);
+      emitWaves();
+    },
+    async acceptWave(me, from) {
+      const i = waves.findIndex((w) => w.from === from.uid);
+      if (i >= 0) waves.splice(i, 1);
+      emitWaves();
+      const id = openChat(me, from);
+      fakeSays(id, pick(GREETINGS), 900);
+      return id;
+    },
+
+    onChats(uid, cb) {
+      chatCbs.add(cb);
+      cb([...chats.entries()].map(([id, v]) => ({ id, ...v })));
+      return () => chatCbs.delete(cb);
+    },
+    onMessages(chatId, cb) {
+      const set = msgCbs.get(chatId) ?? new Set();
+      set.add(cb);
+      msgCbs.set(chatId, set);
+      (messages.get(chatId) ?? []).forEach(cb);
+      return () => set.delete(cb);
+    },
+    async sendMessage(chatId, uid, text) {
+      pushMessage(chatId, { id: `m${++seq}`, u: uid, x: text, t: Date.now() });
+      fakeSays(chatId, pick(REPLIES), 1200 + rnd() * 1200);
+    },
+
+    // ───── v2 (데모) ─────
+    async claimUsername(uid, name, prev) {
+      if (usernames.has(name) && usernames.get(name) !== uid) throw new Error(t('pf.nameTaken'));
+      if (prev) usernames.delete(prev);
+      usernames.set(name, uid);
+      const p = load('demo.profile') ?? {};
+      save('demo.profile', { ...p, u: name });
+    },
+    async findByUsername(name) {
+      const uid = usernames.get(name);
+      return uid ? { uid, n: name, e: '🙂', u: name } : null;
+    },
+    onFriendRequests(uid, cb) { reqCbs.add(cb); cb([...incoming].map(([from, v]) => ({ from, ...v }))); return () => reqCbs.delete(cb); },
+    onFriends(uid, cb) { friendCbs.add(cb); cb([...friends].map(([u, v]) => ({ uid: u, ...v }))); return () => friendCbs.delete(cb); },
+    async sendFriendRequest(toUid, fromUid, card) { outgoing.set(toUid, { n: card.n, e: card.e, t: Date.now() }); },
+    async cancelFriendRequest(toUid) { outgoing.delete(toUid); },
+    async declineFriendRequest(meUid, fromUid) { incoming.delete(fromUid); emitReqs(); },
+    async acceptFriendRequest(me, from) { incoming.delete(from.uid); friends.set(from.uid, { n: from.n, e: from.e, t: Date.now() }); emitReqs(); emitFriends(); },
+    async removeFriend(meUid, friendUid) { friends.delete(friendUid); shareData.delete(friendUid); emitFriends(); emitShare(friendUid); },
+    async setFavorite(meUid, friendUid, fav) { const f = friends.get(friendUid); if (f) { f.f = Boolean(fav); emitFriends(); } },
+    async publishShares(ownerUid, viewerUids, pos, x) { shared.last = { viewerUids: [...viewerUids], pos: { ...pos }, x, t: Date.now() }; },
+    async clearShares(ownerUid, viewerUids) { shared.last = null; shared.cleared = (shared.cleared ?? 0) + 1; },
+    onShare(viewerUid, ownerUid, cb) {
+      const set = shareCbs.get(ownerUid) ?? new Set();
+      set.add(cb); shareCbs.set(ownerUid, set);
+      cb(shareData.get(ownerUid) ?? null);
+      return () => set.delete(cb);
+    },
+    async saveShareState(uid, st) { save('demo.shareState', st); },
+    async getShareState() { return load('demo.shareState'); },
+
+    // 테스트/개발 전용: 상대방 쪽에서 일어나는 일을 주입한다 (앱 화면에서는 호출되지 않음)
+    _test: {
+      incomingRequest(uid, n, e = '🙂') { incoming.set(uid, { n, e, t: Date.now() }); emitReqs(); },
+      acceptOutgoing(uid) { const o = outgoing.get(uid); if (!o) return false; outgoing.delete(uid); friends.set(uid, { ...o, t: Date.now() }); emitFriends(); return true; },
+      setFriendShare(uid, node) { shareData.set(uid, node); emitShare(uid); },
+      get lastShare() { return shared.last; },
+      get cleared() { return shared.cleared ?? 0; },
+      get outgoing() { return [...outgoing.keys()]; },
+    },
+
+    onBlocks(uid, cb) { blockCbs.add(cb); cb([...blocks]); return () => blockCbs.delete(cb); },
+    async block(uid, target) { blocks.add(target); emitBlocks(); const i = waves.findIndex((w) => w.from === target); if (i >= 0) { waves.splice(i, 1); emitWaves(); } },
+    async report() {},
+  };
+}

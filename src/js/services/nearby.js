@@ -1,0 +1,164 @@
+// 근처 사용자 엔진 — 이 앱의 CPU/메모리/네트워크 비용이 결정되는 곳.
+//
+// 설계 원칙
+//  1. 실시간 리스너 대신 "폴링 + 1회성 get": 리스너 9개를 상시 유지하지 않는다(메모리·대역폭 절약).
+//  2. 탭이 숨겨지면 폴링 중단, 보이면 즉시 1회 갱신. 실패 시 지수 백오프 + 지터.
+//  3. 동시 요청 금지(in-flight guard) + 오래된 응답 폐기(reqId).
+//  4. 결과는 거리순 상위 MAX_RESULTS 만 유지. 목록이 실제로 바뀐 때만 store 를 갱신(불필요한 렌더 차단).
+//  5. 프로필 카드 정보(n,e,b,i)는 위치 노드에 비정규화해 둠 → 사용자 N명당 추가 읽기 N번(N+1) 제거.
+
+import { LIMITS, LOC, POLL } from '../config/constants.js';
+import { decodeCenter } from '../utils/geohash.js';
+import { haversine } from '../utils/geo.js';
+import { debounce } from '../utils/throttle.js';
+import { compatibility, diversify } from './compat.js';
+import { passesFilters } from './filters.js';
+import { t } from '../i18n/index.js';
+
+export function createNearbyEngine({ backend, store }) {
+  let running = false;
+  let timer = null;
+  let inflight = false;
+  let again = false;
+  let reqId = 0;
+  let failures = 0;
+  let lastSig = '';
+  let lastManualAt = 0;
+  let lastRows = []; // 마지막으로 받은 원본 행 — 정렬/프로필 변경 시 재조회 없이 다시 계산
+  let hadMe = false;
+  const unsubs = [];
+
+  const metrics = { lastQueryMs: 0, lastRows: 0, queries: 0 };
+
+  const now0 = () => Date.now();
+
+  /** 원본 행 → 화면용 목록(거리·호환성 점수·정렬). 네트워크 없이 호출 가능 */
+  function build(now) {
+    const cur = store.get();
+    if (!cur.me || !cur.user) return;
+    const blocked = new Set(cur.blocked);
+    const maxD = cur.radius + LOC.CELL_SLACK_M;
+    const myCard = { i: cur.profile?.i, l: cur.profile?.l, s: cur.profile?.s, sx: cur.profile?.sx };
+    let list = [];
+    for (const r of lastRows) {
+      if (r.uid === cur.user.uid || blocked.has(r.uid)) continue;
+      if (now - r.t > LIMITS.STALE_MS) continue;
+      const c = decodeCenter(r.g);
+      const dist = haversine(cur.me.lat, cur.me.lng, c.lat, c.lng);
+      if (dist > maxD) continue;
+      const u = { uid: r.uid, g: r.g, t: r.t, lat: c.lat, lng: c.lng, dist, n: r.n, e: r.e, b: r.b || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0 };
+      if (!passesFilters(u, cur.filters, now)) continue;
+      u.compat = compatibility(myCard, u, { radius: cur.radius, now });
+      list.push(u);
+    }
+    const byDist = (a, b) => a.dist - b.dist;
+    const sort = cur.sort;
+    if (sort === 'recommended') {
+      list.sort((a, b) => b.compat.score - a.compat.score || byDist(a, b));
+      list = diversify(list, (u) => String(u.i).split(',')[0] || '');
+    } else if (sort === 'interests') {
+      list.sort((a, b) => (b.compat.parts.interests ?? -1) - (a.compat.parts.interests ?? -1) || byDist(a, b));
+    } else if (sort === 'recent') {
+      list.sort((a, b) => b.t - a.t || byDist(a, b));
+    } else list.sort(byDist);
+    if (list.length > LIMITS.MAX_RESULTS) list.length = LIMITS.MAX_RESULTS;
+
+    const sig = sort + JSON.stringify(cur.filters) + '#' + list.map((u) => `${u.uid}|${Math.round(u.dist / 250)}|${u.n}|${u.e}|${u.b}|${u.i}|${u.l}|${u.s}|${u.compat.score}`).join('~');
+    if (sig !== lastSig) {
+      lastSig = sig;
+      store.set({ nearby: list, nearbyStatus: 'ok', nearbyError: '', updatedAt: now });
+    } else {
+      store.set({ nearbyStatus: 'ok', nearbyError: '', updatedAt: now });
+    }
+  }
+
+  async function refresh() {
+    const s = store.get();
+    if (!running || !s.me || !s.user) return;
+    if (inflight) { again = true; return; }
+    inflight = true;
+    const id = ++reqId;
+    store.set({ nearbyStatus: s.nearby.length ? 'refreshing' : 'loading' });
+    const t0 = performance.now();
+    try {
+      const rows = await backend.queryNearby(s.me.lat, s.me.lng, s.radius);
+      if (id !== reqId) return;
+      metrics.lastQueryMs = Math.round(performance.now() - t0);
+      metrics.lastRows = rows.length;
+      metrics.queries++;
+
+      lastRows = rows;
+      build(now0());
+      failures = 0;
+    } catch (e) {
+      failures++;
+      console.warn('[nearby] query failed', e);
+      store.set({ nearbyStatus: 'error', nearbyError: e?.message || t('err.generic') });
+    } finally {
+      inflight = false;
+      if (again) { again = false; queueMicrotask(refresh); }
+    }
+  }
+
+  function nextDelay() {
+    const base = Math.min(POLL.MAX_MS, POLL.BASE_MS * 2 ** failures);
+    return base * (0.85 + Math.random() * 0.3);
+  }
+
+  function schedule(delay = nextDelay()) {
+    clearTimeout(timer);
+    if (!running) return;
+    timer = setTimeout(async () => {
+      if (!document.hidden) await refresh();
+      schedule();
+    }, delay);
+  }
+
+  const refreshSoon = debounce(() => refresh().then(() => schedule()), POLL.RADIUS_DEBOUNCE_MS);
+  const refreshAfterMove = debounce(() => refresh().then(() => schedule()), POLL.MOVE_DEBOUNCE_MS);
+
+  const onVisible = () => {
+    if (!document.hidden && running && Date.now() - store.get().updatedAt > POLL.BASE_MS) refresh().then(() => schedule());
+  };
+
+  return {
+    metrics,
+    start() {
+      if (running) return;
+      running = true;
+      hadMe = Boolean(store.get().me);
+      unsubs.push(
+        store.subscribe(['radius', 'blocked'], () => refreshSoon()),
+        store.subscribe(['sort', 'profile', 'filters'], () => { if (lastRows.length) build(Date.now()); }),
+        store.subscribe(['me'], (s) => {
+          if (!s.me) { hadMe = false; return; }
+          if (!hadMe) { hadMe = true; refresh().then(() => schedule()); } // 첫 위치 확정 → 즉시 조회
+          else refreshAfterMove(); // 이후 이동은 디바운스
+        }),
+      );
+      document.addEventListener('visibilitychange', onVisible);
+      schedule(0);
+    },
+    stop() {
+      running = false;
+      clearTimeout(timer);
+      refreshSoon.cancel();
+      refreshAfterMove.cancel();
+      document.removeEventListener('visibilitychange', onVisible);
+      unsubs.splice(0).forEach((u) => u());
+      lastSig = '';
+      lastRows = [];
+      hadMe = false;
+      reqId++;
+    },
+    /** 사용자 수동 새로고침(과도한 호출 방지) */
+    async refreshNow() {
+      const now = Date.now();
+      if (now - lastManualAt < POLL.MANUAL_MIN_MS) return false;
+      lastManualAt = now;
+      await refresh();
+      schedule();
+      return true;
+    },
+  };
+}

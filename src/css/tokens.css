@@ -1,0 +1,78 @@
+/* 디자인 토큰 + 리셋. 색/간격/반경은 여기서만 정의한다. */
+:root {
+  --brand: #ff5a4f;
+  --brand-strong: #e8433a;
+  --brand-soft: #ffe9e6;
+  --accent: #14b8a6;
+  --bg: #fff8f5;
+  --surface: #ffffff;
+  --surface-2: #fbf1ed;
+  --text: #1f2430;
+  --muted: #6b7280;
+  --line: #f0e2dc;
+  --danger: #dc2626;
+  --ok: #059669;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgb(31 36 48 / 6%), 0 4px 14px rgb(31 36 48 / 6%);
+  --top-h: 52px;
+  --tab-h: 62px;
+  --max-w: 720px;
+  --font: system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', Roboto, sans-serif;
+  color-scheme: light dark;
+}
+
+/* 화면 모드: 기본은 시스템 설정, 내 정보에서 라이트/다크 강제 가능 (html[data-theme]) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --brand-soft: #3b1f1d;
+    --bg: #14151a;
+    --surface: #1d1f27;
+    --surface-2: #252833;
+    --text: #f2f3f7;
+    --muted: #9aa1b2;
+    --line: #2b2e3a;
+    --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 14px rgb(0 0 0 / 30%);
+  }
+}
+:root[data-theme="dark"] {
+    --brand-soft: #3b1f1d;
+    --bg: #14151a;
+    --surface: #1d1f27;
+    --surface-2: #252833;
+    --text: #f2f3f7;
+    --muted: #9aa1b2;
+    --line: #2b2e3a;
+    --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 14px rgb(0 0 0 / 30%);
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+}
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; }
+h2 { font-size: 18px; letter-spacing: -0.01em; }
+h3 { font-size: 16px; }
+a { color: inherit; text-decoration: none; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 60%, transparent); outline-offset: 2px; border-radius: 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.spacer { flex: 1; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
