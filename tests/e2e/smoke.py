@@ -40,7 +40,7 @@ def run():
         # 1) 최초 로드: 버전 표시
         page.goto(BASE + "?demo=60&debug")
         page.wait_for_selector("#app-version")
-        check("버전이 상단에 표시됨 (v3.1.0-alpha.1)", page.inner_text("#app-version") == "v3.1.0-alpha.1", page.inner_text("#app-version"))
+        check("버전이 상단에 표시됨 (v3.3.0)", page.inner_text("#app-version") == "v3.3.0", page.inner_text("#app-version"))
         check("DEMO 배지 표시", page.is_visible("#mode-pill"))
         page.wait_for_selector("#agree")
         check("로그인 전: 동의 전에는 버튼 비활성", page.is_disabled("text=게스트로 시작하기"))
@@ -50,7 +50,7 @@ def run():
         page.check("#agree")
         page.click("text=게스트로 시작하기")
         page.wait_for_selector("#pf-name")
-        page.fill("#pf-name", "테스터")
+        page.fill("#pf-name", "테스터"); page.click("[data-gd=m]")
         page.fill("#pf-bio", "<b>XSS</b> 테스트 소개글")
         page.click(".chip:has-text('카페')")
         page.click(".chip:has-text('러닝')")
@@ -64,7 +64,7 @@ def run():
         n = page.locator(".person").count()
         check("근처 사용자 카드가 렌더됨", n > 0, f"{n}명")
         check("하단 탭이 보임", page.is_visible("#tabbar"))
-        check("로그인 후에도 버전 유지", page.inner_text("#app-version") == "v3.1.0-alpha.1")
+        check("로그인 후에도 버전 유지", page.inner_text("#app-version") == "v3.3.0")
         page.screenshot(path=f"{OUT}/2-nearby.png")
 
         # 반경 변경
@@ -116,7 +116,7 @@ def run():
         page.wait_for_selector(".switch")
         page.locator(".switch").uncheck()
         check("숨김 모드 전환", page.evaluate("window.__ppippi.store.get().visible === false"))
-        check("프로필 화면에 버전 정보", "v3.1.0-alpha.1" in page.inner_text(".about"))
+        check("프로필 화면에 버전 정보", "v3.3.0" in page.inner_text(".about"))
         page.screenshot(path=f"{OUT}/5-profile.png")
 
         # 7) 부하: 사용자 1500명 → 화면/메모리 상한 유지
@@ -133,7 +133,7 @@ def run():
         page2.check("#agree")
         page2.click("text=게스트로 시작하기")
         page2.wait_for_selector("#pf-name")
-        page2.fill("#pf-name", "부하")
+        page2.fill("#pf-name", "부하"); page2.click("[data-gd=m]")
         page2.click("button[type=submit]:has-text('시작하기')")
         page2.wait_for_selector("#tabbar", state="visible")
         page2.evaluate("location.hash = '#/nearby'")

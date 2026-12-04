@@ -27,12 +27,20 @@ export const store = createStore({
   blocked: [],
   sentWaves: {}, // {uid: timestamp}
   online: true,
-  filters: { fresh: 'any', lang: '', interest: '', active: false }, // 근처 필터
+  filters: { fresh: 'any', lang: '', interest: '', active: false, country: '' }, // 근처 필터
   sort: 'closest', // 근처 정렬: closest | recommended | interests | recent
+  // ───── v3.3.0: 국가별 접속자 ─────
+  scope: 'nearby', // 목록 범위: nearby(내 주변) | country(국가별 접속자 — 위치 권한 불필요)
+  country: 'ALL', // 국가별 목록의 조회 국가: 'ALL' 또는 ISO alpha-2
+  countryUsers: [], // 접속자(거리 없음)
+  countryStatus: 'idle', // idle | loading | refreshing | ok | error
+  countryError: '',
+  countryAt: 0,
   // ───── v2 ─────
   friends: [], // [{uid, n, e, t, f?}]
   friendRequests: [], // 받은 요청 [{from, n, e, t}]
   outgoingReq: {}, // 보낸 요청(로컬 기록) {uid: {n, e, t}} — 서버는 받는 사람 기준 키라 보낸 목록을 조회할 수 없다
+  account: null, // 이메일 가입 계정 정보 {id, email} (본인만 읽을 수 있는 accounts/{uid})
   friendShares: {}, // 친구가 나에게 공유 중인 위치 {uid: {la, lo, t, x, a?}}
   share: { m: 'off', x: 0 }, // 내 위치 공유 상태: m = off | on | paused | ghost, x = 만료 시각(ms, -1 = 중지할 때까지)
 });

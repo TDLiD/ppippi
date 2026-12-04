@@ -44,7 +44,7 @@ export function mount(root, { id }) {
 
   const paintHead = () => {
     const c = chatOf();
-    setAvatar(avatar, c?.e || '💬');
+    setAvatar(avatar, c?.e || '💬', c?.w);
     setText(title, c?.n || t('chat.default'));
     send.disabled = !c;
   };

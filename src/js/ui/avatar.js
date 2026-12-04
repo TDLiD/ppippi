@@ -17,12 +17,14 @@ export function parseAvatar(code) {
   return o;
 }
 export function buildAvatarCode(o) { return 'a' + KEYS.map((k) => String(Math.max(0, Math.min(AVATAR_COUNTS[k] - 1, o[k] | 0)))).join(''); }
+import { randomPortraitCode } from './portraits.js';
 export function randomAvatarCode(rnd = Math.random) {
   const o = {}; for (const k of KEYS) o[k] = Math.floor(rnd() * AVATAR_COUNTS[k]);
   return buildAvatarCode(o);
 }
 /** 제목/토스트 같은 텍스트 자리용: 레거시 이모지면 이모지, 3D 아바타면 빈 문자열 */
-export function avatarText(code) { return isAvatarCode(code) ? '' : (code || ''); }
+export function isPhotoCode(c) { return typeof c === 'string' && /^p[0-9a-z]{7}$/.test(c); }
+export function avatarText(code) { return isAvatarCode(code) || isPhotoCode(code) || /^[mf][0-9]{2}$/.test(code || '') ? '' : (code || ''); }
 
 // ── 색 유틸 ──
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -110,30 +112,77 @@ export function avatarSvg(code) {
     + `</g></svg>`;
 }
 
+import { isPortraitCode, portraitSvg } from './portraits.js';
+export { isPortraitCode };
 const uriCache = new Map();
 /** 3D 아바타 → data URI. <img> 하나로 그려서 DOM 노드를 최소화하고(목록 수천 개에서도 가볍게) 같은 코드는 캐시한다. */
 export function avatarUri(code) {
   let u = uriCache.get(code);
-  if (!u) { u = 'data:image/svg+xml;utf8,' + encodeURIComponent(avatarSvg(code)); if (uriCache.size > 500) uriCache.clear(); uriCache.set(code, u); }
+  if (!u) { u = 'data:image/svg+xml;utf8,' + encodeURIComponent(isPortraitCode(code) ? portraitSvg(code) : avatarSvg(code)); if (uriCache.size > 500) uriCache.clear(); uriCache.set(code, u); }
   return u;
 }
 
-/** 요소 안을 아바타로 채운다(3D 코드 → <img>, 그 외 → 이모지 텍스트). 같은 값이면 다시 그리지 않는다. */
-export function setAvatar(el, code) {
+// ── 사진 아바타: 프로필 e 가 'p'+7자 이면 photos/{uid} 의 사진을 가져와 그린다(메모리 캐시, 동시 요청 합침) ──
+let photoLoader = null;
+export function setPhotoLoader(fn) { photoLoader = fn; }
+const photoCache = new Map(); // `${uid}|${code}` → data URI 또는 '' (없음)
+const photoPending = new Map();
+const PHOTO_OK = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+function loadPhoto(uid, code) {
+  const key = `${uid}|${code}`;
+  if (photoCache.has(key)) return Promise.resolve(photoCache.get(key));
+  if (!photoLoader) return Promise.resolve('');
+  if (!photoPending.has(key)) {
+    photoPending.set(key, photoLoader(uid).then((d) => (typeof d === 'string' && PHOTO_OK.test(d) ? d : '')).catch(() => '').then((d) => {
+      photoPending.delete(key);
+      if (photoCache.size > 300) photoCache.clear();
+      photoCache.set(key, d);
+      return d;
+    }));
+  }
+  return photoPending.get(key);
+}
+export function primePhoto(uid, code, uri) { photoCache.set(`${uid}|${code}`, uri); }
+const DEFAULT_CODE = 'a000000';
+
+/** 요소 안을 아바타로 채운다(3D 코드 → <img>, 사진 코드 → 사진 <img>, 그 외 → 이모지 텍스트). 같은 값이면 다시 그리지 않는다.
+ *  uid 는 사진 코드일 때만 필요하다(없으면 기본 아바타). */
+export function setAvatar(el, code, uid) {
   const v = code || '🙂';
-  if (el.dataset.av === v) return;
-  el.dataset.av = v;
-  if (isAvatarCode(v)) { // 검증된 7자 코드로만 우리가 생성한 SVG 를 만든다(사용자 입력 문자열은 그대로 쓰지 않음)
+  const key = isPhotoCode(v) ? `${uid || ''}|${v}` : v;
+  if (el.dataset.av === key) return;
+  el.dataset.av = key;
+  if (isPhotoCode(v)) {
+    el.classList.add('avatar-3d', 'avatar-photo');
+    const img = document.createElement('img');
+    img.alt = ''; img.decoding = 'async'; img.draggable = false;
+    img.src = avatarUri(DEFAULT_CODE); // 로딩 중/실패 시 기본 아바타
+    el.replaceChildren(img);
+    if (uid) loadPhoto(uid, v).then((d) => { if (d && el.dataset.av === key) img.src = d; });
+    return;
+  }
+  el.classList.remove('avatar-photo', 'avatar-portrait');
+  if (isAvatarCode(v) || isPortraitCode(v)) { // 검증된 코드(3D 7자 / 인물 3자)로만 우리가 생성한 SVG 를 만든다(사용자 입력 문자열은 그대로 쓰지 않음)
     el.classList.add('avatar-3d');
+    el.classList.toggle('avatar-portrait', isPortraitCode(v));
     const img = document.createElement('img');
     img.src = avatarUri(v); img.alt = ''; img.decoding = 'async'; img.draggable = false;
     el.replaceChildren(img);
   } else { el.classList.remove('avatar-3d'); el.textContent = v; }
 }
 
-export function avatarEl(code, cls = 'avatar') {
+/** 업로드 직후 미리보기처럼 data URI 를 직접 그릴 때 */
+export function setAvatarPhotoUri(el, uri) {
+  el.dataset.av = 'photo-direct';
+  el.classList.add('avatar-3d', 'avatar-photo');
+  const img = document.createElement('img');
+  img.alt = ''; img.src = uri; img.draggable = false;
+  el.replaceChildren(img);
+}
+
+export function avatarEl(code, cls = 'avatar', uid) {
   const el = document.createElement('span');
   el.className = cls; el.setAttribute('aria-hidden', 'true');
-  setAvatar(el, code);
+  setAvatar(el, code, uid);
   return el;
 }

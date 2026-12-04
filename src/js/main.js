@@ -17,6 +17,30 @@ verEl.title = `${APP_NAME} v${VERSION} · build ${BUILD_DATE}`;
 document.title = `${APP_NAME} v${VERSION} · ${t('app.tagline')}`;
 
 const appEl = $('#app');
+
+// 접속 기기 감지 → <html data-layout/data-input/data-orient/data-device>. 폭 기준(phone<700, tablet<1000, desktop)이라 폴더블/창 크기 변경에도 맞는다.
+const rootEl = document.documentElement;
+function detectDevice() {
+  const w = innerWidth;
+  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches;
+  const ua = navigator.userAgent || '';
+  rootEl.dataset.layout = w < 700 ? 'phone' : w < 1000 ? 'tablet' : 'desktop';
+  rootEl.dataset.input = touch ? 'touch' : 'mouse';
+  rootEl.dataset.orient = innerWidth >= innerHeight ? 'landscape' : 'portrait';
+  rootEl.dataset.device = /iPad|Tablet/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? 'tablet' : /Mobi|Android|iPhone|iPod/i.test(ua) ? (/Android/i.test(ua) && !/Mobile/i.test(ua) ? 'tablet' : 'phone') : 'desktop';
+}
+let devRaf = 0;
+const onResize = () => { cancelAnimationFrame(devRaf); devRaf = requestAnimationFrame(detectDevice); };
+detectDevice();
+addEventListener('resize', onResize);
+addEventListener('orientationchange', onResize);
+// 소프트 키보드: visualViewport 높이를 CSS 변수로 전달 → 입력창이 키보드에 가려지지 않음
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const setVvh = () => rootEl.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+  vv.addEventListener('resize', setVvh); setVvh();
+}
+
 const tabbar = $('#tabbar');
 const badge = $('#badge-inbox');
 const badgeFriends = $('#badge-friends');

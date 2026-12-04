@@ -3,12 +3,20 @@
 // 반경/격자 로직과 성능(?demo=500 같은 부하 시나리오)을 그대로 검증할 수 있다.
 
 import { GEO, INTERESTS, EMOJIS } from '../../config/constants.js';
+import { randomPortraitCode } from '../../ui/portraits.js';
 import { coverPrefixes, encode } from '../../utils/geohash.js';
 import { pairId } from '../../utils/geo.js';
 import { sleep } from '../../utils/throttle.js';
 import { load, save, remove } from '../../utils/storage.js';
 import { t } from '../../i18n/index.js';
 import { randomAvatarCode } from '../../ui/avatar.js';
+
+const pk = () => { const a = load('demo.account'); return a ? `demo.profile.${a.id}` : 'demo.profile'; };
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 const NAMES = ['민지', 'Dewi', 'Budi', '지호', 'Sari', 'Raka', '서연', 'Putri', 'Adi', '하준', 'Nadia', 'Rizky', '유나', 'Agus', 'Maya', '도윤', 'Lina', 'Fajar', '수아', 'Kevin'];
 const BIOS = [
@@ -45,7 +53,10 @@ export function createDemoBackend({ count = 24 } = {}) {
   const msgCbs = new Map(); // chatId → Set<cb>
 
   let user = null;
+  let tmpGd = 'm';
   let fakes = null;
+  let ccFakes = null; // 국가별 접속자용 가짜 사용자(위치 없음) — KR/ID/JP/US/TW/SG
+  const selfOnline = { cc: '', card: null }; // 내 접속 게시 상태(테스트 확인용)
   const waves = [];
   const chats = new Map();
   const messages = new Map();
@@ -79,7 +90,20 @@ export function createDemoBackend({ count = 24 } = {}) {
       const dLat = (dist * Math.cos(ang)) / 111320;
       const dLng = (dist * Math.sin(ang)) / (111320 * Math.cos((lat * Math.PI) / 180));
       const picks = [...INTERESTS].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((x) => x.id);
-      fakes.push({ uid: `demo-${i}`, g: encode(lat + dLat, lng + dLng, GEO.STORE_PRECISION), n: pick(NAMES), e: randomAvatarCode(rnd), b: pick(BIOS), i: picks.join(','), l: [pick(['id', 'en', 'ko']), pick(['en', 'ja'])].filter((x, k, a) => a.indexOf(x) === k).join(',') });
+      fakes.push({ uid: `demo-${i}`, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), g: encode(lat + dLat, lng + dLng, GEO.STORE_PRECISION), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), i: picks.join(','), l: [pick(['id', 'en', 'ko']), pick(['en', 'ja'])].filter((x, k, a) => a.indexOf(x) === k).join(',') });
+    }
+  }
+
+  const DEMO_CC = [['KR', 8], ['ID', 8], ['JP', 5], ['US', 5], ['TW', 4], ['SG', 4]];
+  function ensureCountryFakes() {
+    if (ccFakes) return;
+    ccFakes = [];
+    let k = 0;
+    for (const [cc, n] of DEMO_CC) {
+      for (let j = 0; j < n; j++, k++) {
+        const picks = [...INTERESTS].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((x) => x.id);
+        ccFakes.push({ uid: `demo-cc-${k}`, cc, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), i: picks.join(','), l: [pick(['id', 'en', 'ko', 'ja', 'zh']), pick(['en', 'ja'])].filter((x, q, a) => a.indexOf(x) === q).join(','), age: Math.floor(rnd() * 200000) });
+      }
     }
   }
 
@@ -115,22 +139,71 @@ export function createDemoBackend({ count = 24 } = {}) {
     },
     async signInGoogle() { return this.signInGuest(); },
     async signInGuest() {
+      remove('demo.account');
       user = { uid: 'demo-me', name: '', anonymous: true };
       save('demo.signedIn', true);
       authCbs.forEach((f) => f(user));
     },
+    // ───── 이메일 계정(데모): 브라우저 localStorage 에만 저장. 비밀번호는 SHA-256 해시로만 보관, 실제 메일은 발송되지 않음 ─────
+    async checkIdAvailable(id) { await sleep(80); return !(load('demo.accounts') ?? {})[id]; },
+    async signUpEmail({ id, email, password }) {
+      await sleep(120);
+      const acc = load('demo.accounts') ?? {};
+      if (acc[id]) throw Object.assign(new Error('auth/id-taken'), { code: 'auth/id-taken' });
+      if (Object.values(acc).some((a) => a.email === email)) throw Object.assign(new Error('auth/email-already-in-use'), { code: 'auth/email-already-in-use' });
+      acc[id] = { email, hash: await sha256(password) };
+      save('demo.accounts', acc);
+      save('demo.account', { id, email }); // 계정별 프로필 키(demo.profile.<id>) → 새 계정은 프로필 만들기부터
+      user = { uid: 'demo-me', name: '', anonymous: false, email };
+      save('demo.signedIn', true);
+      authCbs.forEach((f) => f(user));
+      return true;
+    },
+    async signInWithId(idOrEmail, password) {
+      await sleep(120);
+      const raw = String(idOrEmail).trim();
+      const acc = load('demo.accounts') ?? {};
+      const id = raw.includes('@') ? Object.keys(acc).find((k) => acc[k].email === raw) : raw.toLowerCase();
+      if (!id || !acc[id] || acc[id].hash !== (await sha256(password))) throw Object.assign(new Error('auth/invalid-credential'), { code: 'auth/invalid-credential' });
+      save('demo.account', { id, email: acc[id].email });
+      user = { uid: 'demo-me', name: '', anonymous: false, email: acc[id].email };
+      save('demo.signedIn', true);
+      authCbs.forEach((f) => f(user));
+    },
+    async sendPasswordReset() { await sleep(100); return { sent: true, demo: true }; }, // 데모: 실제 메일 없음
+    async getAccount() { return load('demo.account'); },
+
     async signOut() {
+      remove('demo.account');
       user = null;
       remove('demo.signedIn');
       authCbs.forEach((f) => f(null));
     },
 
-    async getMyProfile() { await sleep(40); return load('demo.profile'); },
-    async saveProfile(uid, p) { const old = load('demo.profile') ?? {}; save('demo.profile', { ...p, ...(old.u ? { u: old.u } : {}) }); },
-    async deleteMyData() { remove('demo.profile'); remove('demo.signedIn'); user = null; waves.length = 0; chats.clear(); messages.clear(); authCbs.forEach((f) => f(null)); },
+    async getMyProfile() { await sleep(40); return load(pk()); },
+    async getPhoto(uid) { return uid === 'demo-me' ? load('demo.photo') ?? '' : ''; },
+    async saveProfile(uid, p, isNew, photo) {
+      if (typeof photo === 'string') save('demo.photo', photo); else if (photo === null) remove('demo.photo');
+      return this._saveProfile(uid, p);
+    },
+    async _saveProfile(uid, p) { const old = load(pk()) ?? {}; save(pk(), { ...p, ...(old.u ? { u: old.u } : {}) }); },
+    async deleteMyData() { const a = load('demo.account'); if (a) { const acc = load('demo.accounts') ?? {}; delete acc[a.id]; save('demo.accounts', acc); remove('demo.account'); } remove(pk()); remove('demo.photo'); remove('demo.signedIn'); user = null; waves.length = 0; chats.clear(); messages.clear(); authCbs.forEach((f) => f(null)); },
 
     async publishLocation() { /* 데모: 서버 저장 없음 */ },
     async removeLocation() {},
+    /** 국가별 접속자 게시/삭제 — 위치와 무관. 데모는 서버가 없으므로 메모리에만 기록 */
+    async publishOnline(uid, cc, card) { selfOnline.cc = cc; selfOnline.card = card; },
+    async removeOnline() { selfOnline.cc = ''; selfOnline.card = null; },
+    /** cc === 'ALL' 이면 전체. 서버 쿼리와 동일하게 상한을 적용한다 */
+    async queryCountry(cc, limit = 100) {
+      ensureCountryFakes();
+      await sleep(40 + rnd() * 80);
+      const now = Date.now();
+      return ccFakes
+        .filter((f) => cc === 'ALL' || f.cc === cc)
+        .slice(0, limit)
+        .map((f) => ({ uid: f.uid, cc: f.cc, gd: f.gd, t: now - f.age, n: f.n, e: f.e, b: f.b, i: f.i, l: f.l }));
+    },
     async queryNearby(lat, lng, radius) {
       ensureFakes(lat, lng);
       await sleep(60 + rnd() * 120); // 네트워크 지연 흉내
@@ -143,14 +216,14 @@ export function createDemoBackend({ count = 24 } = {}) {
         const c = (per.get(hit) ?? 0) + 1;
         if (c > GEO.PER_CELL_LIMIT) continue; // 실제 쿼리의 limitToFirst 와 동일한 상한
         per.set(hit, c);
-        out.push({ uid: f.uid, g: f.g, t: Date.now() - Math.floor(rnd() * 120000), n: f.n, e: f.e, b: f.b, i: f.i, l: f.l });
+        out.push({ uid: f.uid, g: f.g, gd: f.gd, t: Date.now() - Math.floor(rnd() * 120000), n: f.n, e: f.e, b: f.b, i: f.i, l: f.l });
       }
       return out;
     },
 
     async sendWave(toUid, fromUid, card) {
       if (toUid.startsWith('demo-')) {
-        const peer = fakes?.find((f) => f.uid === toUid);
+        const peer = fakes?.find((f) => f.uid === toUid) ?? ccFakes?.find((f) => f.uid === toUid);
         if (peer) {
           setTimeout(() => { // 상대가 잠시 후 수락하고 먼저 말을 건다
             const id = openChat({ uid: fromUid, ...card }, peer);

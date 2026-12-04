@@ -26,13 +26,13 @@ def run():
             else: route.abort()
         ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), handler)
         ctx.add_init_script("""localStorage.setItem('ppippi.demo.signedIn','true');
-          localStorage.setItem('ppippi.demo.profile', JSON.stringify({n:'Alex',e:'🦊',b:'',i:''}));""")
+          localStorage.setItem('ppippi.demo.profile', JSON.stringify({n:'Alex',gd:'m',e:'🦊',b:'',i:''}));""")
         p = ctx.new_page(); errs = []
         p.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
         p.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errs.append(f"console: {m.text}"))
         p.goto(BASE + "?demo=10#/friends")
         p.wait_for_selector("#share-card", timeout=8000)
-        check("버전 표시(2.0.0-alpha.1)", p.inner_text("#app-version") == "v3.1.0-alpha.1")
+        check("버전 표시(2.0.0-alpha.1)", p.inner_text("#app-version") == "v3.3.0")
         check("탭 5개", p.locator("#tabbar a").count() == 5)
         p.wait_for_function("window.__ppippi.store.get().me && window.__ppippi.store.get().me.source==='gps'", timeout=8000)
 

@@ -62,7 +62,7 @@ export function mount(root) {
       const u = searchState.user;
       const pending = Boolean(s.outgoingReq[u.uid]);
       result = h('div', { class: 'friend-row', id: 'search-result' },
-        avatarEl(u.e, 'avatar sm'),
+        avatarEl(u.e, 'avatar sm', u.uid),
         h('div', { class: 'friend-main' }, h('strong', { text: u.n }), h('span', { class: 'muted small', text: `@${u.u}` })),
         pending
           ? h('button', { class: 'btn btn-plain btn-sm', type: 'button', text: t('friends.cancel'), onclick: async () => { await actions.cancelFriendRequest(u.uid); renderNow(); } })
@@ -83,14 +83,14 @@ export function mount(root) {
     return h('div', { class: 'panel', id: 'requests-card' },
       friendRequests.length > 0 && h('h2', { text: `${t('friends.requests')} (${friendRequests.length})` }),
       friendRequests.map((r) => h('div', { class: 'friend-row', dataset: { req: r.from } },
-        avatarEl(r.e, 'avatar sm'),
+        avatarEl(r.e, 'avatar sm', r.from),
         h('div', { class: 'friend-main' }, h('strong', { text: r.n || '' })),
         h('button', { class: 'btn btn-primary btn-sm', type: 'button', dataset: { act: 'accept' }, text: t('friends.accept'), onclick: () => actions.acceptFriend(r) }),
         h('button', { class: 'btn btn-plain btn-sm', type: 'button', dataset: { act: 'decline' }, text: t('friends.decline'), onclick: () => actions.declineFriend(r) }),
       )),
       out.length > 0 && h('h3', { class: 'sub', text: t('friends.pending') }),
       out.map(([uid, v]) => h('div', { class: 'friend-row', dataset: { out: uid } },
-        avatarEl(v.e, 'avatar sm'),
+        avatarEl(v.e, 'avatar sm', uid),
         h('div', { class: 'friend-main' }, h('strong', { text: v.n || '' })),
         h('button', { class: 'btn btn-plain btn-sm', type: 'button', text: t('friends.cancel'), onclick: () => actions.cancelFriendRequest(uid) }),
       )),
@@ -113,7 +113,7 @@ export function mount(root) {
           if (s.me) meta += ` · ${formatDistance(haversine(s.me.lat, s.me.lng, node.la, node.lo))}`;
         }
         return h('div', { class: 'friend-row', dataset: { friend: f.uid } },
-          avatarEl(f.e, 'avatar sm'),
+          avatarEl(f.e, 'avatar sm', f.uid),
           h('div', { class: 'friend-main' },
             h('strong', { text: f.n || '' }),
             h('span', { class: `fresh fresh-${fr}`, text: meta }),

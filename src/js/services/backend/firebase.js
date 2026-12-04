@@ -21,35 +21,127 @@ export async function createFirebaseBackend() {
   const ref = (path) => D.ref(db, path);
   const ts = () => D.serverTimestamp();
 
+  // 인증 이벤트 중계: 가입/로그인 같은 다단계 작업 중의 중간 상태(임시 익명 세션)는 앱에 알리지 않는다
+  const cbs = new Set();
+  let authBusy = false;
+  const mapUser = (u) => (u ? { uid: u.uid, name: u.displayName || '', anonymous: u.isAnonymous, email: u.email || '' } : null);
+  const firstAuth = new Promise((res) => { let first = true; A.onAuthStateChanged(auth, (u) => { if (first) { first = false; res(); return; } if (!authBusy) cbs.forEach((cb) => cb(mapUser(u))); }); });
+  const emitAuth = () => cbs.forEach((cb) => cb(mapUser(auth.currentUser)));
+  async function withBusy(fn) { authBusy = true; try { return await fn(); } finally { authBusy = false; } }
+  // 읽기 전용 조회(중복 확인/아이디→이메일)를 위한 임시 익명 세션. 만든 경우에만 작업 후 정리한다.
+  async function ensureSession() { if (auth.currentUser) return false; await A.signInAnonymously(auth); return true; }
+  async function releaseTemp(created) { if (!created) return; const u = auth.currentUser; try { await A.deleteUser(u); } catch { try { await A.signOut(auth); } catch { /* 무시 */ } } }
+  const authError = (code) => Object.assign(new Error(code), { code });
+
   return {
     kind: 'firebase',
 
     // ───── 인증 ─────
     onAuth(cb) {
-      return A.onAuthStateChanged(auth, (u) => cb(u ? { uid: u.uid, name: u.displayName || '', anonymous: u.isAnonymous } : null));
+      cbs.add(cb);
+      firstAuth.then(() => { if (cbs.has(cb) && !authBusy) cb(mapUser(auth.currentUser)); });
+      return () => cbs.delete(cb);
     },
     async signInGoogle() { await A.signInWithPopup(auth, new A.GoogleAuthProvider()); },
     async signInGuest() { await A.signInAnonymously(auth); },
     async signOut() { await A.signOut(auth); },
+
+    // ───── 이메일 계정(회원가입/로그인) ─────
+    // 계정은 Firebase Auth(이메일+비밀번호)에 저장되고, 아이디는 usernames/loginIds, 이메일·가입 정보는 accounts/{uid}(본인만 읽기)에 저장된다.
+    // 가입 전 중복 확인/아이디 조회에는 읽기 권한이 필요하므로 임시 익명 세션을 만든다(인증 이벤트는 authBusy 동안 앱에 전달하지 않음).
+    async checkIdAvailable(id) {
+      return withBusy(async () => {
+        const temp = await ensureSession();
+        try { return !(await D.get(ref(`usernames/${id}`))).exists(); } finally { await releaseTemp(temp); }
+      });
+    },
+    async signUpEmail({ id, email, password }) {
+      const done = await withBusy(async () => {
+        const temp = await ensureSession();
+        if ((await D.get(ref(`usernames/${id}`))).exists()) { await releaseTemp(temp); throw authError('auth/id-taken'); }
+        const user = auth.currentUser;
+        if (!user.isAnonymous) throw authError('auth/invalid-session');
+        try { await A.linkWithCredential(user, A.EmailAuthProvider.credential(email, password)); } // 같은 uid 로 이메일 계정 승격
+        catch (e) { await releaseTemp(temp); throw e; }
+        try {
+          await D.update(root, {
+            [`usernames/${id}`]: user.uid,
+            [`loginIds/${id}`]: { u: user.uid, e: email },
+            [`accounts/${user.uid}`]: { id, em: email, c: Date.now() },
+          });
+        } catch (e) { // 경쟁으로 아이디를 뺏긴 경우 등: 방금 만든 계정을 되돌린다
+          try { await A.deleteUser(user); } catch { /* 무시 */ }
+          throw authError('auth/id-taken');
+        }
+        return true;
+      });
+      emitAuth();
+      return done;
+    },
+    /** idOrEmail: '@' 가 있으면 이메일, 없으면 아이디(→ 이메일 조회) */
+    async signInWithId(idOrEmail, password) {
+      const raw = String(idOrEmail).trim();
+      let leftover = null;
+      await withBusy(async () => {
+        let email = raw;
+        let temp = false;
+        if (!raw.includes('@')) {
+          temp = await ensureSession();
+          const s = await D.get(ref(`loginIds/${raw.toLowerCase()}`));
+          if (!s.exists()) { await releaseTemp(temp); throw authError('auth/invalid-credential'); } // 존재 여부를 구분해 알려주지 않는다(계정 열거 방지)
+          email = s.val().e;
+        }
+        if (temp) leftover = auth.currentUser;
+        try { await A.signInWithEmailAndPassword(auth, email, password); }
+        catch (e) { await releaseTemp(temp); leftover = null; throw e; }
+      });
+      if (leftover) A.deleteUser(leftover).catch(() => {}); // 로그인 성공 후 임시 익명 계정 정리(best-effort)
+      emitAuth();
+    },
+    async sendPasswordReset(idOrEmail) {
+      const raw = String(idOrEmail).trim();
+      let email = raw;
+      if (!raw.includes('@')) {
+        email = await withBusy(async () => {
+          const temp = await ensureSession();
+          try { const s = await D.get(ref(`loginIds/${raw.toLowerCase()}`)); return s.exists() ? s.val().e : null; } finally { await releaseTemp(temp); }
+        });
+      }
+      if (!email) return { sent: true }; // 계정 존재 여부를 노출하지 않고 동일하게 응답
+      try { await A.sendPasswordResetEmail(auth, email); } catch (e) { if (e.code !== 'auth/user-not-found') throw e; }
+      return { sent: true };
+    },
+    async getAccount(uid) {
+      const s = await D.get(ref(`accounts/${uid}`));
+      return s.exists() ? { id: s.val().id, email: s.val().em } : null;
+    },
 
     // ───── 프로필 ─────
     async getMyProfile(uid) {
       const s = await D.get(ref(`users/${uid}`));
       return s.exists() ? s.val() : null;
     },
-    async saveProfile(uid, p, isNew) {
+    /** 사진 아바타: photos/{uid} = {d: JPEG data URI, t}. 없으면 '' */
+    async getPhoto(uid) {
+      const s = await D.get(ref(`photos/${uid}`));
+      return s.exists() && typeof s.val().d === 'string' ? s.val().d : '';
+    },
+    async saveProfile(uid, p, isNew, photo) {
+      // 사진은 프로필(e 가 사진을 가리킴)보다 먼저 저장해, e 가 없는 사진을 가리키는 상태를 만들지 않는다
+      if (typeof photo === 'string') await D.set(ref(`photos/${uid}`), { d: photo, t: ts() });
+      else if (photo === null) await D.remove(ref(`photos/${uid}`));
       // l/s/sx 는 비우면 null → 필드 삭제 (update 의 null = 삭제)
-      const data = { n: p.n, e: p.e, b: p.b, i: p.i, l: p.l || null, s: p.s || null, sx: p.s ? p.sx : null };
-      if (isNew) data.c = ts();
+      const data = { n: p.n, e: p.e, b: p.b, i: p.i, gd: p.gd || null, cc: p.cc || null, l: p.l || null, s: p.s || null, sx: p.s ? p.sx : null };
+      if (isNew) { data.c = ts(); if (p.ag) { data.ag = p.ag; data.a18 = true; } if (p.u) data.u = p.u; } // 동의 시각·만 18세 확인·(이메일 가입) 아이디
       await D.update(ref(`users/${uid}`), data);
     },
     async deleteMyData(uid, { friendUids = [], username = '' } = {}) {
       const u = auth.currentUser;
       // 최근 로그인 요구: 익명(게스트) 계정은 예외. 오래된 세션이면 데이터를 지우기 전에 중단한다(부분 삭제 방지).
       if (u && !u.isAnonymous && Date.now() - Date.parse(u.metadata.lastSignInTime || 0) > 5 * 60 * 1000) throw new Error('REAUTH_REQUIRED');
-      const del = { [`userChats/${uid}`]: null, [`friendRequests/${uid}`]: null, [`users/${uid}`]: null, [`locations/${uid}`]: null, [`waves/${uid}`]: null, [`blocks/${uid}`]: null, [`friends/${uid}`]: null, [`shareState/${uid}`]: null, [`shares/${uid}`]: null };
+      const del = { [`accounts/${uid}`]: null, [`userChats/${uid}`]: null, [`friendRequests/${uid}`]: null, [`users/${uid}`]: null, [`locations/${uid}`]: null, [`online/${uid}`]: null, [`photos/${uid}`]: null, [`waves/${uid}`]: null, [`blocks/${uid}`]: null, [`friends/${uid}`]: null, [`shareState/${uid}`]: null, [`shares/${uid}`]: null };
       for (const f of friendUids) { del[`friends/${f}/${uid}`] = null; del[`shares/${f}/${uid}`] = null; }
-      if (username) del[`usernames/${username}`] = null;
+      if (username) { del[`usernames/${username}`] = null; del[`loginIds/${username}`] = null; }
       await D.update(root, del);
       await A.deleteUser(auth.currentUser); // 실패 시 예외 → 호출자는 '삭제 완료'를 표시하지 않는다
     },
@@ -57,8 +149,38 @@ export async function createFirebaseBackend() {
     // ───── 위치(격자) ─────
     async publishLocation(uid, g, card) {
       const r = ref(`locations/${uid}`);
-      await D.set(r, { g, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.l ? { l: card.l } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}) });
+      await D.set(r, { g, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.l ? { l: card.l } : {}), ...(card.cc ? { cc: card.cc } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}) });
       await D.onDisconnect(r).remove(); // 연결이 끊기면 서버가 위치를 자동 삭제
+    },
+    /** 국가별 접속자 게시 — 위치(GPS)와 무관. 연결이 끊기면 서버가 자동 삭제한다 */
+    async publishOnline(uid, cc, card) {
+      const r = ref(`online/${uid}`);
+      await D.set(r, { cc, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.gd ? { gd: card.gd } : {}), ...(card.l ? { l: card.l } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}) });
+      await D.onDisconnect(r).remove();
+    },
+    async removeOnline(uid) {
+      const r = ref(`online/${uid}`);
+      await D.onDisconnect(r).cancel();
+      await D.remove(r);
+    },
+    /** cc='ALL' → 최근 접속순 상위 limit, 그 외 → 해당 국가(.indexOn cc) */
+    async queryCountry(cc, limit = 100) {
+      const q = cc === 'ALL'
+        ? D.query(ref('online'), D.orderByChild('t'), D.limitToLast(limit))
+        : D.query(ref('online'), D.orderByChild('cc'), D.equalTo(cc), D.limitToFirst(limit));
+      const snap = await D.get(q);
+      const out = [];
+      snap.forEach((c) => {
+        const v = c.val();
+        if (v && typeof v.cc === 'string' && /^[A-Z]{2}$/.test(v.cc)) {
+          const card = { uid: c.key, cc: v.cc, t: Number(v.t) || 0, n: v.n, e: v.e, b: v.b || '', i: v.i || '' };
+          if (typeof v.l === 'string') card.l = v.l.slice(0, 20);
+            if (v.gd === 'm' || v.gd === 'f') card.gd = v.gd;
+          if (typeof v.s === 'string' && Number(v.sx) > Date.now()) { card.s = v.s; card.sx = Number(v.sx); }
+          out.push(card);
+        }
+      });
+      return out;
     },
     async removeLocation(uid) {
       const r = ref(`locations/${uid}`);
@@ -82,7 +204,9 @@ export async function createFirebaseBackend() {
           const v = c.val();
           if (v && typeof v.g === 'string') {
             const card = { uid: c.key, g: v.g, t: Number(v.t) || 0, n: v.n, e: v.e, b: v.b, i: v.i };
+            if (typeof v.cc === 'string' && /^[A-Z]{2}$/.test(v.cc)) card.cc = v.cc;
             if (typeof v.l === 'string') card.l = v.l.slice(0, 20);
+            if (v.gd === 'm' || v.gd === 'f') card.gd = v.gd;
             if (typeof v.s === 'string' && Number(v.sx) > Date.now()) { card.s = v.s; card.sx = Number(v.sx); } // 만료된 활동 상태는 버림
             out.push(card);
           }

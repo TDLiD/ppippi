@@ -11,6 +11,7 @@ import { t } from '../../i18n/index.js';
 import { freshness } from '../../utils/freshness.js';
 import { haversine, formatAgo } from '../../utils/geo.js';
 import { avatarEl } from '../avatar.js';
+import { genderEl } from '../gender.js';
 
 const LEAFLET = {
   css: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
@@ -62,18 +63,26 @@ export async function mount(root) {
   let fitKey = '';
   const popup = L.popup({ closeButton: true, offset: [0, -6] });
 
+  // 지도에서 바로 "채팅 요청": 이 앱의 채팅은 상대가 수락해야 열리므로 요청 = 인사(wave)이며, 수락되면 채팅방이 열린다
   function popupNode(p) {
     const s = store.get();
     const hasChat = s.chats.some((c) => c.w === p.uid);
+    const waved = Boolean(s.sentWaves[p.uid] && Date.now() - s.sentWaves[p.uid] < LIMITS.WAVE_COOLDOWN_MS);
     const btn = h('button', {
-      class: 'btn btn-primary btn-sm', type: 'button', text: hasChat ? t('person.chat') : t('person.wave'),
+      class: 'btn btn-primary btn-sm', type: 'button', dataset: { act: 'map-chat' }, disabled: !hasChat && waved,
+      text: hasChat ? t('person.chat') : waved ? t('map.chatSent') : t('map.chatReq'),
       onclick: () => { if (hasChat) location.hash = `#/chat/${actions.chatIdWith(p.uid)}`; else { actions.wave(p); map.closePopup(); } },
     });
     return h('div', { class: 'map-popup' },
-      h('div', { class: 'map-popup-head' }, avatarEl(p.e, 'avatar sm'), h('strong', { text: p.n || '' })),
+      h('div', { class: 'map-popup-head' }, avatarEl(p.e, 'avatar sm', p.uid), h('strong', { text: p.n || '' }), genderEl(p.gd)),
       h('p', { class: 'muted small', text: p.b || t('map.noBio') }),
       h('div', { class: 'map-popup-foot' }, h('span', { class: 'dist', text: formatDistance(p.dist) }), btn),
     );
+  }
+  function openUser(uid) {
+    const cur = store.get().nearby.find((x) => x.uid === uid);
+    const m = markers.get(uid);
+    if (cur && m) { map.panTo(m.getLatLng()); popup.setLatLng(m.getLatLng()).setContent(popupNode(cur)).openOn(map); }
   }
 
   const render = rafOnce(() => {
@@ -102,16 +111,14 @@ export async function mount(root) {
 
     const seen = new Set();
     for (const p of s.nearby.slice(0, LIMITS.MAP_MARKERS_MAX)) {
+      if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue; // 위치가 없는 사용자(국가별 목록 등)는 마커를 만들지 않는다
       seen.add(p.uid);
       const o = displayOffsetM(p.uid);
       const pos = [p.lat + o.dy / 111320, p.lng + o.dx / (111320 * Math.cos((p.lat * Math.PI) / 180))];
       let m = markers.get(p.uid);
       if (!m) {
         m = L.circleMarker(pos, { renderer: canvas, radius: 10, color: '#fff', weight: 2, fillColor: BRAND, fillOpacity: 0.95 });
-        m.on('click', () => {
-          const cur = store.get().nearby.find((x) => x.uid === p.uid);
-          if (cur) popup.setLatLng(m.getLatLng()).setContent(popupNode(cur)).openOn(map);
-        });
+        m.on('click', () => openUser(p.uid));
         m.addTo(map);
         markers.set(p.uid, m);
       } else m.setLatLng(pos);
@@ -137,7 +144,7 @@ export async function mount(root) {
           if (!cf || !cn) return;
           const cs = store.get();
           popup.setLatLng(m.getLatLng()).setContent(h('div', { class: 'map-friend-popup' },
-            h('div', { class: 'map-popup-head' }, avatarEl(cf.e, 'avatar sm'), h('strong', { text: cf.n || '' })),
+            h('div', { class: 'map-popup-head' }, avatarEl(cf.e, 'avatar sm', cf.uid), h('strong', { text: cf.n || '' })),
             h('p', { class: `fresh fresh-${freshness(cn)}`, text: `${t(`fresh.${freshness(cn)}`)} · ${formatAgo(cn.t)}` }),
             cs.me && h('p', { class: 'muted small', text: formatDistance(haversine(cs.me.lat, cs.me.lng, cn.la, cn.lo)) }),
           )).openOn(map);
@@ -163,13 +170,29 @@ export async function mount(root) {
   };
   paintBadge();
   const unsubBadge = store.subscribe(['radius', 'nearby', 'friendShares'], paintBadge);
-  holder.append(badge);
+  // 상단 접속자 표시(작게): 가까운 순 최대 8명 — 아바타 + 닉네임 + 성별. 누르면 해당 위치로 이동해 카드를 연다
+  const strip = h('div', { class: 'map-strip', role: 'list', 'aria-label': t('map.online') });
+  let stripSig = '';
+  const paintStrip = () => {
+    const st = store.get();
+    const list = st.nearby.slice(0, 8);
+    const sig = list.map((u) => `${u.uid}|${u.n}|${u.e}|${u.gd}`).join('~');
+    if (sig === stripSig) return;
+    stripSig = sig;
+    strip.hidden = list.length === 0;
+    strip.replaceChildren(...list.map((u) => h('button', { type: 'button', class: 'strip-chip', role: 'listitem', dataset: { uid: u.uid }, onclick: () => openUser(u.uid) },
+      avatarEl(u.e, 'avatar xs', u.uid), h('span', { class: 'strip-name', text: u.n || '' }), genderEl(u.gd))));
+  };
+  paintStrip();
+  const unsubStrip = store.subscribe(['nearby'], paintStrip);
+  holder.append(badge, strip);
 
   return {
     unmount() {
       dead = true;
       unsub();
       unsubBadge();
+      unsubStrip();
       clearInterval(ticker);
       markers.clear();
       friendMarkers.clear();

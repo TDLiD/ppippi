@@ -1,4 +1,6 @@
 // 사람 카드: 노드를 한 번 만들고 값만 갱신(재사용)한다. 값이 같으면 DOM 을 건드리지 않는다.
+import { genderEl, setGender } from '../gender.js';
+import { flagOf } from '../../utils/country.js';
 import { h, setText } from '../../utils/dom.js';
 import { formatDistance } from '../../utils/geo.js';
 import { INTEREST_BY_ID, STATUS_BY_ID } from '../../config/constants.js';
@@ -8,6 +10,7 @@ import { setAvatar } from '../avatar.js';
 export function createPersonCard() {
   const avatar = h('div', { class: 'avatar', 'aria-hidden': 'true' });
   const name = h('strong', { class: 'person-name' });
+  const gender = genderEl('');
   const dist = h('span', { class: 'dist' });
   const bio = h('p', { class: 'bio' });
   const tags = h('div', { class: 'tags' });
@@ -20,10 +23,10 @@ export function createPersonCard() {
     'article',
     { class: 'card person' },
     avatar,
-    h('div', { class: 'person-main' }, h('div', { class: 'person-top' }, name, dist), h('div', { class: 'person-pills' }, score, status), bio, why, tags),
+    h('div', { class: 'person-main' }, h('div', { class: 'person-top' }, h('span', { class: 'name-row' }, name, gender), dist), h('div', { class: 'person-pills' }, score, status), bio, why, tags),
     h('div', { class: 'person-actions' }, action, more),
   );
-  el._r = { avatar, name, dist, bio, tags, action, status, score, why, tagsKey: null };
+  el._r = { avatar, name, gender, dist, bio, tags, action, status, score, why, tagsKey: null };
   return el;
 }
 
@@ -31,9 +34,12 @@ export function createPersonCard() {
 export function updatePersonCard(el, p, ctx) {
   const r = el._r;
   el.dataset.uid = p.uid;
-  setAvatar(r.avatar, p.e);
+  setAvatar(r.avatar, p.e, p.uid);
   setText(r.name, p.n || t('person.noName'));
-  setText(r.dist, formatDistance(p.dist));
+  setGender(r.gender, p.gd);
+  // 국가(있으면 국기+이름) · 거리(있으면). 둘 다 없으면 "위치 비공개"
+  const where = [p.cc ? `${flagOf(p.cc)} ${t(`cty.${p.cc}`)}` : '', typeof p.dist === 'number' ? formatDistance(p.dist) : ''].filter(Boolean).join(' · ');
+  setText(r.dist, where || t('ctry.noDist'));
   setText(r.bio, p.b || t('person.noBio'));
   r.bio.classList.toggle('muted', !p.b);
   if (r.tagsKey !== p.i) {

@@ -5,6 +5,10 @@ import { store } from './state.js';
 import { actions } from './actions.js';
 import { createBackend } from '../services/backend/index.js';
 import { createNearbyEngine } from '../services/nearby.js';
+import { createCountryEngine } from '../services/country.js';
+import { isPhotoUri } from '../utils/image.js';
+import { setPhotoLoader } from '../ui/avatar.js';
+import { detectCountry, normalizeScope, validCountry } from '../utils/country.js';
 import { createPresence } from '../services/presence.js';
 import { createSharing } from '../services/sharing.js';
 import { createLocationWatcher, getCurrentPosition } from '../services/location.js';
@@ -12,16 +16,35 @@ import { SORTS, LANGUAGES, MAX_LANGS, STATUS_BY_ID, STATUS_DURATIONS, LIMITS, PR
 import { expiryFor } from '../utils/freshness.js';
 import { t } from '../i18n/index.js';
 import { pairId } from '../utils/geo.js';
+import { validId, validEmail, normalizeId, passwordChecks } from '../utils/validate.js';
 import { FRESH_FILTERS, DEFAULT_FILTERS } from '../services/filters.js';
 import { load, save, remove } from '../utils/storage.js';
 import { toast } from '../ui/toast.js';
+
+/** Firebase/데모 인증 오류 → 사용자 메시지 키 (계정 존재 여부를 구분하지 않는 일반 문구를 쓴다) */
+export function authErrorKey(e) {
+  const c = e?.code || e?.message || '';
+  if (/id-taken/.test(c)) return 'auth.err.idTaken';
+  if (/email-already-in-use/.test(c)) return 'auth.err.emailUsed';
+  if (/weak-password/.test(c)) return 'auth.err.weakPw';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c)) return 'auth.err.badCreds';
+  if (/too-many-requests/.test(c)) return 'auth.err.tooMany';
+  if (/operation-not-allowed|admin-restricted/.test(c)) return 'auth.err.notEnabled';
+  if (/network/.test(c)) return 'auth.err.network';
+  return 'auth.err.generic';
+}
 
 function normalizeProfile(p) {
   const n = String(p.n ?? '').trim().slice(0, LIMITS.NAME_MAX);
   if (!n) throw new Error(t('pf.needName'));
   const ids = String(p.i ?? '').split(',').filter(Boolean).slice(0, LIMITS.MAX_INTERESTS);
   const langs = String(p.l ?? '').split(',').filter((x) => LANGUAGES.some((l) => l.id === x)).slice(0, MAX_LANGS);
-  const out = { n, e: String(p.e || 'a000000').slice(0, 8), b: String(p.b ?? '').trim().slice(0, LIMITS.BIO_MAX), i: ids.join(','), l: langs.join(',') };
+  const cc = String(p.cc ?? '').toUpperCase();
+  const out = { n, e: String(p.e || 'm01').slice(0, 8), b: String(p.b ?? '').trim().slice(0, LIMITS.BIO_MAX), i: ids.join(','), l: langs.join(',') };
+  if (p.gd !== 'm' && p.gd !== 'f') throw new Error(t('pf.needGender')); // 성별은 필수
+  out.gd = p.gd;
+  if (p.photo === null || isPhotoUri(p.photo)) out.photo = p.photo; // 문자열=새 사진 업로드, null=사진 삭제, 없음=변경 없음
+  if (validCountry(cc)) out.cc = cc; // 자기 선언 국가(선택). 인증된 위치가 아님
   // 활동 상태(선택): 알려진 키 + 자동 만료. 기간 키가 오면 새로 시작, 없으면 기존 만료 유지
   if (p.s && STATUS_BY_ID[p.s]) {
     out.s = p.s;
@@ -53,9 +76,11 @@ export async function startApp() {
     return;
   }
   store.set({ backendKind: backend.kind });
+  setPhotoLoader((uid) => backend.getPhoto(uid));
   if (backend.kind === 'demo') (window.__ppippi ??= {}).backend = backend; // 테스트 전용 훅(데모에서만)
 
   const engine = createNearbyEngine({ backend, store });
+  const countryEngine = createCountryEngine({ backend, store });
   const presence = createPresence({ backend, store });
   const sharing = createSharing({ backend, store });
   const shareSubs = new Map(); // 친구 uid → 구독 해제 (친구별로 구독해야 서버 규칙이 노드 단위로 적용됨)
@@ -74,7 +99,20 @@ export async function startApp() {
       backend.onFriends(user.uid, (friends) => { store.set({ friends }); syncFriendShares(); pruneOutgoing(); }),
     );
     sharing.start();
+    // 국가: 프로필 값 → (없으면) 시간대/언어로 추정해 저장. 위치 권한과 무관하며 사용자가 프로필에서 바꿀 수 있다
+    let cc = validCountry(profile.cc) ? profile.cc : '';
+    if (!cc && !load('prefs', {}).ccOff) { // 사용자가 일부러 비운 경우(ccOff)에는 다시 채우지 않는다
+      cc = detectCountry();
+      if (cc) {
+        profile = { ...profile, cc };
+        store.set({ profile });
+        backend.saveProfile(user.uid, profile, false).catch((e) => console.warn('[country] auto save failed', e));
+      }
+    }
+    const pf = load('prefs', {});
+    store.set({ country: normalizeScope(pf.country) || cc || 'ALL', scope: pf.scope === 'country' ? 'country' : 'nearby' });
     engine.start();
+    countryEngine.start();
     presence.start();
     autoLocate();
   }
@@ -109,8 +147,9 @@ export async function startApp() {
     session?.watcher?.stop();
     session = null;
     engine.stop();
+    countryEngine.stop();
     presence.stop();
-    store.set({ me: null, nearby: [], waves: [], chats: [], blocked: [], friends: [], friendRequests: [], friendShares: {}, share: { m: 'off', x: 0 }, locStatus: 'idle', nearbyStatus: 'idle', updatedAt: 0 });
+    store.set({ countryUsers: [], countryStatus: 'idle', scope: 'nearby', me: null, nearby: [], waves: [], chats: [], blocked: [], friends: [], friendRequests: [], friendShares: {}, share: { m: 'off', x: 0 }, locStatus: 'idle', nearbyStatus: 'idle', updatedAt: 0 });
   }
 
   function applyPosition(p, source) {
@@ -137,9 +176,12 @@ export async function startApp() {
 
   backend.onAuth(async (user) => {
     if (session) leave();
-    if (!user) { store.set({ phase: 'signedOut', user: null, profile: null }); return; }
+    if (!user) { store.set({ phase: 'signedOut', user: null, profile: null, account: null }); return; }
     store.set({ user });
     try {
+      let account = null;
+      if (user.email && backend.getAccount) { try { account = await backend.getAccount(user.uid); } catch { /* 계정 정보는 선택 */ } }
+      store.set({ account });
       const profile = await backend.getMyProfile(user.uid);
       const pend = load('pendingCleanup', null);
       if (pend && pend.uid === user.uid) { // 이전 로그아웃에서 철회가 덜 끝났다면 재시도
@@ -158,8 +200,32 @@ export async function startApp() {
   };
 
   Object.assign(actions, {
-    signInGoogle: () => safe(() => backend.signInGoogle(), t('err.signin')),
-    signInGuest: () => safe(() => backend.signInGuest(), t('err.guest')),
+    // 동의 체크 후 시작하는 모든 경로(Google/게스트/회원가입)는 동의 시각을 기록해 두었다가 프로필 생성 시 users/{uid}/ag 로 저장한다
+    signInGoogle() { save('consentAt', Date.now()); return safe(() => backend.signInGoogle(), t('err.signin')); },
+    signInGuest() { save('consentAt', Date.now()); return safe(() => backend.signInGuest(), t('err.guest')); },
+    // 이메일 계정: 성공 시 null, 실패 시 메시지 문자열 반환(폼 안에 표시)
+    async checkId(id) {
+      if (!validId(id)) return 'bad';
+      try { return (await backend.checkIdAvailable(normalizeId(id))) ? 'ok' : 'taken'; } catch (e) { console.warn('[auth] id check', e); return 'error'; }
+    },
+    async signUp({ email, id, password, agree }) {
+      const eml = String(email).trim();
+      if (!agree) return t('auth.err.agree');
+      if (!validEmail(eml)) return t('auth.emailBad');
+      if (!validId(id)) return t('auth.idBad');
+      if (!passwordChecks(password).ok) return t('auth.err.weakPw');
+      save('consentAt', Date.now());
+      try { await backend.signUpEmail({ id: normalizeId(id), email: eml, password }); return null; } catch (e) { console.warn('[auth] signUp', e); return t(authErrorKey(e)); }
+    },
+    async login(idOrEmail, password) {
+      if (!String(idOrEmail).trim() || !password) return t('auth.err.badCreds');
+      try { await backend.signInWithId(idOrEmail, password); return null; } catch (e) { console.warn('[auth] login', e); return t(authErrorKey(e)); }
+    },
+    async resetPassword(idOrEmail) {
+      const v = String(idOrEmail).trim();
+      if (!v || (v.includes('@') && !validEmail(v))) return { error: t('auth.emailBad') };
+      try { const r = await backend.sendPasswordReset(v); return { sent: true, demo: Boolean(r?.demo) }; } catch (e) { console.warn('[auth] reset', e); return { error: t(authErrorKey(e)) }; }
+    },
     // 로그아웃: 위치 공유 철회 → 발견용 위치 삭제 → 로컬 상태 정리 → 세션 종료. 네트워크 실패 시 다음 로그인에서 재시도할 정리 표식을 남긴다.
     async signOut() {
       const st = store.get();
@@ -169,9 +235,11 @@ export async function startApp() {
         try { await backend.clearShares(uid, st.friends.map((f) => f.uid)); } catch (e) { clean = false; console.warn('[logout] share revoke failed', e); }
         try { await sharing.stop(); } catch { clean = false; }
         try { await backend.removeLocation(uid); } catch (e) { clean = false; console.warn('[logout] location remove failed', e); }
+        try { await backend.removeOnline(uid); } catch (e) { clean = false; console.warn('[logout] online remove failed', e); }
         if (!clean) save('pendingCleanup', { uid, at: Date.now() });
       }
       presence.stop();
+      countryEngine.stop();
       for (const k of ['sentWaves', 'outgoingReq']) remove(k);
       store.set({ me: null, nearby: [], friendShares: {}, sentWaves: {}, outgoingReq: {}, share: { m: 'off', x: 0 } });
       try { await backend.signOut(); } catch (e) { console.warn('[logout] signOut failed', e); toast(t('err.generic'), 'error'); return false; }
@@ -183,11 +251,18 @@ export async function startApp() {
       const s = store.get();
       let profile;
       try { profile = normalizeProfile(raw); } catch (e) { toast(e.message, 'error'); return false; }
+      const photo = profile.photo; delete profile.photo; // 큰 데이터는 store 에 넣지 않는다
       const isNew = s.phase === 'needProfile';
-      const ok = await safe(() => backend.saveProfile(s.user.uid, profile, isNew).then(() => true), t('err.profileSave'));
+      if (isNew) { // 사용자 종속 정보: 동의 시각/만 18세 확인(users/{uid}), 이메일 가입이면 아이디도 함께
+        const ag = load('consentAt', 0);
+        if (ag) { profile.ag = ag; profile.a18 = true; }
+        if (s.account?.id) profile.u = s.account.id;
+      }
+      save('prefs', { ...load('prefs', {}), ccOff: !profile.cc });
+      const ok = await safe(() => backend.saveProfile(s.user.uid, profile, isNew, photo).then(() => true), t('err.profileSave'));
       if (!ok) return false;
       if (isNew) enter(s.user, profile);
-      else { const { s: _s, sx: _sx, l: _l, ...keep } = s.profile ?? {}; store.set({ profile: { ...keep, ...profile } }); } // 비운 상태/언어는 남지 않게 교체
+      else { const { s: _s, sx: _sx, l: _l, cc: _cc, ...keep } = s.profile ?? {}; store.set({ profile: { ...keep, ...profile } }); } // 비운 상태/언어는 남지 않게 교체
       toast(isNew ? t('ok.welcome') : t('ok.saved'), 'ok');
       return true;
     },
@@ -214,10 +289,25 @@ export async function startApp() {
       const f = { ...store.get().filters, ...patch };
       if (!FRESH_FILTERS.includes(f.fresh)) f.fresh = 'any';
       f.active = Boolean(f.active);
+      f.country = validCountry(f.country) ? f.country : '';
       store.set({ filters: f });
       save('prefs', { ...load('prefs', {}), filters: f });
     },
     setVisible(v) { store.set({ visible: v }); savePrefs(); },
+    /** 목록 범위: nearby | country */
+    setScope(v) {
+      if (v !== 'nearby' && v !== 'country') return;
+      store.set({ scope: v });
+      save('prefs', { ...load('prefs', {}), scope: v });
+    },
+    /** 국가별 목록의 조회 국가('ALL' 또는 alpha-2) */
+    setCountry(v) {
+      const c = normalizeScope(v);
+      if (!c) return;
+      store.set({ country: c });
+      save('prefs', { ...load('prefs', {}), country: c });
+    },
+    refreshCountry: () => countryEngine.refreshNow(),
     setSort(v) { if (!SORTS.includes(v)) return; store.set({ sort: v }); save('prefs', { ...load('prefs', {}), sort: v }); },
     refreshNearby: () => engine.refreshNow(),
     getMetrics: () => engine.metrics,

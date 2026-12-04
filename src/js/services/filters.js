@@ -3,10 +3,10 @@
 import { SHARE } from '../config/constants.js';
 
 export const FRESH_FILTERS = ['any', 'live', 'recent'];
-export const DEFAULT_FILTERS = Object.freeze({ fresh: 'any', lang: '', interest: '', active: false });
+export const DEFAULT_FILTERS = Object.freeze({ fresh: 'any', lang: '', interest: '', active: false, country: '' });
 
 export function isDefaultFilters(f) {
-  return !f || (f.fresh === 'any' && !f.lang && !f.interest && !f.active);
+  return !f || (f.fresh === 'any' && !f.lang && !f.interest && !f.active && !f.country);
 }
 
 export function passesFilters(u, f, now = Date.now()) {
@@ -16,6 +16,7 @@ export function passesFilters(u, f, now = Date.now()) {
   if (f.fresh === 'recent' && age > SHARE.RECENT_MS) return false;
   if (f.lang && !String(u.l || '').split(',').includes(f.lang)) return false;
   if (f.interest && !String(u.i || '').split(',').includes(f.interest)) return false;
+  if (f.country && u.cc !== f.country) return false; // 국가를 모르는 사용자(cc 없음)는 국가 필터에서 제외
   if (f.active && !(u.s && u.sx > now)) return false;
   return true;
 }

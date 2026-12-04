@@ -46,7 +46,7 @@ export function createNearbyEngine({ backend, store }) {
       const c = decodeCenter(r.g);
       const dist = haversine(cur.me.lat, cur.me.lng, c.lat, c.lng);
       if (dist > maxD) continue;
-      const u = { uid: r.uid, g: r.g, t: r.t, lat: c.lat, lng: c.lng, dist, n: r.n, e: r.e, b: r.b || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0 };
+      const u = { uid: r.uid, g: r.g, t: r.t, lat: c.lat, lng: c.lng, dist, n: r.n, e: r.e, cc: r.cc || '', gd: r.gd || '', b: r.b || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0 };
       if (!passesFilters(u, cur.filters, now)) continue;
       u.compat = compatibility(myCard, u, { radius: cur.radius, now });
       list.push(u);

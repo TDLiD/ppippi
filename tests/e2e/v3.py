@@ -14,13 +14,13 @@ with sync_playwright() as pw:
     ctx = b.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR")
     ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
     ctx.add_init_script("""localStorage.setItem('ppippi.demo.signedIn','true');
-      localStorage.setItem('ppippi.demo.profile', JSON.stringify({n:'Alex',e:'🦊',b:'',i:'cafe,run,hike,food',l:'ko,en'}));""")
+      localStorage.setItem('ppippi.demo.profile', JSON.stringify({n:'Alex',gd:'m',e:'🦊',b:'',i:'cafe,run,hike,food',l:'ko,en'}));""")
     p = ctx.new_page(); errs = []
     p.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
     p.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errs.append(f"console: {m.text}"))
     p.goto(BASE + "?demo=80#/nearby")
     p.wait_for_selector(".person", timeout=10000)
-    check("버전 표시", p.inner_text("#app-version") == "v3.1.0-alpha.1", p.inner_text("#app-version"))
+    check("버전 표시", p.inner_text("#app-version") == "v3.3.0", p.inner_text("#app-version"))
     n = p.locator(".person").count()
     scores = p.locator(".person .pill-score").count()
     check("카드에 호환 점수 표시(정보 있는 사용자)", scores > 0, f"{scores}/{n}")

@@ -129,4 +129,26 @@ export const STATUS_DURATIONS = { '1h': 3600000, '4h': 4 * 3600000, '24h': 24 * 
 export const MAX_LANGS = 5;
 // 초기 가중치(설정 가능). 데이터가 없는 항목은 제외하고 남은 가중치로 정규화한다.
 export const COMPAT_WEIGHTS = { interests: 30, activity: 20, mutual: 15, language: 10, social: 15, distance: 10 };
-export const SORTS = ['closest', 'recommended', 'interests', 'recent'];
+export const SORTS = ['closest', 'recommended', 'interests', 'recent', 'country'];
+
+// ───── v3.3.0: 국가별 접속자 ─────
+// ISO 3166-1 alpha-2 (249). 국가명은 i18n 키 `cty.XX` (5개 언어), 국기는 코드에서 계산.
+export const COUNTRY_CODES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+export const COUNTRY_ALL = 'ALL'; // "전체 국가" 선택값(서버에는 저장하지 않는 조회 범위)
+export const COUNTRY_RE = /^[A-Z]{2}$/;
+export const COUNTRY_LIMITS = {
+  MAX_RESULTS: 100, // 한 번에 불러오는 접속자 상한
+  STALE_MS: 5 * 60 * 1000, // 이보다 오래 하트비트가 없으면 목록에서 숨김
+  HEARTBEAT_MS: 60 * 1000,
+  POLL_MS: 30 * 1000,
+};
+
+// ───── v3.3.0: 성별 · 사진 아바타 ─────
+export const GENDERS = ['m', 'f']; // 필수 선택. 저장값은 'm'|'f' (Rules 의 ^[mf]$ 와 동일)
+export const PHOTO = {
+  MAX_BYTES: 500 * 1024, // 업로드 원본 최대 크기(500KB). 이보다 크면 거절
+  TYPES: ['image/jpeg', 'image/png', 'image/webp'],
+  PX: 192, // 가운데 정사각형으로 잘라 192×192 로 줄여 저장
+  MAX_CHARS: 60000, // 저장되는 data URI 최대 길이 (Rules 와 동일해야 함)
+};
+export const PHOTO_CODE_RE = /^p[0-9a-z]{7}$/; // 프로필 e 필드가 사진을 가리키는 표식(8자 이내 → 기존 Rules 그대로)

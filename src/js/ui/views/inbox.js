@@ -38,7 +38,7 @@ export function mount(root) {
   }
   function updateWave(el, w) {
     el.dataset.from = w.from;
-    setAvatar(el._r.avatar, w.e);
+    setAvatar(el._r.avatar, w.e, w.from);
     setText(el._r.name, w.n || '');
     setText(el._r.sub, t('inbox.waved', { ago: formatAgo(w.t) }));
   }
@@ -54,7 +54,7 @@ export function mount(root) {
   }
   function updateChat(el, c) {
     el.href = `#/chat/${encodeURIComponent(c.id)}`;
-    setAvatar(el._r.avatar, c.e);
+    setAvatar(el._r.avatar, c.e, c.w);
     setText(el._r.name, c.n || '');
     setText(el._r.time, c.t ? formatAgo(c.t) : '');
     setText(el._r.last, c.l || t('inbox.start'));

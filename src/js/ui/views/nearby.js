@@ -2,7 +2,8 @@
 import { h, reconcile, setText } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
-import { INTERESTS, LANGUAGES, LIMITS, PRESETS, RADII_M, REPORT_REASONS, SORTS } from '../../config/constants.js';
+import { INTERESTS, LANGUAGES, LIMITS, PRESETS, RADII_M, REPORT_REASONS, COUNTRY_CODES, COUNTRY_ALL } from '../../config/constants.js';
+import { flagOf } from '../../utils/country.js';
 import { FRESH_FILTERS, isDefaultFilters } from '../../services/filters.js';
 import { t, presetName, interestLabel } from '../../i18n/index.js';
 import { formatAgo, formatRadius } from '../../utils/geo.js';
@@ -16,16 +17,36 @@ export function mount(root) {
   const cache = new Map();
 
   const chips = RADII_M.map((m) => h('button', { type: 'button', class: 'seg', role: 'radio', dataset: { radius: m }, text: formatRadius(m) }));
-  const sortSel = h('select', { class: 'select select-sm', id: 'sort-select', 'aria-label': t('sort.label') }, SORTS.map((k) => h('option', { value: k, text: t(`sort.${k}`) })));
+  // 정렬 선택지는 범위(내 주변/국가별)에 따라 다르다 — 국가별 목록에는 거리가 없다
+  const SORT_BY_SCOPE = {
+    nearby: [['closest', t('sort.closest')], ['recommended', t('sort.recommended')], ['interests', t('sort.interests')], ['recent', t('sort.recent')]],
+    country: [['recommended', t('sort.recommended')], ['interests', t('sort.interests')], ['recent', t('ctry.sortRecent')], ['country', t('ctry.sortCountry')]],
+  };
+  const sortSel = h('select', { class: 'select select-sm', id: 'sort-select', 'aria-label': t('sort.label') });
+  let sortScope = '';
+  function paintSortOptions(scope) {
+    if (sortScope === scope) return;
+    sortScope = scope;
+    sortSel.replaceChildren(...SORT_BY_SCOPE[scope].map(([v, label]) => h('option', { value: v, text: label })));
+  }
   sortSel.addEventListener('change', () => actions.setSort(sortSel.value));
+  // 범위 전환(내 주변 | 국가별 접속자) + 국가 선택(전체 포함)
+  const scopeBtns = [['nearby', t('ctry.tab_near')], ['country', t('ctry.tab_cty')]].map(([k, label]) => h('button', { type: 'button', class: 'seg', role: 'radio', dataset: { scope: k }, text: label }));
+  const scopeBar = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': t('ctry.scopeLabel') }, scopeBtns);
+  const countryNames = COUNTRY_CODES.map((cc) => [cc, t(`cty.${cc}`)]).sort((a, b) => a[1].localeCompare(b[1]));
+  const countryOptions = () => [h('option', { value: COUNTRY_ALL, text: `🌐 ${t('ctry.all')}` }), ...countryNames.map(([cc, n]) => h('option', { value: cc, text: `${flagOf(cc)} ${n}` }))];
+  const countrySel = h('select', { class: 'select', id: 'country-select', 'aria-label': t('ctry.pick') }, countryOptions());
+  countrySel.addEventListener('change', () => actions.setCountry(countrySel.value));
+  const countryBar = h('div', { class: 'countrybar', hidden: true }, countrySel);
+  const fltCountry = h('select', { class: 'select select-sm', 'aria-label': t('ctry.filterCountry'), dataset: { flt: 'country' } }, [h('option', { value: '', text: `🌐 ${t('ctry.all')}` }), ...countryNames.map(([cc, n]) => h('option', { value: cc, text: `${flagOf(cc)} ${n}` }))]);
   const fresh = h('select', { class: 'select select-sm', 'aria-label': t('flt.fresh'), dataset: { flt: 'fresh' } }, FRESH_FILTERS.map((k) => h('option', { value: k, text: t(`flt.fresh.${k}`) })));
   const langSel = h('select', { class: 'select select-sm', 'aria-label': t('flt.lang'), dataset: { flt: 'lang' } }, [h('option', { value: '', text: t('flt.anyLang') }), ...LANGUAGES.map((l) => h('option', { value: l.id, text: l.label }))]);
   const intSel = h('select', { class: 'select select-sm', 'aria-label': t('flt.interest'), dataset: { flt: 'interest' } }, [h('option', { value: '', text: t('flt.anyInterest') }), ...INTERESTS.map((i) => h('option', { value: i.id, text: `${i.icon} ${interestLabel(i.id)}` }))]);
   const activeChk = h('input', { type: 'checkbox', dataset: { flt: 'active' } });
   const activeLbl = h('label', { class: 'chk-inline' }, activeChk, h('span', { text: t('flt.active') }));
   const resetBtn = h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'fltReset' }, text: t('flt.reset'), hidden: true });
-  const filterBar = h('div', { class: 'filterbar', role: 'group', 'aria-label': t('flt.title') }, fresh, langSel, intSel, activeLbl, resetBtn);
-  for (const el of [fresh, langSel, intSel]) el.addEventListener('change', () => actions.setFilter({ [el.dataset.flt]: el.value }));
+  const filterBar = h('div', { class: 'filterbar', role: 'group', 'aria-label': t('flt.title') }, fresh, langSel, intSel, fltCountry, activeLbl, resetBtn);
+  for (const el of [fresh, langSel, intSel, fltCountry]) el.addEventListener('change', () => actions.setFilter({ [el.dataset.flt]: el.value }));
   activeChk.addEventListener('change', () => actions.setFilter({ active: activeChk.checked }));
   const refreshBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('nb.refresh'), dataset: { act: 'refresh' }, text: '↻' });
   const statusText = h('span', { class: 'status-text' });
@@ -36,11 +57,12 @@ export function mount(root) {
   const empty = h('div', { class: 'empty', hidden: true });
   const errBox = h('div', { class: 'note note-error', hidden: true });
 
+  const radioBar = h('div', { class: 'toolbar radiobar' }, h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': t('nb.radius') }, chips));
   root.append(
     h('section', { class: 'page' },
-      h('div', { class: 'toolbar' },
-        h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': t('nb.radius') }, chips),
-      ),
+      h('div', { class: 'toolbar scopebar' }, scopeBar),
+      radioBar,
+      countryBar,
       filterBar,
       h('div', { class: 'statusline' }, statusText, ghost, sortSel, refreshBtn),
       errBox, gate, skeleton, list, empty,
@@ -75,34 +97,49 @@ export function mount(root) {
 
   const render = rafOnce(() => {
     const s = store.get();
-    if (sortSel.value !== s.sort) sortSel.value = s.sort;
+    const inCty = s.scope === 'country';
+    paintSortOptions(inCty ? 'country' : 'nearby');
+    const shownSort = inCty ? (s.sort === 'closest' ? 'recent' : s.sort) : (s.sort === 'country' ? 'closest' : s.sort); // 범위에 없는 정렬은 가장 가까운 대응 항목으로 표시
+    if (sortSel.value !== shownSort) sortSel.value = shownSort;
+    scopeBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.scope === s.scope)));
+    radioBar.hidden = inCty;
+    countryBar.hidden = !inCty;
+    fltCountry.hidden = inCty;
+    if (countrySel.value !== s.country) countrySel.value = s.country;
+    fltCountry.value = s.filters.country || '';
     chips.forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.radius) === s.radius)));
 
-    const locOk = s.locStatus === 'ok';
+    const locOk = inCty || s.locStatus === 'ok'; // 국가별 목록은 위치 권한이 필요 없다
+    const items = inCty ? s.countryUsers : s.nearby;
+    const status = inCty ? s.countryStatus : s.nearbyStatus;
+    const errMsg = inCty ? s.countryError : s.nearbyError;
     gate.hidden = locOk;
     if (!locOk) renderGate(s);
     ghost.hidden = s.visible;
     fresh.value = s.filters.fresh; langSel.value = s.filters.lang; intSel.value = s.filters.interest; activeChk.checked = s.filters.active;
     resetBtn.hidden = isDefaultFilters(s.filters);
 
-    const loading = locOk && s.nearbyStatus === 'loading' && s.nearby.length === 0;
+    const loading = locOk && status === 'loading' && items.length === 0;
     skeleton.hidden = !loading;
     list.hidden = !locOk;
-    errBox.hidden = !(locOk && s.nearbyStatus === 'error');
-    if (!errBox.hidden) setText(errBox, t('nb.error', { e: s.nearbyError }));
+    errBox.hidden = !(locOk && status === 'error');
+    if (!errBox.hidden) setText(errBox, t('nb.error', { e: errMsg }));
 
     if (locOk) {
-      reconcile(list, s.nearby, {
+      reconcile(list, items, {
         key: (p) => p.uid,
         create: (p) => { const el = createPersonCard(); updatePersonCard(el, p, ctxOf(s, p)); return el; },
         update: (el, p) => updatePersonCard(el, p, ctxOf(s, p)),
       }, cache);
     }
 
-    const isEmpty = locOk && !loading && s.nearby.length === 0 && s.nearbyStatus !== 'error' && s.nearbyStatus !== 'idle';
+    const isEmpty = locOk && !loading && items.length === 0 && status !== 'error' && status !== 'idle';
     empty.hidden = !isEmpty;
+    const emptyKey = inCty ? (s.country === COUNTRY_ALL ? 'cA' : 'c1') : 'n';
+    if (isEmpty && empty.dataset.k !== emptyKey) { empty.replaceChildren(); empty.dataset.k = emptyKey; }
     if (isEmpty && !empty.firstChild) {
-      empty.append(
+      if (inCty) empty.append(h('div', { class: 'empty-icon', 'aria-hidden': 'true', text: '🌍' }), h('p', { class: 'muted', text: t(s.country === COUNTRY_ALL ? 'ctry.emptyAll' : 'ctry.empty') }));
+      else empty.append(
         h('div', { class: 'empty-icon', 'aria-hidden': 'true', text: '🌱' }),
         h('h3', { text: t('nb.emptyT') }),
         h('p', { class: 'muted', text: t('nb.emptyD') }),
@@ -111,8 +148,9 @@ export function mount(root) {
     }
 
     if (locOk) {
-      const label = s.nearbyStatus === 'refreshing' || s.nearbyStatus === 'loading' ? t('nb.updating') : s.updatedAt ? t('nb.updated', { ago: formatAgo(s.updatedAt) }) : '';
-      setText(statusText, `${t('nb.count', { n: s.nearby.length })}${label ? ` · ${label}` : ''}`);
+      const at = inCty ? s.countryAt : s.updatedAt;
+      const label = status === 'refreshing' || status === 'loading' ? t('nb.updating') : at ? t('nb.updated', { ago: formatAgo(at) }) : '';
+      setText(statusText, `${inCty ? t('ctry.count', { n: items.length }) : t('nb.count', { n: items.length })}${label ? ` · ${label}` : ''}`);
     } else {
       setText(statusText, '');
     }
@@ -141,16 +179,19 @@ export function mount(root) {
   const onClick = (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
+    if (btn.dataset.scope) return actions.setScope(btn.dataset.scope);
     if (btn.dataset.radius) return actions.setRadius(Number(btn.dataset.radius));
     if (btn.dataset.preset) return actions.useManualLocation(btn.dataset.preset);
     const act = btn.dataset.act;
-    if (act === 'fltReset') return actions.setFilter({ fresh: 'any', lang: '', interest: '', active: false });
+    if (act === 'fltReset') return actions.setFilter({ fresh: 'any', lang: '', interest: '', active: false, country: '' });
     if (act === 'locate') return actions.locate();
+    if (act === 'refresh' && store.get().scope === 'country') return actions.refreshCountry();
     if (act === 'refresh') return actions.refreshNearby().then((ok) => { if (ok === false) toast(t('nb.later')); });
     if (act === 'invite') return invite();
     const card = btn.closest('.person');
     if (!card) return;
-    const person = store.get().nearby.find((p) => p.uid === card.dataset.uid);
+    const cur = store.get();
+    const person = (cur.scope === 'country' ? cur.countryUsers : cur.nearby).find((p) => p.uid === card.dataset.uid);
     if (!person) return;
     if (act === 'wave') actions.wave(person);
     else if (act === 'chat') location.hash = `#/chat/${actions.chatIdWith(person.uid)}`;
@@ -158,7 +199,7 @@ export function mount(root) {
   };
   root.addEventListener('click', onClick);
 
-  const unsub = store.subscribe(['nearby', 'nearbyStatus', 'nearbyError', 'radius', 'locStatus', 'locError', 'visible', 'chats', 'sentWaves', 'updatedAt', 'sort', 'filters'], render);
+  const unsub = store.subscribe(['scope', 'country', 'countryUsers', 'countryStatus', 'countryError', 'countryAt', 'nearby', 'nearbyStatus', 'nearbyError', 'radius', 'locStatus', 'locError', 'visible', 'chats', 'sentWaves', 'updatedAt', 'sort', 'filters'], render);
   const tick = setInterval(render, 20000); // "N분 전" 갱신
   render();
 

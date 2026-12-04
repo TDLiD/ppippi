@@ -59,3 +59,35 @@ test('아바타: 코드 검증/왕복/렌더', () => {
   assert.equal(avatarSvg('<script>'), '', '잘못된 코드는 렌더하지 않음(주입 방지)');
   assert.equal(avatarText('a231403'), ''); assert.equal(avatarText('😀'), '😀');
 });
+
+import { passwordChecks, validId, validEmail, normalizeId } from '../../src/js/utils/validate.js';
+import { authErrorKey } from '../../src/js/core/app.js';
+test('회원가입 검증: 비밀번호(7자+영문 대/소문자+특수문자), 아이디, 이메일', () => {
+  assert.ok(passwordChecks('Abcdef!').ok, '정확히 7자');
+  assert.ok(!passwordChecks('Abcde!').ok, '6자');
+  assert.ok(!passwordChecks('abcdefg!').ok, '대문자 없음');
+  assert.ok(!passwordChecks('ABCDEFG!').ok, '소문자 없음');
+  assert.ok(!passwordChecks('Abcdefgh1').ok, '특수문자 없음');
+  assert.ok(!passwordChecks('1234567!').ok, '영문 없음');
+  assert.ok(passwordChecks('Pass word!').len); assert.ok(!passwordChecks('Abc def').special, '공백은 특수문자가 아님');
+  assert.ok(validId('Alex_01') && normalizeId(' Alex_01 ') === 'alex_01');
+  for (const bad of ['ab', 'a'.repeat(21), 'has space', 'kim!', '한글아이디']) assert.ok(!validId(bad), bad);
+  assert.ok(validEmail('a@b.co') && !validEmail('a@b') && !validEmail('a b@c.com') && !validEmail('x'.repeat(100) + '@a.com'));
+});
+test('인증 오류 → 일반화된 메시지 키(계정 존재 여부 비노출)', () => {
+  assert.equal(authErrorKey({ code: 'auth/user-not-found' }), 'auth.err.badCreds');
+  assert.equal(authErrorKey({ code: 'auth/wrong-password' }), 'auth.err.badCreds');
+  assert.equal(authErrorKey({ code: 'auth/invalid-credential' }), 'auth.err.badCreds');
+  assert.equal(authErrorKey({ code: 'auth/email-already-in-use' }), 'auth.err.emailUsed');
+  assert.equal(authErrorKey({ code: 'auth/id-taken' }), 'auth.err.idTaken');
+  assert.equal(authErrorKey({ code: 'auth/operation-not-allowed' }), 'auth.err.notEnabled');
+  assert.equal(authErrorKey(new Error('x')), 'auth.err.generic');
+});
+test('규칙: loginIds/accounts/ag 정의 + 아이디 정규식 일치', async () => {
+  const fs = await import('node:fs');
+  const rules = JSON.parse(fs.readFileSync(new URL('../../firebase/database.rules.json', import.meta.url), 'utf8')).rules;
+  assert.ok(rules.loginIds.$id['.validate'].includes('[a-z0-9_]{3,20}'));
+  assert.ok(rules.accounts.$uid['.read'].includes('auth.uid === $uid'), '계정(이메일)은 본인만 읽기');
+  assert.ok(rules.users.$uid.ag && rules.users.$uid.a18);
+  assert.ok(!('em' in rules.users.$uid), '이메일은 공개 users 노드에 두지 않는다');
+});

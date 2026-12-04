@@ -121,3 +121,81 @@
   .lang-switch button { font-size: 12px; padding: 5px 10px; }
 }
 @media (min-width: 1500px) { .list { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); } }
+
+/* ───────── 기기별 반응형 ─────────
+   JS(main.js)가 접속 기기를 감지해 <html data-layout="phone|tablet|desktop" data-input="touch|mouse" data-orient="portrait|landscape"> 를 붙인다.
+   스타일은 같은 경계값의 미디어 쿼리로 동작하므로 JS 가 늦어도 레이아웃은 깨지지 않는다.
+   phone  <700px  : 하단 탭바(한 손 조작)
+   tablet 700–999 : 좌측 아이콘 레일 + 2열 카드
+   desktop ≥1000  : 좌측 사이드바 + 다열 카드 */
+/* 그리드 칸이 내용 때문에 화면보다 넓어지지 않게 */
+@media (max-width: 699px) { .app { grid-template-columns: minmax(0, 1fr); } }
+.topbar { min-width: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.app { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+/* 키보드가 올라오면(visualViewport) 앱 높이를 줄여 입력창이 가려지지 않게 한다 */
+.app { height: var(--vvh, 100dvh); }
+
+@media (min-width: 700px) and (max-width: 999px) {
+  body { background: var(--bg); }
+  .app {
+    max-width: none; margin: 0; box-shadow: none;
+    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-rows: calc(var(--top-h) + env(safe-area-inset-top)) minmax(0, 1fr);
+    grid-template-areas: 'top top' 'side main';
+  }
+  .topbar { grid-area: top; padding: 0 18px; }
+  .view { grid-area: main; }
+  .tabbar {
+    grid-area: side; display: flex; flex-direction: column; gap: 6px; align-items: stretch;
+    height: auto; padding: 12px 6px; border-top: 0; border-right: 1px solid var(--line);
+  }
+  .tabbar[hidden] { display: none; }
+  .is-fullscreen .tabbar { display: flex; }
+  .is-fullscreen { grid-template-rows: calc(var(--top-h) + env(safe-area-inset-top)) minmax(0, 1fr); }
+  .tabbar a { padding: 10px 4px; border-radius: 12px; min-height: 64px; }
+  .tabbar a[aria-current='page'] { background: var(--brand-soft); }
+  .tabbar a[aria-current='page']::before { display: none; }
+  .badge { top: 4px; left: calc(50% + 8px); }
+  .page { max-width: 900px; margin: 0 auto; width: 100%; padding: 20px 22px 32px; }
+  .page-map { max-width: none; padding: 0; }
+  .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .chat { max-width: 760px; margin: 0 auto; width: 100%; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+  .toasts { bottom: 20px; }
+  .sheet { margin: auto; }
+  .sheet-body { border-radius: 20px; }
+}
+
+/* 휴대폰 가로 모드: 세로 공간이 부족하므로 상·하단 바를 줄인다 */
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 999px) {
+  :root { --top-h: 44px; --tab-h: 48px; }
+  .welcome .hero-art, .features { display: none; }
+  .tabbar a { font-size: 10px; }
+  .tabbar .ti { font-size: 18px; }
+  .composer { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+}
+/* 아주 작은 폰(≤380px): 버전 표시는 유지하고 로고 글자를 숨긴다 */
+@media (max-width: 460px) {
+  .brand-name { display: none; }
+  .topbar { gap: 6px; padding: 0 10px; }
+  .version { font-size: 11px; padding: 2px 6px; }
+}
+@media (max-width: 380px) {
+  .topbar { gap: 6px; padding: 0 10px; }
+  .lang-switch button { padding: 4px 6px; }
+  .page { padding: 12px 10px 20px; }
+}
+/* 터치 기기: iOS 의 입력창 자동 확대 방지(16px) + 터치 타겟 */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+  .tabbar a { min-height: 48px; }
+}
+
+/* 시작 화면: PC/태블릿 가로는 2단(소개 | 로그인 패널) */
+@media (min-width: 900px) {
+  .page.welcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 460px); grid-template-areas: 'hero panel' 'feat panel'; column-gap: 48px; align-items: start; align-content: center; min-height: 100%; max-width: 1080px; }
+  .page.welcome .hero { grid-area: hero; text-align: left; align-items: flex-start; padding-top: 0; }
+  .page.welcome .features { grid-area: feat; }
+  .page.welcome .panel { grid-area: panel; }
+}

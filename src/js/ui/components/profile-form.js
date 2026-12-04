@@ -1,13 +1,20 @@
+import { COUNTRY_CODES } from '../../config/constants.js';
+import { detectCountry, flagOf, validCountry } from '../../utils/country.js';
 import { h } from '../../utils/dom.js';
 import { INTERESTS, LIMITS, LANGUAGES, MAX_LANGS, STATUSES, STATUS_DURATIONS } from '../../config/constants.js';
 import { t, interestLabel } from '../../i18n/index.js';
 import { toast } from '../toast.js';
-import { avatarEl, setAvatar, parseAvatar, buildAvatarCode, randomAvatarCode, AVATAR_PALETTES } from '../avatar.js';
+import { avatarEl, setAvatar, setAvatarPhotoUri, isPhotoCode } from '../avatar.js';
+import { isPortraitCode, portraitGender, randomPortraitCode, PORTRAIT_CODES } from '../portraits.js';
+import { GENDERS, PHOTO } from '../../config/constants.js';
+import { checkPhotoFile, resizePhoto } from '../../utils/image.js';
+import { store } from '../../core/state.js';
 
 /** 프로필 생성/수정 공용 폼. onSubmit({n,e,b,i}) → Promise<boolean> */
 export function createProfileForm({ initial = {}, submitLabel = t('common.save'), onSubmit }) {
   const state = {
     e: initial.e || '',
+    gd: initial.gd === 'm' || initial.gd === 'f' ? initial.gd : '',
     i: new Set(String(initial.i || '').split(',').filter(Boolean)),
     l: new Set(String(initial.l || '').split(',').filter(Boolean)),
   };
@@ -19,41 +26,74 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
     placeholder: t('pf.namePh'), autocomplete: 'nickname', value: initial.n || '',
   });
 
-  // ── 3D 아바타 편집기 ──
-  const parts = parseAvatar(state.e) || parseAvatar(randomAvatarCode());
-  if (!state.e) state.e = buildAvatarCode(parts); // 신규 → 무작위 시작. 기존 이모지 사용자는 옵션을 건드리기 전까지 그대로 유지
-  const preview = avatarEl(state.e, 'avatar avatar-xl');
-  const ROWS = [
-    { key: 'skin', label: 'av.skin', kind: 'swatch', n: 6 }, { key: 'hair', label: 'av.hairStyle', kind: 'thumb', n: 6 },
-    { key: 'hairColor', label: 'av.hairColor', kind: 'swatch', n: 8 }, { key: 'outfit', label: 'av.outfit', kind: 'swatch', n: 8 },
-    { key: 'bg', label: 'av.bg', kind: 'swatch', n: 8 }, { key: 'acc', label: 'av.acc', kind: 'thumb', n: 4 },
-  ];
-  const optBtns = [];
-  const refreshAvatar = () => {
-    state.e = buildAvatarCode(parts);
-    setAvatar(preview, state.e);
-    for (const o of optBtns) {
-      o.btn.setAttribute('aria-checked', String(parts[o.key] === o.i));
-      if (o.kind === 'thumb') setAvatar(o.thumb, buildAvatarCode({ ...parts, [o.key]: o.i }));
+  // ── 아바타: 완성된 인물 목록(남성 20 / 여성 20)에서 고르거나, 내 사진을 올린다 (피부·머리 같은 세부 옵션은 없음) ──
+  const myUid = store.get().user?.uid;
+  const hadPhoto = isPhotoCode(initial.e); // 기존에 사진 아바타를 쓰고 있었는지
+  let photoMode = hadPhoto; // 현재 사진 아바타 상태
+  let photoUri; // 이번에 새로 고른 사진(data URI)
+  let touched = Boolean(initial.e); // 사용자가 직접 고른 적 있는지(없으면 성별 선택에 맞춰 기본 아바타를 바꿔 줌)
+  if (!isPortraitCode(state.e) && !isPhotoCode(state.e) && !state.e) state.e = randomPortraitCode(state.gd);
+  let tab = state.gd || portraitGender(state.e) || 'm'; // 목록에 보이는 성별
+  const preview = avatarEl(state.e, 'avatar avatar-xl', myUid);
+
+  const tabBtns = GENDERS.map((g) => h('button', { type: 'button', class: 'seg', role: 'tab', dataset: { avtab: g }, text: `${g === 'm' ? '♂' : '♀'} ${t(`gender.${g}`)}` }));
+  const gallery = h('div', { class: 'av-gallery', role: 'radiogroup', 'aria-label': t('pf.avatar') });
+  const galleryBtns = new Map();
+  for (const g of GENDERS) {
+    for (const code of PORTRAIT_CODES[g]) {
+      const thumb = avatarEl(code, 'avatar');
+      const btn = h('button', { type: 'button', class: 'av-pick', role: 'radio', dataset: { code, g }, 'aria-label': `${t(`gender.${g}`)} ${Number(code.slice(1))}`, 'aria-checked': 'false' }, thumb);
+      btn.addEventListener('click', () => { touched = true; photoMode = false; photoUri = undefined; state.e = code; paintAvatar(); });
+      galleryBtns.set(code, btn);
+      gallery.append(btn);
     }
-  };
-  const avatarRows = ROWS.map((r) => {
-    const btns = Array.from({ length: r.n }, (_, i) => {
-      const btn = h('button', { type: 'button', class: `av-opt av-${r.kind}`, role: 'radio', 'aria-label': `${t(r.label)} ${i + 1}`, 'aria-checked': 'false' });
-      let thumb = null;
-      if (r.kind === 'swatch') btn.style.background = AVATAR_PALETTES[r.key === 'hairColor' ? 'hairColor' : r.key][i];
-      else { thumb = avatarEl(buildAvatarCode({ ...parts, [r.key]: i }), 'avatar'); btn.append(thumb); }
-      btn.addEventListener('click', () => { parts[r.key] = i; refreshAvatar(); });
-      optBtns.push({ btn, key: r.key, i, kind: r.kind, thumb });
-      return btn;
-    });
-    return h('div', { class: 'av-row' }, h('span', { class: 'av-label', text: t(r.label) }), h('div', { class: 'av-opts', role: 'radiogroup', 'aria-label': t(r.label) }, btns));
+  }
+  function paintAvatar() {
+    if (!photoUri && !(photoMode && isPhotoCode(state.e))) setAvatar(preview, state.e, myUid);
+    for (const [code, btn] of galleryBtns) {
+      btn.hidden = code[0] !== tab;
+      btn.setAttribute('aria-checked', String(!photoMode && state.e === code));
+    }
+    tabBtns.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.avtab === tab)));
+    rmBtn.hidden = !photoMode;
+  }
+  tabBtns.forEach((b) => b.addEventListener('click', () => { tab = b.dataset.avtab; paintAvatar(); }));
+
+  // 개인 사진을 아바타 대신 사용 (원본 최대 PHOTO.MAX_BYTES, 서버에는 192px JPEG 만 저장)
+  const fileIn = h('input', { type: 'file', id: 'pf-photo', accept: PHOTO.TYPES.join(','), hidden: true });
+  const upBtn = h('button', { type: 'button', class: 'btn btn-soft btn-sm', id: 'pf-photo-btn', text: `📷 ${t('ph.upload')}` });
+  const rmBtn = h('button', { type: 'button', class: 'btn btn-plain btn-sm', id: 'pf-photo-rm', text: t('ph.remove'), hidden: true });
+  const photoNote = h('small', { class: 'muted', text: t('ph.hint', { kb: Math.round(PHOTO.MAX_BYTES / 1024) }) });
+  upBtn.addEventListener('click', () => fileIn.click());
+  fileIn.addEventListener('change', async () => {
+    const f = fileIn.files?.[0];
+    fileIn.value = '';
+    if (!f) return;
+    const bad = checkPhotoFile(f);
+    if (bad) { toast(t(`ph.err.${bad}`, { kb: Math.round(PHOTO.MAX_BYTES / 1024) }), 'error'); return; }
+    try {
+      photoUri = await resizePhoto(f);
+      photoMode = true; touched = true;
+      state.e = 'p' + Date.now().toString(36).slice(-7); // 사진을 가리키는 표식(8자)
+      setAvatarPhotoUri(preview, photoUri);
+      paintAvatar();
+    } catch { toast(t('ph.err.decode'), 'error'); }
   });
-  const shuffle = h('button', { type: 'button', class: 'btn btn-soft btn-sm', text: `🎲 ${t('av.shuffle')}` });
-  shuffle.addEventListener('click', () => { Object.assign(parts, parseAvatar(randomAvatarCode())); refreshAvatar(); });
-  const avatarEditor = h('div', { class: 'av-editor' }, h('div', { class: 'av-preview' }, preview, shuffle), h('div', { class: 'av-rows' }, avatarRows));
-  refreshAvatar();
-  if (!parseAvatar(initial.e) && initial.e) { state.e = initial.e; setAvatar(preview, state.e); } // 레거시 이모지 유지
+  // 사진 빼기 → 성별에 맞는 인물 아바타로 복귀
+  rmBtn.addEventListener('click', () => { photoMode = false; photoUri = undefined; state.e = randomPortraitCode(state.gd || tab); paintAvatar(); });
+
+  const avatarEditor = h('div', { class: 'av-editor' },
+    h('div', { class: 'av-preview' }, preview, upBtn, rmBtn, fileIn, photoNote),
+    h('div', { class: 'av-list' }, h('div', { class: 'segmented', role: 'tablist' }, tabBtns), gallery),
+  );
+  paintAvatar();
+  // 성별을 고르면 아직 직접 고르지 않은 기본 아바타/목록 탭을 그 성별에 맞춘다
+  function onGender(g) {
+    tab = g;
+    if (!touched && !photoMode) state.e = randomPortraitCode(g);
+    else if (!photoMode && isPortraitCode(state.e) && portraitGender(state.e) !== g) state.e = PORTRAIT_CODES[g][Number(state.e.slice(1)) - 1];
+    paintAvatar();
+  }
 
   const bio = h('textarea', {
     class: 'input textarea', id: 'pf-bio', rows: 3, maxlength: LIMITS.BIO_MAX,
@@ -99,16 +139,32 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
   statusSel.addEventListener('change', () => { statusTouched = true; });
   durSel.addEventListener('change', () => { statusTouched = true; });
 
+  // 내 국가(자기 선언). 비우면 국가별 접속자 목록에 나를 게시하지 않는다. 기본값은 시간대/언어로 추정
+  const guess = detectCountry();
+  const cc0 = validCountry(initial.cc) ? initial.cc : initial.e ? '' : guess; // 기존 사용자가 의도적으로 비운 경우는 그대로 비움
+  const ccSel = h('select', { class: 'select', id: 'pf-country', 'aria-label': t('ctry.myc') }, [
+    h('option', { value: '', text: t('ctry.none') }),
+    ...COUNTRY_CODES.map((cc) => [cc, t(`cty.${cc}`)]).sort((a, b) => a[1].localeCompare(b[1])).map(([cc, n]) => h('option', { value: cc, text: `${flagOf(cc)} ${n}` })),
+  ]);
+  ccSel.value = cc0;
+
+  // 성별(필수)
+  const gBtns = GENDERS.map((g) => h('button', { type: 'button', class: 'chip chip-gender', role: 'radio', dataset: { gd: g }, 'aria-checked': String(state.gd === g), text: `${g === 'm' ? '♂' : '♀'} ${t(`gender.${g}`)}` }));
+  for (const b of gBtns) b.addEventListener('click', () => { state.gd = b.dataset.gd; gBtns.forEach((x) => x.setAttribute('aria-checked', String(x.dataset.gd === state.gd))); onGender(state.gd); });
+  const genderField = h('div', { class: 'field', id: 'pf-gender' }, h('span', { class: 'label', text: `${t('gender.label')} *` }), h('div', { class: 'chips', role: 'radiogroup', 'aria-label': t('gender.label') }, gBtns));
+
   const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit', text: submitLabel });
 
   const form = h(
     'form',
     { class: 'form', novalidate: true },
     h('div', { class: 'field' }, h('label', { for: 'pf-name', text: t('pf.nickname') }), name),
+    genderField,
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('pf.avatar') }), avatarEditor),
     h('div', { class: 'field' }, h('div', { class: 'label-row' }, h('label', { for: 'pf-bio', text: t('pf.bio') }), counter), bio),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('pf.interests', { n: LIMITS.MAX_INTERESTS }) }), h('div', { class: 'chips' }, chipBtns)),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('profile.languages') }), h('div', { class: 'chips' }, langBtns)),
+    h('div', { class: 'field' }, h('label', { class: 'label', for: 'pf-country', text: t('ctry.myc') }), ccSel, h('small', { class: 'muted', text: guess ? `${t('ctry.detected', { name: t(`cty.${guess}`) })} · ${t('ctry.myc_hint')}` : t('ctry.myc_hint') })),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('status.title') }), statusSel, h('div', { class: 'label-row' }, h('span', { class: 'label', text: t('status.duration') }), durSel), h('small', { class: 'muted', text: t('status.hint') })),
     submit,
   );
@@ -116,9 +172,11 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (!name.value.trim()) { toast(t('pf.needName'), 'error'); name.focus(); return; }
+    if (!state.gd) { toast(t('pf.needGender'), 'error'); genderField.scrollIntoView?.({ block: 'center' }); return; }
     submit.disabled = true;
     try {
-      const out = { n: name.value, e: state.e, b: bio.value, i: [...state.i].join(','), l: [...state.l].join(',') };
+      const out = { n: name.value, e: state.e, b: bio.value, i: [...state.i].join(','), l: [...state.l].join(','), cc: ccSel.value, gd: state.gd };
+      if (photoUri) out.photo = photoUri; else if (!photoMode && hadPhoto) out.photo = null; // 새 사진 / 사진 삭제 / 변경 없음
       if (statusSel.value) {
         out.s = statusSel.value;
         if (statusTouched || !stActive) out.sxKey = durSel.value; // 새로 고르면 기간 새로 시작, 그대로 저장하면 기존 만료 유지

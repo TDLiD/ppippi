@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     p = ctx.new_page(); errs = []
     p.on("pageerror", lambda e: errs.append(str(e)))
     p.goto(BASE + "?demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
-    p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "테스터")
+    p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "테스터"); p.click("[data-gd=m]")
     p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible")
     # PC 레이아웃
     tb = p.eval_on_selector("#tabbar", "e => { const r=e.getBoundingClientRect(); return {x:r.x,w:r.width,h:r.height}; }")

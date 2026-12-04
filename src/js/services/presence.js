@@ -7,7 +7,8 @@
 //  - 탭이 숨겨져 있으면 업로드하지 않음 → 서버의 t 가 낡아지고, 다른 사용자 화면에서는 STALE_MS 후 사라짐
 // 연결이 끊기면 서버가 onDisconnect 로 위치 노드를 자동 삭제한다.
 
-import { GEO, PRESENCE } from '../config/constants.js';
+import { GEO, PRESENCE, COUNTRY_LIMITS } from '../config/constants.js';
+import { validCountry } from '../utils/country.js';
 import { encode } from '../utils/geohash.js';
 
 export function createPresence({ backend, store }) {
@@ -18,19 +19,49 @@ export function createPresence({ backend, store }) {
   let busy = Promise.resolve();
   let retry = null;
   let hb = null;
+  let onSig = ''; // 국가별 접속자 게시 상태(위치와 독립)
+  let onAt = 0;
+  let onBusy = Promise.resolve();
   const unsubs = [];
 
   function cardOf(profile) {
     const card = { n: profile.n, e: profile.e, b: profile.b || '', i: profile.i || '' };
+    if (validCountry(profile.cc)) card.cc = profile.cc;
+    if (profile.gd === 'm' || profile.gd === 'f') card.gd = profile.gd;
     if (profile.l) card.l = profile.l;
     if (profile.s && typeof profile.sx === 'number' && profile.sx > Date.now()) { card.s = profile.s; card.sx = profile.sx; } // 만료된 상태는 올리지 않음
     return card;
   }
 
+  /** 국가별 접속자 게시: GPS/위치 권한과 무관. 보이는 상태 + 국가 설정이 있을 때만, 하트비트로 생존 표시 */
+  async function syncOnline(force = false) {
+    const s = store.get();
+    if (!running || !s.user || !s.profile) return;
+    if (!s.visible || !validCountry(s.profile.cc)) { if (onSig) hideOnline(); return; }
+    if (document.hidden && !force) return;
+    const card = cardOf(s.profile);
+    const sig = s.profile.cc + JSON.stringify(card);
+    const now = Date.now();
+    if (!(force || sig !== onSig || now - onAt >= COUNTRY_LIMITS.HEARTBEAT_MS)) return;
+    onSig = sig; onAt = now;
+    onBusy = onBusy.then(() => backend.publishOnline(s.user.uid, s.profile.cc, card)).catch((e) => {
+      console.warn('[presence] online publish failed', e);
+      onAt = 0;
+    });
+    await onBusy;
+  }
+
+  function hideOnline() {
+    const uid = store.get().user?.uid;
+    onSig = ''; onAt = 0;
+    if (uid) backend.removeOnline(uid).catch((e) => console.warn('[presence] online remove failed', e));
+  }
+
   async function sync(force = false) {
+    syncOnline(force);
     const s = store.get();
     if (!running || !s.me || !s.user || !s.profile || !s.visible) return;
-    if (s.me.source !== 'gps') { if (lastG) hide(); return; } // 수동 지역 선택은 '검색 중심'일 뿐, 내 실제 위치로 게시하지 않는다
+    if (s.me.source !== 'gps') { if (lastG) hideLoc(); return; } // 수동 지역 선택은 '검색 중심'일 뿐, 내 실제 위치로 게시하지 않는다
     if (document.hidden && !force) return;
 
     const g = encode(s.me.lat, s.me.lng, GEO.STORE_PRECISION);
@@ -65,6 +96,7 @@ export function createPresence({ backend, store }) {
       running = true;
       unsubs.push(store.subscribe(['me', 'profile', 'visible'], (s, keys) => {
         if (keys.has('visible') && !s.visible) { hide(); return; }
+        if (!s.me) { syncOnline(keys.has('visible')); return; } // 위치가 없어도 국가별 접속자는 게시
         sync(keys.has('visible')); // 다시 공개로 전환하면 즉시 업로드
       }));
       document.addEventListener('visibilitychange', onVisible);
@@ -77,12 +109,14 @@ export function createPresence({ backend, store }) {
       clearInterval(hb);
       document.removeEventListener('visibilitychange', onVisible);
       unsubs.splice(0).forEach((u) => u());
-      lastG = null; lastAt = 0; lastCard = '';
+      lastG = null; lastAt = 0; lastCard = ''; onSig = ''; onAt = 0;
     },
     hide,
   };
 
-  function hide() {
+  function hide() { hideLoc(); hideOnline(); }
+
+  function hideLoc() {
     const uid = store.get().user?.uid;
     lastG = null; lastAt = 0; lastCard = '';
     if (uid) backend.removeLocation(uid).catch((e) => console.warn('[presence] remove failed', e));

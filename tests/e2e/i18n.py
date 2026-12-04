@@ -9,7 +9,7 @@ def check(n, c, d=""):
     res.append(bool(c)); print(("PASS " if c else "FAIL ") + n + (f" [{d}]" if d else ""))
 JS = """() => { const out=[]; const w=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
  while (w.nextNode()) { const n=w.currentNode; const el=n.parentElement; if(!el||['SCRIPT','STYLE','NOSCRIPT'].includes(el.tagName)) continue;
-  if (el.closest('[data-demo], .lang-switch')) continue; if (/^(한국어)$/.test(n.textContent.trim()) || el.classList.contains('bio')) continue; if (/[가-힣]/.test(n.textContent)) out.push((el.className||el.tagName)+': '+n.textContent.trim().slice(0,40)); }
+  if (el.closest('[data-demo], .lang-switch')) continue; if (/^(한국어)$/.test(n.textContent.trim()) || el.classList.contains('bio') || el.classList.contains('person-name') || el.classList.contains('strip-name')) continue; if (/[가-힣]/.test(n.textContent)) out.push((el.className||el.tagName)+': '+n.textContent.trim().slice(0,40)); }
  for (const el of document.querySelectorAll('[placeholder],[aria-label],[title]')) for (const a of ['placeholder','aria-label','title']) { const v=el.getAttribute(a); if (v && /[가-힣]/.test(v)) out.push(a+': '+v); }
  return out; }"""
 with sync_playwright() as pw:
@@ -25,7 +25,7 @@ with sync_playwright() as pw:
         check(f"{label}: 로그인 전 화면 한글 없음", not bad, "; ".join(bad[:5]))
         p.check("#agree"); p.click(".btn-primary >> nth=-1") if False else None
         p.click("button:has-text('" + {"en": "Start as guest", "id": "", "ko": "게스트로 시작하기"}[lang] + "')") if lang != "id" else p.click(f"text={p.evaluate('document.querySelectorAll(\".btn\")[1]?.textContent') or ''}")
-        p.wait_for_selector("#pf-name"); p.fill("#pf-name", "Tester")
+        p.wait_for_selector("#pf-name"); p.fill("#pf-name", "Tester"); p.click("[data-gd=m]")
         bad = p.evaluate(JS) if lang != "ko" else []
         check(f"{label}: 프로필 만들기 화면 한글 없음", not bad, "; ".join(bad[:5]))
         p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible")
