@@ -1,26 +1,24 @@
-// 경량 i18n. 언어: ko(기본) en id ja zh.
+// 경량 i18n. 화면 언어: ko(기본) en ja zh. (v3.5.1: 인도네시아어(id) 화면 언어는 제거 — 프로필의 '사용 언어' 목록에는 그대로 남아 있다)
 // 범위(2.0.0-alpha): 내비게이션·친구·위치 공유·설정 등 v2 신규 화면. v1 화면(근처/인사/채팅/프로필 폼)의 문자열은 아직 한국어 고정 → docs/V2.0.0_FEATURE_COMPLETION_REPORT.md 에 명시.
 import { load, save } from '../utils/storage.js';
 import { ko } from './ko.js';
 import { en } from './en.js';
-import { id } from './id.js';
 import { ja } from './ja.js';
 import { zh } from './zh.js';
 
 export const LANGS = [
   { code: 'ko', label: '한국어' },
   { code: 'en', label: 'English' },
-  { code: 'id', label: 'Bahasa Indonesia' },
   { code: 'ja', label: '日本語' },
   { code: 'zh', label: '中文' },
 ];
-const DICTS = { ko, en, id, ja, zh };
+const DICTS = { ko, en, ja, zh };
 
 function detect() {
   const saved = load('prefs', {}).lang;
   if (saved && DICTS[saved]) return saved;
   const n = ((typeof navigator !== 'undefined' && navigator.language) || 'ko').slice(0, 2).toLowerCase();
-  return DICTS[n] ? n : 'ko';
+  return DICTS[n] ? n : n === 'id' ? 'en' : 'ko'; // 지원하지 않는 언어(옛 id 설정 포함)는 ko, 인도네시아어 브라우저는 영어
 }
 
 let lang = detect();

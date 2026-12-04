@@ -8,9 +8,9 @@ const rules = JSON.parse(readFileSync(new URL('../../firebase/database.rules.jso
 test('그룹 대화 규칙(정적 점검): 방 생성 분기·수락 시에만 입장·초대 노드·사용자 키', () => {
   const c = rules.chats.$chatId;
   assert.match(c['.write'], /newData\.child\('g'\)\.val\(\) === true/, '그룹 생성 분기');
-  assert.match(c['.write'], /numChildren\(\) === 1/, '생성자 1명으로 시작');
+  assert.ok(!JSON.stringify(rules).includes('numChildren'), 'RTDB 규칙에는 numChildren 이 없다');
+  assert.match(c.members.$m['.validate'], /invites/, '초대 없는 임의 멤버 추가 금지(생성 시 a/f 제외)');
   assert.match(c.members.$m['.write'], /invites/, '초대가 있어야 입장');
-  assert.match(c.members.$m['.write'], /numChildren\(\) < 8/, '8명 상한');
   const inv = rules.invites.$to;
   assert.match(inv['.read'], /auth\.uid === \$to/);
   assert.match(inv.$gid['.write'], /blocks/, '차단 관계는 초대 불가');

@@ -72,9 +72,9 @@ $('meta[name="description"]')?.setAttribute('content', t('html.desc'));
 $('.brand')?.setAttribute('aria-label', t('html.home'));
 $('#net-status')?.setAttribute('title', t('html.online'));
 $('#tabbar')?.setAttribute('aria-label', t('html.menu'));
-// 상단 언어 전환(KO/EN/ID). 그 외 언어(ja/zh)는 내 정보 > 언어에서 선택
+// 상단 언어 전환(KO/EN). 그 외 언어(ja/zh)는 내 정보 > 언어에서 선택
 const langBox = $('#lang-switch');
-for (const [code, label] of [['ko', 'KO'], ['en', 'EN'], ['id', 'ID']]) {
+for (const [code, label] of [['ko', 'KO'], ['en', 'EN']]) {
   const b = document.createElement('button');
   b.type = 'button'; b.textContent = label; b.dataset.lang = code;
   b.setAttribute('aria-pressed', String(getLang() === code));

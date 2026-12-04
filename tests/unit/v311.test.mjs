@@ -13,7 +13,7 @@ import { VERSION } from '../../src/js/config/version.js';
 
 const tick = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 
-test('버전 단일 출처 = 3.5.0', () => assert.equal(VERSION, '3.5.0'));
+test('버전 단일 출처 = 3.5.1', () => assert.equal(VERSION, '3.5.1'));
 
 test('국가 유틸: 코드 검증/국기/추정/범위 정규화', () => {
   assert.equal(COUNTRY_CODES.length, 249);
@@ -31,7 +31,7 @@ test('국가 유틸: 코드 검증/국기/추정/범위 정규화', () => {
 
 test('i18n: 모든 국가 코드에 5개 언어 이름이 있다', async () => {
   const { ko } = await import('../../src/js/i18n/ko.js');
-  for (const l of ['ko', 'en', 'id', 'ja', 'zh']) {
+  for (const l of ['ko', 'en', 'ja', 'zh']) {
     const d = (await import(`../../src/js/i18n/${l}.js`))[l];
     for (const cc of COUNTRY_CODES) assert.ok(d[`cty.${cc}`], `${l} cty.${cc}`);
     for (const k of ['all', 'tab_near', 'tab_cty', 'pick', 'myc', 'none', 'empty', 'emptyAll', 'count', 'sortCountry', 'sortRecent', 'filterCountry', 'noDist']) assert.ok(d[`ctry.${k}`], `${l} ctry.${k}`);

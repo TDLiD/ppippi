@@ -1,4 +1,4 @@
-"""언어 전환 E2E: EN/ID/KO 선택 시 화면 전체 UI 문구가 해당 언어로 표시되는지(한글 잔존 검사). 데모 가상 이웃의 이름/소개는 제외."""
+"""언어 전환 E2E: EN/KO 선택 시 화면 전체 UI 문구가 해당 언어로 표시되는지(한글 잔존 검사). 데모 가상 이웃의 이름/소개는 제외."""
 import os, re, sys
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get("PPIPPI_URL", "http://localhost:5173/")
@@ -14,7 +14,7 @@ JS = """() => { const out=[]; const w=document.createTreeWalker(document.body, N
  return out; }"""
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"], headless=True)
-    for lang, label, probe in (("en", "EN", "Friends"), ("id", "ID", "Teman"), ("ko", "KO", "친구")):
+    for lang, label, probe in (("en", "EN", "Friends"), ("ko", "KO", "친구")):
         ctx = b.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR")
         ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
         p = ctx.new_page(); errs = []
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         bad = p.evaluate(JS) if lang != "ko" else []
         check(f"{label}: 로그인 전 화면 한글 없음", not bad, "; ".join(bad[:5]))
         p.check("#agree"); p.click(".btn-primary >> nth=-1") if False else None
-        p.click("button:has-text('" + {"en": "Start as guest", "id": "", "ko": "게스트로 시작하기"}[lang] + "')") if lang != "id" else p.click(f"text={p.evaluate('document.querySelectorAll(\".btn\")[1]?.textContent') or ''}")
+        p.click("button:has-text('" + {"en": "Start as guest", "ko": "게스트로 시작하기"}[lang] + "')")
         p.wait_for_selector("#pf-name"); p.fill("#pf-name", "Tester"); p.click("[data-gd=m]")
         bad = p.evaluate(JS) if lang != "ko" else []
         check(f"{label}: 프로필 만들기 화면 한글 없음", not bad, "; ".join(bad[:5]))
