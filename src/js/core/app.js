@@ -165,10 +165,18 @@ export async function startApp() {
     );
   }
 
+  let locRetry = null;
+  // 앱으로 돌아왔는데 위치가 아직 없으면(백그라운드 중 실패 등) 다시 확인
+  document.addEventListener('visibilitychange', () => {
+    const s = store.get();
+    if (!document.hidden && s.user && s.phase === 'ready' && !s.me && s.locStatus !== 'asking' && s.locStatus !== 'denied' && load('prefs', {}).locOk) actions.locate();
+  });
   async function autoLocate() {
     let state = 'prompt';
     try { state = (await navigator.permissions?.query({ name: 'geolocation' }))?.state ?? 'prompt'; } catch { /* 일부 브라우저 미지원 */ }
-    if (state === 'granted') return actions.locate();
+    // iOS Safari 등은 허용한 뒤에도 permissions.query 가 'prompt' 를 돌려주고, 탭이 백그라운드에서 폐기돼 다시 열릴 때마다 위치 상태(메모리)가 초기화된다.
+    // 그래서 "이전에 위치 확인에 성공한 적이 있으면" 안내 화면 없이 바로 다시 위치를 확인한다(이미 허용돼 있으면 팝업 없이 조용히 성공).
+    if (state === 'granted' || (state !== 'denied' && load('prefs', {}).locOk)) return actions.locate();
     const manual = load('prefs', {}).manualLoc;
     if (manual && PRESETS.some((x) => x.id === manual)) return actions.useManualLocation(manual);
     store.set({ locStatus: state === 'denied' ? 'denied' : 'idle' });
@@ -273,8 +281,13 @@ export async function startApp() {
         const p = await getCurrentPosition();
         applyPosition(p, 'gps');
         startWatcher();
+        save('prefs', { ...load('prefs', {}), locOk: true });
       } catch (e) {
         store.set({ locStatus: e.code === 'DENIED' ? 'denied' : 'unavailable', locError: e.message });
+        if (e.code === 'DENIED') save('prefs', { ...load('prefs', {}), locOk: false });
+        else if (load('prefs', {}).locOk && !locRetry) { // 일시적 실패(시간 초과/신호 없음): 한 번 조용히 재시도
+          locRetry = setTimeout(() => { locRetry = null; if (store.get().locStatus !== 'ok' && store.get().user) actions.locate(); }, 4000);
+        }
       }
     },
     useManualLocation(id) {
@@ -282,7 +295,7 @@ export async function startApp() {
       if (!preset) return;
       session?.watcher?.stop();
       applyPosition({ lat: preset.lat, lng: preset.lng, acc: 0 }, 'manual');
-      save('prefs', { ...load('prefs', {}), manualLoc: id });
+      save('prefs', { ...load('prefs', {}), manualLoc: id, locOk: false }); // 직접 고른 지역을 우선(다음 접속 때 GPS 로 덮어쓰지 않음)
     },
     setRadius(m) { store.set({ radius: m }); savePrefs(); },
     setFilter(patch) {
