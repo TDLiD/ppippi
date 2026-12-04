@@ -3,7 +3,8 @@
 import { h } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
-import { LIMITS } from '../../config/constants.js';
+import { LIMITS, MAP_CLUSTER } from '../../config/constants.js';
+import { isDefaultFilters } from '../../services/filters.js';
 import { displayOffsetM, formatDistance, formatRadius } from '../../utils/geo.js';
 import { rafOnce } from '../../utils/throttle.js';
 import { loadCss, loadScript } from '../../services/loader.js';
@@ -61,7 +62,9 @@ export async function mount(root) {
   let meMarker = null;
   let radiusCircle = null;
   let fitKey = '';
-  const popup = L.popup({ closeButton: true, offset: [0, -34] });
+  // 팝업이 상단 배지/하단 탭·줌 버튼과 겹치지 않도록 자동 패닝 여백을 둔다
+  const popup = L.popup({ closeButton: true, offset: [0, -34], maxWidth: 260, autoPanPaddingTopLeft: [12, 64], autoPanPaddingBottomRight: [12, 100] });
+  const clusters = L.layerGroup().addTo(map);
 
   // 지도에서 바로 "채팅 요청": 이 앱의 채팅은 상대가 수락해야 열리므로 요청 = 인사(wave)이며, 수락되면 채팅방이 열린다
   function popupNode(p) {
@@ -92,6 +95,46 @@ export async function mount(root) {
     const m = markers.get(uid);
     if (cur && m) { map.panTo(m.getLatLng()); popup.setLatLng(m.getLatLng()).setContent(popupNode(cur)).openOn(map); }
   }
+
+  // ── 클러스터링: 화면에서 가까이 겹치는 마커를 하나의 숫자 버블로 묶는다(줌/이동 때마다 다시 계산) ──
+  function clusterNode(uids) {
+    const cur = store.get().nearby;
+    const rows = uids.map((u) => cur.find((x) => x.uid === u)).filter(Boolean).slice(0, 8);
+    return h('div', { class: 'map-popup map-cluster-list' },
+      h('strong', { text: t('map.clusterList', { n: uids.length }) }),
+      rows.map((p) => h('div', { class: 'map-popup-head cl-row', dataset: { uid: p.uid } },
+        avatarEl(p.e, 'avatar xs', p.uid), h('span', { class: 'pin-name', text: p.n || '' }), genderEl(p.gd),
+        h('span', { class: 'spacer' }),
+        h('button', { class: 'btn btn-soft btn-sm', type: 'button', text: '💬', 'aria-label': t('map.chatReq'), onclick: () => { map.closePopup(); openUser(p.uid); } }))));
+  }
+  function layout() {
+    if (dead || !map) return;
+    clusters.clearLayers();
+    const cell = MAP_CLUSTER.CELL_PX;
+    const buckets = new Map();
+    for (const [uid, m] of markers) {
+      const pt = map.latLngToContainerPoint(m.getLatLng());
+      const k = `${Math.floor(pt.x / cell)}:${Math.floor(pt.y / cell)}`;
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(uid);
+    }
+    for (const uids of buckets.values()) {
+      if (uids.length === 1) { const m = markers.get(uids[0]); if (!map.hasLayer(m)) m.addTo(map); continue; }
+      for (const u of uids) { const m = markers.get(u); if (map.hasLayer(m)) m.remove(); }
+      const pts = uids.map((u) => markers.get(u).getLatLng());
+      const c = L.latLng(pts.reduce((a, p) => a + p.lat, 0) / pts.length, pts.reduce((a, p) => a + p.lng, 0) / pts.length);
+      const el = h('div', { class: 'map-cluster', role: 'button', 'aria-label': t('map.cluster', { n: uids.length }), text: String(uids.length) });
+      const cm = L.marker(c, { icon: L.divIcon({ html: el, className: 'map-cluster-wrap', iconSize: [42, 42], iconAnchor: [21, 21] }), keyboard: false });
+      cm.on('click', () => {
+        const b = L.latLngBounds(pts);
+        const degenerate = b.getNorthEast().distanceTo(b.getSouthWest()) < 15;
+        if (!degenerate && map.getZoom() < map.getMaxZoom() - 1) map.fitBounds(b, { padding: [60, 60], maxZoom: map.getMaxZoom() - 1 });
+        else popup.setLatLng(c).setContent(clusterNode(uids)).openOn(map);
+      });
+      cm.addTo(clusters);
+    }
+  }
+  map.on('zoomend moveend', rafOnce(layout));
 
   const render = rafOnce(() => {
     if (dead) return;
@@ -128,7 +171,6 @@ export async function mount(root) {
         m = L.marker(pos, { icon: pinIcon(p), keyboard: false, riseOnHover: true });
         m._sig = pinSig(p);
         m.on('click', () => openUser(p.uid));
-        m.addTo(map);
         markers.set(p.uid, m);
       } else {
         m.setLatLng(pos);
@@ -137,6 +179,7 @@ export async function mount(root) {
       }
     }
     for (const [uid, m] of markers) if (!seen.has(uid)) { m.remove(); markers.delete(uid); }
+    layout();
 
     // 친구: 서버 규칙이 허용한(만료 전·친구·차단 없음) 위치만 도착한다. 신선도에 따라 흐리게 표시.
     const fseen = new Set();
@@ -179,10 +222,10 @@ export async function mount(root) {
   const paintBadge = () => {
     const st = store.get();
     const nf = Object.keys(st.friendShares).filter((u) => freshness(st.friendShares[u]) !== 'unavailable').length;
-    badge.textContent = t('map.badge', { r: formatRadius(st.radius), n: st.nearby.length }) + (nf ? ` · ${t('map.friendsOnMap', { n: nf })}` : '');
+    badge.textContent = t('map.badge', { r: formatRadius(st.radius), n: st.nearby.length }) + (nf ? ` · ${t('map.friendsOnMap', { n: nf })}` : '') + (isDefaultFilters(st.filters) ? '' : ` · 🔎 ${t('map.filtered')}`);
   };
   paintBadge();
-  const unsubBadge = store.subscribe(['radius', 'nearby', 'friendShares'], paintBadge);
+  const unsubBadge = store.subscribe(['radius', 'nearby', 'friendShares', 'filters'], paintBadge);
   holder.append(badge);
 
   return {

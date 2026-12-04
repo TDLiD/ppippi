@@ -14,6 +14,7 @@ export function createPersonCard() {
   const dist = h('span', { class: 'dist' });
   const bio = h('p', { class: 'bio' });
   const tags = h('div', { class: 'tags' });
+  const cty = h('span', { class: 'pill pill-cty', hidden: true }); // v3.5.0: 국가 정보(국기+이름)를 별도 배지로
   const status = h('span', { class: 'pill pill-status', hidden: true });
   const score = h('span', { class: 'pill pill-score', hidden: true });
   const why = h('p', { class: 'why muted small', hidden: true });
@@ -23,10 +24,10 @@ export function createPersonCard() {
     'article',
     { class: 'card person' },
     avatar,
-    h('div', { class: 'person-main' }, h('div', { class: 'person-top' }, h('span', { class: 'name-row' }, name, gender), dist), h('div', { class: 'person-pills' }, score, status), bio, why, tags),
+    h('div', { class: 'person-main' }, h('div', { class: 'person-top' }, h('span', { class: 'name-row' }, name, gender), dist), h('div', { class: 'person-pills' }, cty, score, status), bio, why, tags),
     h('div', { class: 'person-actions' }, action, more),
   );
-  el._r = { avatar, name, gender, dist, bio, tags, action, status, score, why, tagsKey: null };
+  el._r = { avatar, name, gender, dist, cty, bio, tags, action, status, score, why, tagsKey: null };
   return el;
 }
 
@@ -39,7 +40,9 @@ export function updatePersonCard(el, p, ctx) {
   setGender(r.gender, p.gd);
   // 국가(있으면 국기+이름) · 거리(있으면). 둘 다 없으면 "위치 비공개"
   const where = [p.cc ? `${flagOf(p.cc)} ${t(`cty.${p.cc}`)}` : '', typeof p.dist === 'number' ? formatDistance(p.dist) : ''].filter(Boolean).join(' · ');
-  setText(r.dist, where || t('ctry.noDist'));
+  setText(r.dist, typeof p.dist === 'number' ? formatDistance(p.dist) : (where || t('ctry.noDist')));
+  r.cty.hidden = !p.cc;
+  if (p.cc) setText(r.cty, `${flagOf(p.cc)} ${t(`cty.${p.cc}`)}`);
   setText(r.bio, p.b || t('person.noBio'));
   r.bio.classList.toggle('muted', !p.b);
   if (r.tagsKey !== p.i) {

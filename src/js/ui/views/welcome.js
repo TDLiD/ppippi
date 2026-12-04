@@ -31,19 +31,20 @@ export function mount(root) {
   } else {
     // 시작 화면: 모드 = home(Google/게스트/로그인/회원가입 선택) | login | signup | reset
     const panel = h('div', { class: 'panel auth-panel' });
-    const hero = [
-      h('div', { class: 'hero' },
-        h('div', { class: 'hero-art', 'aria-hidden': 'true', text: '📍' }),
-        h('h1', { text: t('wel.h1') }),
-        h('p', { class: 'lead', text: t('wel.lead') }),
-      ),
-      h('ul', { class: 'features' },
-        h('li', null, h('span', { 'aria-hidden': 'true', text: '🔒' }), h('div', null, h('strong', { text: t('wel.f1t') }), h('small', { text: t('wel.f1d') }))),
-        h('li', null, h('span', { 'aria-hidden': 'true', text: '👻' }), h('div', null, h('strong', { text: t('wel.f2t') }), h('small', { text: t('wel.f2d') }))),
-        h('li', null, h('span', { 'aria-hidden': 'true', text: '🤝' }), h('div', null, h('strong', { text: t('wel.f3t') }), h('small', { text: t('wel.f3d') }))),
-      ),
-    ];
-    wrap.append(...hero, panel);
+    // 메인 화면 장식: 히어로 이미지(브랜드/기능 소개) → 로그인 패널 → 기능 안내 → 거리 이미지
+    const heroBlock = h('div', { class: 'hero' },
+      h('figure', { class: 'hero-img' },
+        h('img', { src: 'assets/img/ppippi-hero.webp', srcset: 'assets/img/ppippi-hero-720.webp 720w, assets/img/ppippi-hero.webp 1280w', sizes: '(min-width: 900px) 560px, 100vw', width: '1280', height: '853', alt: t('wel.imgAlt'), decoding: 'async', fetchpriority: 'high' })),
+      h('h1', { text: t('wel.h1') }),
+      h('p', { class: 'lead', text: t('wel.lead') }));
+    const features = h('ul', { class: 'features' },
+      h('li', null, h('span', { 'aria-hidden': 'true', text: '🔒' }), h('div', null, h('strong', { text: t('wel.f1t') }), h('small', { text: t('wel.f1d') }))),
+      h('li', null, h('span', { 'aria-hidden': 'true', text: '👻' }), h('div', null, h('strong', { text: t('wel.f2t') }), h('small', { text: t('wel.f2d') }))),
+      h('li', null, h('span', { 'aria-hidden': 'true', text: '🤝' }), h('div', null, h('strong', { text: t('wel.f3t') }), h('small', { text: t('wel.f3d') }))));
+    const street = h('figure', { class: 'street-img' },
+      h('img', { src: 'assets/img/ppippi-street.webp', width: '1200', height: '655', alt: t('wel.streetAlt'), loading: 'lazy', decoding: 'async' }),
+      h('figcaption', { text: t('wel.streetCap') }));
+    wrap.append(heroBlock, panel, features, street);
 
     const field = (id, label, attrs = {}) => {
       const input = h('input', { class: 'input', id, ...attrs });

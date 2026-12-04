@@ -61,6 +61,11 @@ export function createDemoBackend({ count = 24 } = {}) {
   const chats = new Map();
   const messages = new Map();
   const blocks = new Set();
+  const reportsLog = [];
+  const groupMembers = new Map(); // gid → Set<uid>
+  const invitesIn = [];
+  const inviteCbs = new Set();
+  const emitInvites = () => inviteCbs.forEach((f) => f([...invitesIn].sort((a, b) => b.t - a.t)));
   let seq = 0;
   const shared = { last: null, cleared: 0 };
   // v2 (메모리 전용 — 데모에는 실제 다른 사용자가 없다. 상대 쪽 동작은 _test 훅으로만 주입한다)
@@ -112,7 +117,7 @@ export function createDemoBackend({ count = 24 } = {}) {
     list.push(m);
     messages.set(chatId, list);
     const c = chats.get(chatId);
-    if (c) { c.l = m.x.slice(0, 40); c.t = m.t; }
+    if (c) { c.l = (m.un ? `${m.un}: ${m.x}` : m.x).slice(0, 40); c.t = m.t; c.lu = m.u; }
     msgCbs.get(chatId)?.forEach((f) => f(m));
     emitChats();
   }
@@ -269,10 +274,47 @@ export function createDemoBackend({ count = 24 } = {}) {
       (messages.get(chatId) ?? []).forEach(cb);
       return () => set.delete(cb);
     },
-    async sendMessage(chatId, uid, text) {
-      pushMessage(chatId, { id: `m${++seq}`, u: uid, x: text, t: Date.now() });
-      fakeSays(chatId, pick(REPLIES), 1200 + rnd() * 1200);
+    async sendMessage(chatId, uid, text, peerUid, opts = {}) {
+      const m = { id: `m${++seq}`, u: uid, x: text, t: Date.now() };
+      if (opts.group && opts.name) m.un = opts.name;
+      pushMessage(chatId, m);
+      if (opts.group) {
+        const fk = [...(groupMembers.get(chatId) ?? [])].find((x) => x.startsWith('demo-'));
+        if (fk) setTimeout(() => pushMessage(chatId, { id: `m${++seq}`, u: fk, x: pick(REPLIES), t: Date.now(), un: (fakes?.find((f) => f.uid === fk) ?? ccFakes?.find((f) => f.uid === fk))?.n ?? 'demo' }), 1200);
+      } else fakeSays(chatId, pick(REPLIES), 1200 + rnd() * 1200);
     },
+    // ───── v3.5.0: 그룹 대화 ─────
+    async createGroup(me, title, inviteeUids) {
+      const gid = `g${++seq}`;
+      chats.set(gid, { w: gid, n: title, e: '👥', l: '', t: Date.now(), g: true, lu: '' });
+      groupMembers.set(gid, new Set([me.uid]));
+      emitChats();
+      await this.inviteToGroup(me, gid, title, inviteeUids);
+      return gid;
+    },
+    async inviteToGroup(me, gid, title, inviteeUids) {
+      for (const u of inviteeUids) {
+        if (!u.startsWith('demo-')) continue;
+        const f = fakes?.find((x) => x.uid === u) ?? ccFakes?.find((x) => x.uid === u) ?? { uid: u, n: 'demo' };
+        setTimeout(() => { // 데모 상대는 잠시 후 수락하고 인사한다
+          groupMembers.get(gid)?.add(u);
+          pushMessage(gid, { id: `m${++seq}`, u, x: pick(GREETINGS), t: Date.now(), un: f.n });
+        }, 1500);
+      }
+    },
+    onInvites(uid, cb) { inviteCbs.add(cb); cb([...invitesIn]); return () => inviteCbs.delete(cb); },
+    async acceptInvite(me, inv) {
+      const i = invitesIn.findIndex((x) => x.gid === inv.gid); if (i >= 0) invitesIn.splice(i, 1);
+      if (!chats.has(inv.gid)) chats.set(inv.gid, { w: inv.gid, n: inv.n || '👥', e: '👥', l: '', t: Date.now(), g: true, lu: '' });
+      (groupMembers.get(inv.gid) ?? groupMembers.set(inv.gid, new Set()).get(inv.gid)).add(me.uid);
+      emitInvites(); emitChats();
+      return inv.gid;
+    },
+    async declineInvite(uid, gid) { const i = invitesIn.findIndex((x) => x.gid === gid); if (i >= 0) invitesIn.splice(i, 1); emitInvites(); },
+    async getMembers(chatId) { return [...(groupMembers.get(chatId) ?? [])]; },
+    async leaveGroup(uid, chatId) { groupMembers.get(chatId)?.delete(uid); chats.delete(chatId); emitChats(); },
+    /** 테스트/데모 전용: 다른 사람이 나를 그룹 대화에 초대한 상황을 흉내 낸다 */
+    injectInvite(inv) { invitesIn.push({ t: Date.now(), ...inv }); emitInvites(); },
 
     // ───── v2 (데모) ─────
     async claimUsername(uid, name, prev) {
@@ -292,7 +334,7 @@ export function createDemoBackend({ count = 24 } = {}) {
     async cancelFriendRequest(toUid) { outgoing.delete(toUid); },
     async declineFriendRequest(meUid, fromUid) { incoming.delete(fromUid); emitReqs(); },
     async acceptFriendRequest(me, from) { incoming.delete(from.uid); friends.set(from.uid, { n: from.n, e: from.e, t: Date.now() }); emitReqs(); emitFriends(); },
-    async removeFriend(meUid, friendUid) { friends.delete(friendUid); shareData.delete(friendUid); emitFriends(); emitShare(friendUid); },
+    async removeFriend(meUid, friendUid) { friends.delete(friendUid); shareData.delete(friendUid); incoming.delete(friendUid); outgoing.delete(friendUid); emitFriends(); emitReqs(); emitShare(friendUid); },
     async setFavorite(meUid, friendUid, fav) { const f = friends.get(friendUid); if (f) { f.f = Boolean(fav); emitFriends(); } },
     async publishShares(ownerUid, viewerUids, pos, x) { shared.last = { viewerUids: [...viewerUids], pos: { ...pos }, x, t: Date.now() }; },
     async clearShares(ownerUid, viewerUids) { shared.last = null; shared.cleared = (shared.cleared ?? 0) + 1; },
@@ -316,7 +358,25 @@ export function createDemoBackend({ count = 24 } = {}) {
     },
 
     onBlocks(uid, cb) { blockCbs.add(cb); cb([...blocks]); return () => blockCbs.delete(cb); },
-    async block(uid, target) { blocks.add(target); emitBlocks(); const i = waves.findIndex((w) => w.from === target); if (i >= 0) { waves.splice(i, 1); emitWaves(); } },
-    async report() {},
+    async block(uid, target, { chatId } = {}) {
+      blocks.add(target); emitBlocks();
+      const i = waves.findIndex((w) => w.from === target); if (i >= 0) { waves.splice(i, 1); emitWaves(); }
+      // v3.4.0 연쇄 정리: 친구·위치 공유·친구요청·채팅방 숨김
+      friends.delete(target); shareData.delete(target); incoming.delete(target); outgoing.delete(target);
+      emitFriends(); emitReqs(); emitShare(target);
+      if (chatId && chats.has(chatId)) { chats.get(chatId).h = Date.now(); emitChats(); }
+    },
+    async report(rec) { reportsLog.push({ ...rec, t: Date.now() }); },
+    async getRecentMessages(chatId, peerUid, n = 5) { return (messages.get(chatId) ?? []).filter((m) => m.u === peerUid).slice(-n).map((m) => ({ x: m.x, t: m.t })); },
+    async leaveChat(uid, chatId) { const c = chats.get(chatId); if (c) { c.h = Date.now(); emitChats(); } },
+    async sendMeetup(chatId, uid, card, peerUid, opts = {}) {
+      const text = `📅 ${new Date(card.at).toISOString().slice(0, 16).replace('T', ' ')} · ${card.place}`;
+      const m = { id: `m${++seq}`, u: uid, x: text, t: Date.now(), k: 'meet', mt: card.at, mp: card.place };
+      if (opts.group && opts.name) m.un = opts.name;
+      if (card.note) m.mn = card.note;
+      if (card.la != null) { m.mla = card.la; m.mlo = card.lo; }
+      pushMessage(chatId, m);
+    },
+    get reportsLog() { return reportsLog; },
   };
 }

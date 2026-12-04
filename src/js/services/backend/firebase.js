@@ -19,6 +19,13 @@ export async function createFirebaseBackend() {
   const db = D.getDatabase(app);
   const root = D.ref(db);
   const ref = (path) => D.ref(db, path);
+  /** 메시지 수신자 uid 목록(나 포함). 그룹은 현재 멤버를 서버에서 읽는다 */
+  const recipients = async (chatId, uid, peerUid, group) => {
+    if (!group) return [uid, peerUid];
+    const snap = await D.get(ref(`chats/${chatId}/members`));
+    const ids = snap.exists() ? Object.keys(snap.val()) : [uid];
+    return ids.includes(uid) ? ids : [uid, ...ids];
+  };
   const ts = () => D.serverTimestamp();
 
   // 인증 이벤트 중계: 가입/로그인 같은 다단계 작업 중의 중간 상태(임시 익명 세션)는 앱에 알리지 않는다
@@ -248,26 +255,27 @@ export async function createFirebaseBackend() {
       const q = D.query(ref(`userChats/${uid}`), D.orderByChild('t'), D.limitToLast(50));
       return D.onValue(q, (snap) => {
         const arr = [];
-        snap.forEach((c) => { const v = c.val(); arr.push({ id: c.key, w: v.w, n: v.n, e: v.e, l: v.l || '', t: Number(v.t) || 0 }); });
+        snap.forEach((c) => { const v = c.val(); arr.push({ id: c.key, w: v.w, n: v.n, e: v.e, l: v.l || '', t: Number(v.t) || 0, h: Number(v.h) || 0, g: v.g === true, lu: typeof v.lu === 'string' ? v.lu : '' }); });
         arr.sort((x, y) => y.t - x.t);
         cb(arr);
       });
     },
     onMessages(chatId, cb, onError) {
       const q = D.query(ref(`messages/${chatId}`), D.limitToLast(LIMITS.CHAT_HISTORY));
-      return D.onChildAdded(q, (s) => { const v = s.val(); cb({ id: s.key, u: v.u, x: v.x, t: Number(v.t) || Date.now() }); }, (err) => onError?.(err));
+      return D.onChildAdded(q, (s) => { const v = s.val(); const m = { id: s.key, u: v.u, x: v.x, t: Number(v.t) || Date.now() }; if (typeof v.un === 'string') m.un = v.un.slice(0, 20); if (v.k === 'meet') { m.k = 'meet'; m.mt = Number(v.mt) || 0; m.mp = String(v.mp || '').slice(0, 40); m.mn = String(v.mn || '').slice(0, 80); if (Number.isFinite(v.mla) && Number.isFinite(v.mlo)) { m.mla = v.mla; m.mlo = v.mlo; } } cb(m); }, (err) => onError?.(err));
     },
-    async sendMessage(chatId, uid, text, peerUid) {
+    /** opts.group=true 면 현재 멤버 전원의 채팅 목록(미리보기/시각/마지막 발신자)을 갱신한다 */
+    async sendMessage(chatId, uid, text, peerUid, opts = {}) {
       const key = D.push(ref(`messages/${chatId}`)).key;
       const now = ts();
-      const preview = text.slice(0, 40);
-      await D.update(root, {
-        [`messages/${chatId}/${key}`]: { u: uid, x: text, t: now },
-        [`userChats/${uid}/${chatId}/l`]: preview,
-        [`userChats/${uid}/${chatId}/t`]: now,
-        [`userChats/${peerUid}/${chatId}/l`]: preview,
-        [`userChats/${peerUid}/${chatId}/t`]: now,
-      });
+      const preview = (opts.group && opts.name ? `${opts.name}: ${text}` : text).slice(0, 40);
+      const msg = { u: uid, x: text, t: now };
+      if (opts.group && opts.name) msg.un = String(opts.name).slice(0, 20);
+      const up = { [`messages/${chatId}/${key}`]: msg };
+      for (const m of await recipients(chatId, uid, peerUid, opts.group)) {
+        up[`userChats/${m}/${chatId}/l`] = preview; up[`userChats/${m}/${chatId}/t`] = now; up[`userChats/${m}/${chatId}/lu`] = uid;
+      }
+      await D.update(root, up);
     },
 
     // ───── v2: 사용자명 / 친구 ─────
@@ -311,10 +319,12 @@ export async function createFirebaseBackend() {
         [`friendRequests/${me.uid}/${from.uid}`]: null,
       });
     },
+    /** 친구 해제: 양쪽 친구 목록 + 양방향 위치 공유 + 남아있는 친구요청을 한 번에 정리 */
     async removeFriend(meUid, friendUid) {
       await D.update(root, {
         [`friends/${meUid}/${friendUid}`]: null, [`friends/${friendUid}/${meUid}`]: null,
         [`shares/${meUid}/${friendUid}`]: null, [`shares/${friendUid}/${meUid}`]: null,
+        [`friendRequests/${meUid}/${friendUid}`]: null, [`friendRequests/${friendUid}/${meUid}`]: null,
       });
     },
     async setFavorite(meUid, friendUid, fav) { await D.update(ref(`friends/${meUid}/${friendUid}`), { f: Boolean(fav) }); },
@@ -342,11 +352,91 @@ export async function createFirebaseBackend() {
     onBlocks(uid, cb) {
       return D.onValue(ref(`blocks/${uid}`), (snap) => cb(snap.exists() ? Object.keys(snap.val()) : []));
     },
-    async block(uid, targetUid) {
-      await D.update(root, { [`blocks/${uid}/${targetUid}`]: true, [`waves/${uid}/${targetUid}`]: null });
+    /** 차단 = 원자적 연쇄 정리(친구·위치 공유·친구요청·인사·채팅방 숨김). 채팅 노드가 없으면 숨김 경로는 제외 */
+    async block(uid, targetUid, { chatId } = {}) {
+      const up = {
+        [`blocks/${uid}/${targetUid}`]: true,
+        [`waves/${uid}/${targetUid}`]: null, [`waves/${targetUid}/${uid}`]: null,
+        [`friendRequests/${uid}/${targetUid}`]: null, [`friendRequests/${targetUid}/${uid}`]: null,
+        [`friends/${uid}/${targetUid}`]: null, [`friends/${targetUid}/${uid}`]: null,
+        [`shares/${uid}/${targetUid}`]: null, [`shares/${targetUid}/${uid}`]: null,
+      };
+      if (chatId) up[`userChats/${uid}/${chatId}/h`] = ts();
+      await D.update(root, up);
     },
-    async report({ by, target, why }) {
-      await D.set(D.push(ref('reports')), { by, target, why: String(why).slice(0, 200), t: ts() });
+    /** 신고 + 검토 컨텍스트. reportIdx 는 (신고자, 대상) 쌍당 24시간 1회 제한과 '서로 다른 신고자 수' 집계용 */
+    async report({ by, target, why, ctx, msgs }) {
+      const key = D.push(ref('reports')).key;
+      const t = ts();
+      const rec = { by, target, why: String(why).slice(0, 200), t, c: ctx || {} };
+      if (msgs?.length) rec.m = msgs.slice(0, 5);
+      await D.update(root, { [`reports/${key}`]: rec, [`reportIdx/${target}/${by}`]: t });
+    },
+    async getRecentMessages(chatId, peerUid, n = 5) {
+      const snap = await D.get(D.query(ref(`messages/${chatId}`), D.limitToLast(30)));
+      const out = [];
+      snap.forEach((c) => { const v = c.val(); if (v && v.u === peerUid) out.push({ x: String(v.x || ''), t: Number(v.t) || 0 }); });
+      return out.slice(-n);
+    },
+    async leaveChat(uid, chatId) { await D.update(ref(`userChats/${uid}/${chatId}`), { h: ts() }); },
+    async sendMeetup(chatId, uid, card, peerUid, opts = {}) {
+      const key = D.push(ref(`messages/${chatId}`)).key;
+      const now = ts();
+      const text = `📅 ${new Date(card.at).toISOString().slice(0, 16).replace('T', ' ')} · ${card.place}`.slice(0, 120);
+      const preview = (opts.group && opts.name ? `${opts.name}: ${text}` : text).slice(0, 40);
+      const m = { u: uid, x: text, t: now, k: 'meet', mt: card.at, mp: card.place };
+      if (opts.group && opts.name) m.un = String(opts.name).slice(0, 20);
+      if (card.note) m.mn = card.note;
+      if (card.la != null) { m.mla = card.la; m.mlo = card.lo; }
+      const up = { [`messages/${chatId}/${key}`]: m };
+      for (const r of await recipients(chatId, uid, peerUid, opts.group)) {
+        up[`userChats/${r}/${chatId}/l`] = preview; up[`userChats/${r}/${chatId}/t`] = now; up[`userChats/${r}/${chatId}/lu`] = uid;
+      }
+      await D.update(root, up);
+    },
+
+    // ───── v3.5.0: 그룹 대화(2인 이상) ─────
+    /** 방 만들기 → (멤버가 된 뒤) 초대장 발송. 규칙상 방이 먼저 존재해야 초대를 쓸 수 있어 두 번에 나눠 쓴다 */
+    async createGroup(me, title, inviteeUids) {
+      const gid = D.push(ref('chats')).key;
+      const now = ts();
+      await D.update(root, {
+        [`chats/${gid}`]: { a: me.uid, g: true, n: title, members: { [me.uid]: true }, t: now },
+        [`userChats/${me.uid}/${gid}`]: { w: gid, n: title, e: '👥', t: now, l: '', g: true },
+      });
+      await this.inviteToGroup(me, gid, title, inviteeUids);
+      return gid;
+    },
+    async inviteToGroup(me, gid, title, inviteeUids) {
+      const t = ts();
+      const up = {};
+      for (const u of inviteeUids) up[`invites/${u}/${gid}`] = { by: me.uid, bn: me.n, be: me.e, n: title, t };
+      if (Object.keys(up).length) await D.update(root, up);
+    },
+    onInvites(uid, cb) {
+      const q = D.query(ref(`invites/${uid}`), D.limitToLast(20));
+      return D.onValue(q, (snap) => {
+        const arr = [];
+        snap.forEach((c) => { const v = c.val(); arr.push({ gid: c.key, by: v.by, bn: v.bn, be: v.be, n: v.n || '', t: Number(v.t) || 0 }); });
+        cb(arr.reverse());
+      });
+    },
+    async acceptInvite(me, inv) {
+      const now = ts();
+      await D.update(root, {
+        [`chats/${inv.gid}/members/${me.uid}`]: true,
+        [`userChats/${me.uid}/${inv.gid}`]: { w: inv.gid, n: (inv.n || '👥').slice(0, 20), e: '👥', t: now, l: '', g: true },
+        [`invites/${me.uid}/${inv.gid}`]: null,
+      });
+      return inv.gid;
+    },
+    async declineInvite(uid, gid) { await D.remove(ref(`invites/${uid}/${gid}`)); },
+    async getMembers(chatId) {
+      const snap = await D.get(ref(`chats/${chatId}/members`));
+      return snap.exists() ? Object.keys(snap.val()) : [];
+    },
+    async leaveGroup(uid, chatId) {
+      await D.update(root, { [`chats/${chatId}/members/${uid}`]: null, [`userChats/${uid}/${chatId}`]: null });
     },
   };
 }

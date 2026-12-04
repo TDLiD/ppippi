@@ -1,0 +1,14 @@
+// ⚠ 미적용 초안 — 사진을 Realtime Database(base64)에서 Firebase Storage 로 옮길 때 쓰는 규칙.
+// 적용 방법은 docs/V3.4.0_SAFETY_MEET.md 의 "Storage 전환" 참고. (현재 앱은 아직 RTDB 방식을 사용)
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /avatars/{uid}.jpg {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid
+                   && request.resource.size < 150 * 1024
+                   && request.resource.contentType == 'image/jpeg';
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

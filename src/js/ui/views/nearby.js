@@ -2,7 +2,7 @@
 import { h, reconcile, setText } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
-import { INTERESTS, LANGUAGES, LIMITS, PRESETS, RADII_M, REPORT_REASONS, COUNTRY_CODES, COUNTRY_ALL } from '../../config/constants.js';
+import { INTERESTS, LANGUAGES, LIMITS, PRESETS, RADII_M, REPORT_REASONS, COUNTRY_CODES, COUNTRY_ALL, STATUSES } from '../../config/constants.js';
 import { flagOf } from '../../utils/country.js';
 import { FRESH_FILTERS, isDefaultFilters } from '../../services/filters.js';
 import { t, presetName, interestLabel } from '../../i18n/index.js';
@@ -37,16 +37,30 @@ export function mount(root) {
   const countryOptions = () => [h('option', { value: COUNTRY_ALL, text: `🌐 ${t('ctry.all')}` }), ...countryNames.map(([cc, n]) => h('option', { value: cc, text: `${flagOf(cc)} ${n}` }))];
   const countrySel = h('select', { class: 'select', id: 'country-select', 'aria-label': t('ctry.pick') }, countryOptions());
   countrySel.addEventListener('change', () => actions.setCountry(countrySel.value));
-  const countryBar = h('div', { class: 'countrybar', hidden: true }, countrySel);
+  const ctyChips = h('div', { class: 'cty-chips', role: 'group', 'aria-label': t('ctry.pick') });
+  let chipSig = '';
+  function paintChips(s) {
+    const show = s.scope === 'country' && s.country === COUNTRY_ALL && s.countryCounts.length > 0;
+    ctyChips.hidden = !show;
+    if (!show) return;
+    const total = s.countryCounts.reduce((a, [, n]) => a + n, 0);
+    const sig = `${s.countryPick}|${s.countryCounts.join(',')}`;
+    if (sig === chipSig) return;
+    chipSig = sig;
+    const chip = (cc, label, n) => h('button', { class: 'chip', type: 'button', dataset: { cty: cc }, 'aria-checked': String(s.countryPick === cc), text: `${label} ${n}`, onclick: () => actions.setCountryPick(cc) });
+    ctyChips.replaceChildren(chip('', `🌐 ${t('ctry.all')}`, total), ...s.countryCounts.map(([cc, n]) => chip(cc, `${flagOf(cc)} ${t(`cty.${cc}`)}`, n)));
+  }
+  const countryBar = h('div', { class: 'countrybar', hidden: true }, countrySel, ctyChips);
   const fltCountry = h('select', { class: 'select select-sm', 'aria-label': t('ctry.filterCountry'), dataset: { flt: 'country' } }, [h('option', { value: '', text: `🌐 ${t('ctry.all')}` }), ...countryNames.map(([cc, n]) => h('option', { value: cc, text: `${flagOf(cc)} ${n}` }))]);
   const fresh = h('select', { class: 'select select-sm', 'aria-label': t('flt.fresh'), dataset: { flt: 'fresh' } }, FRESH_FILTERS.map((k) => h('option', { value: k, text: t(`flt.fresh.${k}`) })));
   const langSel = h('select', { class: 'select select-sm', 'aria-label': t('flt.lang'), dataset: { flt: 'lang' } }, [h('option', { value: '', text: t('flt.anyLang') }), ...LANGUAGES.map((l) => h('option', { value: l.id, text: l.label }))]);
   const intSel = h('select', { class: 'select select-sm', 'aria-label': t('flt.interest'), dataset: { flt: 'interest' } }, [h('option', { value: '', text: t('flt.anyInterest') }), ...INTERESTS.map((i) => h('option', { value: i.id, text: `${i.icon} ${interestLabel(i.id)}` }))]);
+  const purposeSel = h('select', { class: 'select select-sm', 'aria-label': t('flt.purpose'), dataset: { flt: 'purpose' } }, [h('option', { value: '', text: `🎯 ${t('flt.anyPurpose')}` }), ...STATUSES.filter((x) => x.open).map((x) => h('option', { value: x.id, text: `${x.icon} ${t(`status.${x.id}`)}` }))]);
   const activeChk = h('input', { type: 'checkbox', dataset: { flt: 'active' } });
   const activeLbl = h('label', { class: 'chk-inline' }, activeChk, h('span', { text: t('flt.active') }));
   const resetBtn = h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'fltReset' }, text: t('flt.reset'), hidden: true });
-  const filterBar = h('div', { class: 'filterbar', role: 'group', 'aria-label': t('flt.title') }, fresh, langSel, intSel, fltCountry, activeLbl, resetBtn);
-  for (const el of [fresh, langSel, intSel, fltCountry]) el.addEventListener('change', () => actions.setFilter({ [el.dataset.flt]: el.value }));
+  const filterBar = h('div', { class: 'filterbar', role: 'group', 'aria-label': t('flt.title') }, fresh, purposeSel, langSel, intSel, fltCountry, activeLbl, resetBtn);
+  for (const el of [fresh, purposeSel, langSel, intSel, fltCountry]) el.addEventListener('change', () => actions.setFilter({ [el.dataset.flt]: el.value }));
   activeChk.addEventListener('change', () => actions.setFilter({ active: activeChk.checked }));
   const refreshBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('nb.refresh'), dataset: { act: 'refresh' }, text: '↻' });
   const statusText = h('span', { class: 'status-text' });
@@ -85,11 +99,16 @@ export function mount(root) {
       denied: t('nb.denied'),
       unavailable: s.locError || t('nb.unavailable'),
     }[s.locStatus] ?? '';
+    const denied = s.locStatus === 'denied';
+    const ua = navigator.userAgent || '';
+    const os = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? 'Ios' : /Android/i.test(ua) ? 'Android' : 'Desktop';
     gate.replaceChildren(
-      h('div', { class: 'gate-icon', 'aria-hidden': 'true', text: '📍' }),
-      h('h2', { text: t('nb.tellLoc') }),
-      h('p', { class: 'muted', text: msg }),
-      h('button', { class: 'btn btn-primary', type: 'button', dataset: { act: 'locate' }, disabled: asking, text: asking ? t('nb.checking') : t('nb.useLoc') }),
+      h('div', { class: 'gate-icon', 'aria-hidden': 'true', text: denied ? '🔒' : '📍' }),
+      h('h2', { text: denied ? t('nb.deniedTitle') : t('nb.tellLoc') }),
+      h('p', { class: 'muted', text: denied ? t('nb.deniedWhy') : msg }),
+      denied && h('ol', { class: 'gate-steps' }, h('li', { text: t(`nb.how${os}`) })),
+      h('button', { class: 'btn btn-primary', type: 'button', dataset: { act: 'locate' }, disabled: asking, text: asking ? t('nb.checking') : denied ? t('nb.retry') : t('nb.useLoc') }),
+      denied && h('button', { class: 'btn btn-soft', type: 'button', dataset: { act: 'gate-country' }, text: t('nb.toCountry'), onclick: () => actions.setScope('country') }),
       h('p', { class: 'muted small', text: t('nb.orPick') }),
       h('div', { class: 'chips center-row' }, PRESETS.map((p) => h('button', { class: 'chip', type: 'button', dataset: { preset: p.id }, text: presetName(p) }))),
     );
@@ -104,6 +123,7 @@ export function mount(root) {
     scopeBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.scope === s.scope)));
     radioBar.hidden = inCty;
     countryBar.hidden = !inCty;
+    paintChips(s);
     fltCountry.hidden = inCty;
     if (countrySel.value !== s.country) countrySel.value = s.country;
     fltCountry.value = s.filters.country || '';
@@ -116,7 +136,7 @@ export function mount(root) {
     gate.hidden = locOk;
     if (!locOk) renderGate(s);
     ghost.hidden = s.visible;
-    fresh.value = s.filters.fresh; langSel.value = s.filters.lang; intSel.value = s.filters.interest; activeChk.checked = s.filters.active;
+    fresh.value = s.filters.fresh; langSel.value = s.filters.lang; purposeSel.value = s.filters.purpose || ''; intSel.value = s.filters.interest; activeChk.checked = s.filters.active;
     resetBtn.hidden = isDefaultFilters(s.filters);
 
     const loading = locOk && status === 'loading' && items.length === 0;
@@ -160,7 +180,7 @@ export function mount(root) {
     openSheet({
       title: `${avatarText(person.e)} ${person.n}`.trim(),
       actions: [
-        { label: t('common.report'), run: () => openSheet({ title: t('report.title'), actions: REPORT_REASONS.map((r) => ({ label: t(`rr.${r}`), run: () => actions.report(person.uid, r) })) }) },
+        { label: t('common.report'), run: () => openSheet({ title: t('report.title'), actions: REPORT_REASONS.map((r) => ({ label: t(`rr.${r}`), run: () => actions.report(person.uid, r, 'nearby') })) }) },
         { label: t('common.blockDo'), danger: true, run: async () => {
           if (await confirmSheet({ title: t('block.confirmTitle', { name: person.n }), message: t('block.msgList'), confirmLabel: t('common.block'), danger: true })) actions.block(person.uid);
         } },
@@ -199,7 +219,7 @@ export function mount(root) {
   };
   root.addEventListener('click', onClick);
 
-  const unsub = store.subscribe(['scope', 'country', 'countryUsers', 'countryStatus', 'countryError', 'countryAt', 'nearby', 'nearbyStatus', 'nearbyError', 'radius', 'locStatus', 'locError', 'visible', 'chats', 'sentWaves', 'updatedAt', 'sort', 'filters'], render);
+  const unsub = store.subscribe(['scope', 'country', 'countryUsers', 'countryCounts', 'countryPick', 'countryStatus', 'countryError', 'countryAt', 'nearby', 'nearbyStatus', 'nearbyError', 'radius', 'locStatus', 'locError', 'visible', 'chats', 'sentWaves', 'updatedAt', 'sort', 'filters'], render);
   const tick = setInterval(render, 20000); // "N분 전" 갱신
   render();
 

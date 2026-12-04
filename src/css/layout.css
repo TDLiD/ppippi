@@ -199,8 +199,9 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 /* 시작 화면: PC/태블릿 가로는 2단(소개 | 로그인 패널) */
 @media (min-width: 900px) {
-  .page.welcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 460px); grid-template-areas: 'hero panel' 'feat panel'; column-gap: 48px; align-items: start; align-content: center; min-height: 100%; max-width: 1080px; }
+  .page.welcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 460px); grid-template-areas: 'hero panel' 'feat panel' 'street panel'; column-gap: 48px; align-items: start; align-content: center; min-height: 100%; max-width: 1080px; }
   .page.welcome .hero { grid-area: hero; text-align: left; align-items: flex-start; padding-top: 0; }
   .page.welcome .features { grid-area: feat; }
+  .page.welcome .street-img { grid-area: street; }
   .page.welcome .panel { grid-area: panel; }
 }

@@ -2,13 +2,13 @@
 import { h, setText } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
-import { LIMITS } from '../../config/constants.js';
+import { LIMITS, MEET, MAX_GROUP_INVITES } from '../../config/constants.js';
 import { formatClock } from '../../utils/geo.js';
 import { rafOnce } from '../../utils/throttle.js';
 import { confirmSheet, openSheet } from '../sheet.js';
 import { REPORT_REASONS } from '../../config/constants.js';
 import { t, getLang } from '../../i18n/index.js';
-import { setAvatar, avatarText } from '../avatar.js';
+import { setAvatar, avatarText, avatarEl } from '../avatar.js';
 
 const LOCALES = { ko: 'ko-KR', en: 'en-US', id: 'id-ID', ja: 'ja-JP', zh: 'zh-CN' };
 const dayKey = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
@@ -19,17 +19,33 @@ function dayLabel(ts) {
   return new Intl.DateTimeFormat(LOCALES[getLang()] || 'en-US', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }).format(ts);
 }
 
+/** 만남 제안 카드(시간·장소·메모·지도 링크). 지도 링크는 좌표/장소명만 인코딩해 만든 https 주소 */
+function meetCard(m) {
+  const when = new Intl.DateTimeFormat(LOCALES[getLang()] || 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(m.mt);
+  const url = Number.isFinite(m.mla) && Number.isFinite(m.mlo)
+    ? `https://www.google.com/maps?q=${m.mla},${m.mlo}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(m.mp)}`;
+  return h('div', { class: 'bubble meet-card', dataset: { kind: 'meet' } },
+    h('strong', { class: 'meet-head', text: `📅 ${t('meet.card')}` }),
+    h('div', { class: 'meet-row', text: `🕒 ${when}` }),
+    h('div', { class: 'meet-row', text: `📍 ${m.mp}${Number.isFinite(m.mla) ? ' ≈' : ''}` }),
+    m.mn && h('div', { class: 'meet-row muted', text: m.mn }),
+    h('a', { class: 'meet-link', href: url, target: '_blank', rel: 'noopener noreferrer', text: t('meet.map') }));
+}
+
 export function mount(root, { id }) {
   const chatOf = () => store.get().chats.find((c) => c.id === id);
   const meUid = store.get().user.uid;
 
   const avatar = h('span', { class: 'avatar sm', 'aria-hidden': 'true' });
   const title = h('strong', { class: 'chat-title' });
+  const addBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('grp.add'), title: t('grp.add'), dataset: { act: 'add-people' }, text: '👥＋' });
   const moreBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.more'), text: '⋯' });
   const list = h('div', { class: 'msgs', role: 'log', 'aria-live': 'polite' });
   const input = h('input', { class: 'input', type: 'text', maxlength: LIMITS.MSG_MAX, placeholder: t('chat.ph'), autocomplete: 'off', 'aria-label': t('chat.msg') });
   const send = h('button', { class: 'btn btn-primary', type: 'submit', text: t('chat.send') });
-  const form = h('form', { class: 'composer' }, input, send);
+  const meetBtn = h('button', { class: 'icon-btn meet-btn', type: 'button', 'aria-label': t('meet.btn'), title: t('meet.btn'), dataset: { act: 'meet' }, text: '📅' });
+  const form = h('form', { class: 'composer' }, meetBtn, input, send);
   const ice = h('div', { class: 'icebreakers', 'aria-label': t('ice.title') }, [1, 2, 3, 4].map((n) => h('button', { type: 'button', text: t(`ice.${n}`), onclick: () => { input.value = t(`ice.${n}`); input.focus(); } })));
   const notice = h('p', { class: 'chat-notice', text: t('chat.notice') });
 
@@ -37,7 +53,7 @@ export function mount(root, { id }) {
     h('section', { class: 'chat' },
       h('header', { class: 'chat-head' },
         h('a', { class: 'icon-btn', href: '#/inbox', 'aria-label': t('common.back') , text: '←' }),
-        avatar, title, h('span', { class: 'spacer' }), moreBtn),
+        avatar, title, h('span', { class: 'spacer' }), addBtn, moreBtn),
       list, ice, notice, form,
     ),
   );
@@ -68,8 +84,10 @@ export function mount(root, { id }) {
       }
       const dk = dayKey(m.t);
       if (dk !== lastDay) { lastDay = dk; frag.append(h('div', { class: 'date-sep', text: dayLabel(m.t) })); }
-      frag.append(h('div', { class: `msg ${m.u === meUid ? 'mine' : 'theirs'}` },
-        h('div', { class: 'bubble', text: m.x }),
+      frag.append(h('div', { class: `msg ${m.u === meUid ? 'mine' : 'theirs'}${m.k === 'meet' ? ' meet' : ''}` },
+        chatOf()?.g && m.u !== meUid && m.un
+          ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : h('div', { class: 'bubble', text: m.x }))
+          : (m.k === 'meet' ? meetCard(m) : h('div', { class: 'bubble', text: m.x })),
         h('span', { class: 'time', text: formatClock(m.t) })));
     }
     ice.hidden = true;
@@ -115,13 +133,92 @@ export function mount(root, { id }) {
     input.focus();
   });
 
+  /** 대화상대 추가: 근처·국가별 접속자·친구 중에서 골라 초대한다. 초대받은 사람이 수락해야 참여한다 */
+  async function openAddSheet() {
+    const c = chatOf();
+    if (!c) return;
+    const st = store.get();
+    const have = new Set([meUid, ...st.blocked, ...(c.g ? await actions.getMembers(id) : [c.w])]);
+    const seenU = new Set();
+    const cands = [...st.nearby, ...st.countryUsers, ...st.friends].filter((u) => u.uid && !have.has(u.uid) && !seenU.has(u.uid) && seenU.add(u.uid)).slice(0, 40);
+    const boxes = cands.map((u) => ({ u, box: h('input', { type: 'checkbox', dataset: { uid: u.uid } }) }));
+    const count = h('span', { class: 'muted small', text: `0/${MAX_GROUP_INVITES}` });
+    const sendBtn = h('button', { class: 'btn btn-primary btn-block', type: 'button', disabled: true, dataset: { act: 'add-send' }, text: t('grp.invite') });
+    const update = () => { const n = boxes.filter((b) => b.box.checked).length; count.textContent = `${n}/${MAX_GROUP_INVITES}`; sendBtn.disabled = n === 0 || n > MAX_GROUP_INVITES; };
+    boxes.forEach((b) => b.box.addEventListener('change', update));
+    const dlg = h('dialog', { class: 'sheet' },
+      h('div', { class: 'sheet-body' },
+        h('h3', { class: 'sheet-title', text: t('grp.add') }),
+        h('p', { class: 'muted small', text: t('grp.hint') }),
+        cands.length
+          ? h('div', { class: 'cand-list' }, boxes.map(({ u, box }) => h('label', { class: 'cand' }, box, avatarEl(u.e, 'avatar xs', u.uid), h('span', { class: 'pin-name', text: u.n || '' }), u.cc ? h('span', { class: 'muted small', text: u.cc }) : null)))
+          : h('p', { class: 'muted', text: t('grp.noCand') }),
+        count,
+        h('div', { class: 'sheet-actions' },
+          sendBtn,
+          h('button', { class: 'btn btn-plain btn-block', type: 'button', text: t('common.cancel'), onclick: () => dlg.close() }))));
+    sendBtn.addEventListener('click', async () => {
+      sendBtn.disabled = true;
+      const gid = await actions.addToChat(id, boxes.filter((b) => b.box.checked).map((b) => b.u.uid));
+      if (gid) { dlg.close(); if (gid !== id) location.hash = `#/chat/${gid}`; } else update();
+    });
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+  addBtn.addEventListener('click', openAddSheet);
+
+  function openMeetSheet() {
+    const c = chatOf();
+    if (!c) return;
+    const pad = (n) => String(n).padStart(2, '0');
+    const d0 = new Date(Date.now() + 3600000 * 2);
+    const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+    const when = h('input', { class: 'input', type: 'datetime-local', value: local(d0), min: local(new Date()), 'aria-label': t('meet.when'), dataset: { f: 'when' } });
+    const place = h('input', { class: 'input', type: 'text', maxlength: MEET.PLACE_MAX, placeholder: t('meet.where'), 'aria-label': t('meet.where'), dataset: { f: 'place' } });
+    const note = h('input', { class: 'input', type: 'text', maxlength: MEET.NOTE_MAX, placeholder: t('meet.note'), 'aria-label': t('meet.note'), dataset: { f: 'note' } });
+    const hasLoc = Boolean(store.get().me);
+    const locChk = h('input', { type: 'checkbox', dataset: { f: 'loc' } });
+    const dlg = h('dialog', { class: 'sheet' },
+      h('div', { class: 'sheet-body' },
+        h('h3', { class: 'sheet-title', text: t('meet.title') }),
+        when, place, note,
+        hasLoc && h('label', { class: 'chk-inline' }, locChk, h('span', { text: t('meet.useLoc') })),
+        hasLoc && h('p', { class: 'muted small', text: t('meet.locAdded') }),
+        h('p', { class: 'muted small', text: t('meet.safety') }),
+        h('div', { class: 'sheet-actions' },
+          h('button', { class: 'btn btn-primary btn-block', type: 'button', dataset: { act: 'meet-send' }, text: t('meet.send'), onclick: async () => {
+            const me = store.get().me;
+            const ok = await actions.sendMeetup(id, { at: new Date(when.value).getTime(), place: place.value, note: note.value, loc: locChk.checked && me ? { lat: me.lat, lng: me.lng } : null });
+            if (ok) dlg.close();
+          } }),
+          h('button', { class: 'btn btn-plain btn-block', type: 'button', text: t('common.cancel'), onclick: () => dlg.close() }))));
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+  meetBtn.addEventListener('click', openMeetSheet);
+
   moreBtn.addEventListener('click', () => {
     const c = chatOf();
     if (!c) return;
     openSheet({
       title: `${avatarText(c.e)} ${c.n}`.trim(),
-      actions: [
-        { label: t('common.report'), run: () => openSheet({ title: t('report.title'), actions: REPORT_REASONS.map((r) => ({ label: t(`rr.${r}`), run: () => actions.report(c.w, r) })) }) },
+      actions: c.g ? [
+        { label: `📅 ${t('meet.btn')}`, run: openMeetSheet },
+        { label: `👥＋ ${t('grp.add')}`, run: openAddSheet },
+        { label: t('grp.leave'), danger: true, run: async () => {
+          if (await confirmSheet({ title: t('grp.leaveTitle', { name: c.n }), message: t('grp.leaveMsg'), confirmLabel: t('grp.leave'), danger: true })) { if (await actions.leaveChat(id)) location.hash = '#/inbox'; }
+        } },
+      ] : [
+        { label: `📅 ${t('meet.btn')}`, run: openMeetSheet },
+        { label: `👥＋ ${t('grp.add')}`, run: openAddSheet },
+        { label: t('chat.leave'), run: async () => {
+          if (await confirmSheet({ title: t('chat.leaveTitle', { name: c.n }), message: t('chat.leaveMsg'), confirmLabel: t('chat.leave') })) { if (await actions.leaveChat(id)) location.hash = '#/inbox'; }
+        } },
+        { label: t('common.report'), run: () => openSheet({ title: t('report.title'), message: t('report.ctxNote'), actions: REPORT_REASONS.map((r) => ({ label: t(`rr.${r}`), run: () => actions.report(c.w, r, 'chat') })) }) },
         { label: t('common.blockDo'), danger: true, run: async () => {
           if (await confirmSheet({ title: t('block.confirmTitle', { name: c.n }), message: t('block.msgChat'), confirmLabel: t('common.block'), danger: true })) { await actions.block(c.w); location.hash = '#/nearby'; }
         } },

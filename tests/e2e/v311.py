@@ -1,4 +1,4 @@
-"""v3.3.3 E2E: 국가별 접속자 (위치 권한 없이), 국가 전환, 상호작용(인사/채팅/차단/신고), 정렬·필터, 지도 안전, i18n, 로그아웃 정리, 버전 표시."""
+"""v3.5.0 E2E: 국가별 접속자 (위치 권한 없이), 국가 전환, 상호작용(인사/채팅/차단/신고), 정렬·필터, 지도 안전, i18n, 로그아웃 정리, 버전 표시."""
 import os, sys
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get("PPIPPI_URL", "http://localhost:5173/")
@@ -18,15 +18,15 @@ with sync_playwright() as pw:
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "테스터"); p.click("[data-gd=m]")
     check("프로필 폼: 내 국가 자동 감지(Asia/Seoul → KR)", p.input_value("#pf-country") == "KR")
     p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible")
-    check("버전 v3.3.3 상단 표시", p.inner_text("#app-version") == "v3.3.3", p.inner_text("#app-version"))
+    check("버전 v3.5.0 상단 표시", p.inner_text("#app-version") == "v3.5.0", p.inner_text("#app-version"))
     check("내 국가가 프로필에 저장됨", p.evaluate(f"{S}.profile.cc") == "KR")
     # 국가별 접속자 (위치 없이)
     p.click("#tabbar a[data-tab=nearby]"); p.wait_for_selector("[data-scope=country]")
     p.click("[data-scope=country]")
     p.wait_for_function(f"{S}.countryUsers.length > 0", timeout=8000)
     check("위치 권한 없이도 국가별 목록 표시", p.evaluate(f"{S}.locStatus") != "ok" and p.locator(".person").count() > 0, p.evaluate(f"{S}.locStatus"))
-    check("기본 국가 = 내 국가(KR)", p.input_value("#country-select") == "KR")
-    check("모든 카드가 KR + 국기 표시, 거리 없음", p.evaluate(f"{S}.countryUsers.every(u => u.cc === 'KR' && u.dist === undefined)") and all("🇰🇷" in x for x in p.locator(".person .dist").all_inner_texts()))
+    check("기본 = 모든 국가(전체 목록)", p.input_value("#country-select") == "ALL")
+    check("전체 목록: 여러 국가가 섞이고 각 카드에 국가 배지 표시, 거리 없음", p.evaluate(f"new Set({S}.countryUsers.map(u => u.cc)).size > 1 && {S}.countryUsers.every(u => u.dist === undefined)") and p.locator(".person .pill-cty:not([hidden])").count() == p.locator(".person").count())
     check("위치 게이트(권한 안내)가 숨겨져 있음", not p.is_visible(".gate"))
     # 국가 전환
     p.select_option("#country-select", "JP"); p.wait_for_function(f"{S}.countryUsers.length > 0 && {S}.countryUsers.every(u => u.cc === 'JP')", timeout=5000)

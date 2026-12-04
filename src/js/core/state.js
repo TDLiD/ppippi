@@ -27,9 +27,10 @@ export const store = createStore({
   blocked: [],
   sentWaves: {}, // {uid: timestamp}
   online: true,
-  filters: { fresh: 'any', lang: '', interest: '', active: false, country: '' }, // 근처 필터
+  invites: [], countryPick: '', countryCounts: [], // v3.5.0: 국가별 전체 목록에서 칩으로 고른 국가 / 국가별 인원
+  filters: { fresh: 'any', lang: '', interest: '', active: false, country: '', purpose: '' }, // 근처 필터
   sort: 'closest', // 근처 정렬: closest | recommended | interests | recent
-  // ───── v3.3.0: 국가별 접속자 ─────
+  // ───── v3.3.2: 국가별 접속자 ─────
   scope: 'nearby', // 목록 범위: nearby(내 주변) | country(국가별 접속자 — 위치 권한 불필요)
   country: 'ALL', // 국가별 목록의 조회 국가: 'ALL' 또는 ISO alpha-2
   countryUsers: [], // 접속자(거리 없음)

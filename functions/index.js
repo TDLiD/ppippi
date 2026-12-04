@@ -2,6 +2,7 @@
 // 목적: 클라이언트 규칙으로는 지울 수 없는 데이터(채팅/메시지/상대방 인덱스/보낸 친구요청)까지 포함한 '완전 계정 삭제'와, 만료된 위치 정리.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { onValueCreated } = require('firebase-functions/v2/database');
 const admin = require('firebase-admin');
 admin.initializeApp();
 const db = admin.database();
@@ -45,4 +46,20 @@ exports.expireLocations = onSchedule('every 5 minutes', async () => {
   const shares = await db.ref('shares').get();
   shares.forEach((viewer) => viewer.forEach((owner) => { const x = owner.val()?.x; if (x !== -1 && !(x > Date.now())) updates[`shares/${viewer.key}/${owner.key}`] = null; }));
   if (Object.keys(updates).length) await db.ref().update(updates);
+});
+
+// ───── v3.4.0 모더레이션 스캐폴드 (⚠ 미배포·미검증) ─────
+// 서로 다른 신고자 수(reportIdx/{target}/*)를 세어 기준 초과 시 노출을 제한한다. 기준표는 docs/V3.4.0_SAFETY_MEET.md.
+//  3명 이상 → moderation/{uid}.state='review'  : 근처/국가 목록에서 숨김(locations·online 삭제) + 운영자 검토 대기
+//  5명 이상 → moderation/{uid}.state='suspended': 위와 동일 + 앱에서 새 인사/친구요청 불가(클라이언트 규칙 연동은 운영 단계에서 추가)
+exports.onReportIndexed = onValueCreated({ ref: '/reportIdx/{target}/{by}', region: 'asia-southeast1' }, async (event) => {
+  const target = event.params.target;
+  const snap = await db.ref(`reportIdx/${target}`).get();
+  const dayAgo = Date.now() - 24 * 3600 * 1000;
+  let n = 0;
+  snap.forEach((c) => { if (Number(c.val()) > dayAgo) n += 1; });
+  if (n < 3) return;
+  const state = n >= 5 ? 'suspended' : 'review';
+  await db.ref(`moderation/${target}`).set({ state, n, t: admin.database.ServerValue.TIMESTAMP });
+  await db.ref().update({ [`locations/${target}`]: null, [`online/${target}`]: null });
 });

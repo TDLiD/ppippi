@@ -120,6 +120,9 @@ export const STATUSES = [
   { id: 'shop', icon: '🛍️', open: true },
   { id: 'sport', icon: '🏃', open: true },
   { id: 'travel', icon: '✈️', open: true },
+  { id: 'langex', icon: '🗣️', open: true }, // v3.4.0: 만남 목적이 분명한 상태
+  { id: 'walk', icon: '🚶', open: true },
+  { id: 'newbie', icon: '🌱', open: true },
   { id: 'work', icon: '💻', open: false },
   { id: 'relax', icon: '🛋️', open: false },
   { id: 'na', icon: '⛔', open: false },
@@ -131,7 +134,7 @@ export const MAX_LANGS = 5;
 export const COMPAT_WEIGHTS = { interests: 30, activity: 20, mutual: 15, language: 10, social: 15, distance: 10 };
 export const SORTS = ['closest', 'recommended', 'interests', 'recent', 'country'];
 
-// ───── v3.3.0: 국가별 접속자 ─────
+// ───── v3.3.2: 국가별 접속자 ─────
 // ISO 3166-1 alpha-2 (249). 국가명은 i18n 키 `cty.XX` (5개 언어), 국기는 코드에서 계산.
 export const COUNTRY_CODES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
 export const COUNTRY_ALL = 'ALL'; // "전체 국가" 선택값(서버에는 저장하지 않는 조회 범위)
@@ -143,7 +146,7 @@ export const COUNTRY_LIMITS = {
   POLL_MS: 30 * 1000,
 };
 
-// ───── v3.3.0: 성별 · 사진 아바타 ─────
+// ───── v3.3.2: 성별 · 사진 아바타 ─────
 export const GENDERS = ['m', 'f']; // 필수 선택. 저장값은 'm'|'f' (Rules 의 ^[mf]$ 와 동일)
 export const PHOTO = {
   MAX_BYTES: 500 * 1024, // 업로드 원본 최대 크기(500KB). 이보다 크면 거절
@@ -152,3 +155,14 @@ export const PHOTO = {
   MAX_CHARS: 60000, // 저장되는 data URI 최대 길이 (Rules 와 동일해야 함)
 };
 export const PHOTO_CODE_RE = /^p[0-9a-z]{7}$/; // 프로필 e 필드가 사진을 가리키는 표식(8자 이내 → 기존 Rules 그대로)
+
+// ───── v3.4.0: 안전 · 만남 ─────
+// 신고에 함께 기록하는 검토용 컨텍스트 한도와 클라이언트 측 스팸 방지(서버 규칙이 최종 방어선)
+export const REPORT = { MAX_MSGS: 5, MSG_CHARS: 100, MAX_PER_WINDOW: 3, WINDOW_MS: 10 * 60 * 1000, BIO_CHARS: 80 };
+// 채팅 만남 제안 카드
+export const MEET = { PLACE_MAX: 40, NOTE_MAX: 80, MAX_AHEAD_MS: 60 * 24 * 3600000, COORD_DIGITS: 3 };
+// 지도 클러스터: 화면에서 이 픽셀 안에 겹치는 마커는 하나로 묶는다
+export const MAP_CLUSTER = { CELL_PX: 64 };
+
+// ───── v3.5.0: 그룹 대화 ─────
+export const MAX_GROUP_INVITES = 6; // 한 번에 초대할 수 있는 인원(방 전체 상한은 규칙에서 8명)

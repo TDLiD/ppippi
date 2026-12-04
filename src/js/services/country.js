@@ -33,12 +33,16 @@ export function createCountryEngine({ backend, store }) {
     const f = { ...cur.filters, country: '' }; // 국가 범위는 상단 선택기로 이미 정해졌다
     const want = wanted();
     let list = [];
+    const counts = new Map();
+    const pick = want === COUNTRY_ALL ? (cur.countryPick || '') : '';
     for (const r of lastRows) {
       if (r.uid === cur.user.uid || blocked.has(r.uid)) continue;
       if (want !== COUNTRY_ALL && r.cc !== want) continue; // 국가 전환 직후 이전 응답 방어
       if (now - r.t > COUNTRY_LIMITS.STALE_MS) continue;
       const u = { uid: r.uid, cc: r.cc, gd: r.gd || '', t: r.t, n: r.n, e: r.e, b: r.b || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0 }; // dist/lat/lng 없음
       if (!passesFilters(u, f, now)) continue;
+      counts.set(r.cc, (counts.get(r.cc) || 0) + 1); // 국가 칩의 인원수(국가 선택 전 기준)
+      if (pick && r.cc !== pick) continue;
       u.compat = compatibility(myCard, u, { radius: cur.radius, now });
       list.push(u);
     }
@@ -52,8 +56,10 @@ export function createCountryEngine({ backend, store }) {
     } else if (sort === 'country') {
       list.sort((a, b) => (a.cc < b.cc ? -1 : a.cc > b.cc ? 1 : 0) || byRecent(a, b));
     } else list.sort(byRecent); // recent / closest(거리 없음) → 접속 최신순
-    const sig = sort + want + JSON.stringify(cur.filters) + '#' + list.map((u) => `${u.uid}|${u.cc}|${u.n}|${u.e}|${u.b}|${u.i}|${u.l}|${u.s}|${u.compat.score}`).join('~');
-    if (sig !== lastSig) { lastSig = sig; store.set({ countryUsers: list, countryStatus: 'ok', countryError: '', countryAt: now }); }
+    const cArr = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+    const cSig = cArr.map((x) => x.join(':')).join(',');
+    const sig = sort + want + pick + '@' + cSig + JSON.stringify(cur.filters) + '#' + list.map((u) => `${u.uid}|${u.cc}|${u.n}|${u.e}|${u.b}|${u.i}|${u.l}|${u.s}|${u.compat.score}`).join('~');
+    if (sig !== lastSig) { lastSig = sig; store.set({ countryUsers: list, countryCounts: cArr, countryStatus: 'ok', countryError: '', countryAt: now }); }
     else store.set({ countryStatus: 'ok', countryError: '', countryAt: now });
   }
 
@@ -100,7 +106,7 @@ export function createCountryEngine({ backend, store }) {
           if (keys.has('blocked') && !keys.has('scope') && !keys.has('country')) { build(); return; }
           if (s.scope === 'country') { store.set({ countryUsers: [], countryStatus: 'loading' }); lastSig = ''; refreshSoon(); }
         }),
-        store.subscribe(['sort', 'filters', 'profile'], () => { if (active() && lastRows.length) build(); }),
+        store.subscribe(['sort', 'filters', 'profile', 'countryPick'], () => { if (active() && lastRows.length) build(); }),
       );
       document.addEventListener('visibilitychange', onVisible);
       schedule(0);

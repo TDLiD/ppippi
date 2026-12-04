@@ -12,7 +12,7 @@ import { detectCountry, normalizeScope, validCountry } from '../utils/country.js
 import { createPresence } from '../services/presence.js';
 import { createSharing } from '../services/sharing.js';
 import { createLocationWatcher, getCurrentPosition } from '../services/location.js';
-import { SORTS, LANGUAGES, MAX_LANGS, STATUS_BY_ID, STATUS_DURATIONS, LIMITS, PRESETS, RADII_M, DEFAULT_RADIUS_M, SHARE_DURATIONS, FRIEND_LIMITS } from '../config/constants.js';
+import { SORTS, LANGUAGES, MAX_LANGS, STATUS_BY_ID, STATUS_DURATIONS, LIMITS, PRESETS, RADII_M, DEFAULT_RADIUS_M, SHARE_DURATIONS, FRIEND_LIMITS, REPORT, MEET, MAX_GROUP_INVITES } from '../config/constants.js';
 import { expiryFor } from '../utils/freshness.js';
 import { t } from '../i18n/index.js';
 import { pairId } from '../utils/geo.js';
@@ -88,13 +88,22 @@ export async function startApp() {
 
   const savePrefs = () => { const s = store.get(); save('prefs', { ...load('prefs', {}), radius: s.radius, visible: s.visible }); };
 
+  // v3.4.0: 차단한 상대의 채팅방과 '숨긴' 채팅방(새 메시지가 오면 다시 나타남)은 목록에서 뺀다
+  let rawChats = [];
+  const paintChats = () => {
+    const b = new Set(store.get().blocked);
+    store.set({ chats: rawChats.filter((c) => !b.has(c.w) && !(c.h && c.t <= c.h)) });
+  };
+
   function enter(user, profile) {
+    rawChats = [];
     session = { unsubs: [], watcher: null };
     store.set({ phase: 'ready', profile });
     session.unsubs.push(
       backend.onWaves(user.uid, (waves) => store.set({ waves })),
-      backend.onChats(user.uid, (chats) => store.set({ chats })),
-      backend.onBlocks(user.uid, (blocked) => store.set({ blocked })),
+      backend.onChats(user.uid, (chats) => { rawChats = chats; paintChats(); }),
+      backend.onBlocks(user.uid, (blocked) => { store.set({ blocked }); paintChats(); }),
+      backend.onInvites(user.uid, (invites) => store.set({ invites })),
       backend.onFriendRequests(user.uid, (friendRequests) => store.set({ friendRequests })),
       backend.onFriends(user.uid, (friends) => { store.set({ friends }); syncFriendShares(); pruneOutgoing(); }),
     );
@@ -110,7 +119,7 @@ export async function startApp() {
       }
     }
     const pf = load('prefs', {});
-    store.set({ country: normalizeScope(pf.country) || cc || 'ALL', scope: pf.scope === 'country' ? 'country' : 'nearby' });
+    store.set({ country: normalizeScope(pf.country) || 'ALL', countryPick: validCountry(pf.countryPick) ? pf.countryPick : '', scope: pf.scope === 'country' ? 'country' : 'nearby' });
     engine.start();
     countryEngine.start();
     presence.start();
@@ -149,7 +158,7 @@ export async function startApp() {
     engine.stop();
     countryEngine.stop();
     presence.stop();
-    store.set({ countryUsers: [], countryStatus: 'idle', scope: 'nearby', me: null, nearby: [], waves: [], chats: [], blocked: [], friends: [], friendRequests: [], friendShares: {}, share: { m: 'off', x: 0 }, locStatus: 'idle', nearbyStatus: 'idle', updatedAt: 0 });
+    store.set({ countryUsers: [], countryCounts: [], countryPick: '', invites: [], countryStatus: 'idle', scope: 'nearby', me: null, nearby: [], waves: [], chats: [], blocked: [], friends: [], friendRequests: [], friendShares: {}, share: { m: 'off', x: 0 }, locStatus: 'idle', nearbyStatus: 'idle', updatedAt: 0 });
   }
 
   function applyPosition(p, source) {
@@ -303,6 +312,7 @@ export async function startApp() {
       if (!FRESH_FILTERS.includes(f.fresh)) f.fresh = 'any';
       f.active = Boolean(f.active);
       f.country = validCountry(f.country) ? f.country : '';
+      f.purpose = STATUS_BY_ID[f.purpose] ? f.purpose : '';
       store.set({ filters: f });
       save('prefs', { ...load('prefs', {}), filters: f });
     },
@@ -319,6 +329,12 @@ export async function startApp() {
       if (!c) return;
       store.set({ country: c });
       save('prefs', { ...load('prefs', {}), country: c });
+    },
+    /** 국가별 '전체' 목록에서 칩으로 국가를 좁힌다(서버 재조회 없이 기기에서 필터). '' = 전체 */
+    setCountryPick(v) {
+      const c = validCountry(v) ? v : '';
+      store.set({ countryPick: c });
+      save('prefs', { ...load('prefs', {}), countryPick: c });
     },
     refreshCountry: () => countryEngine.refreshNow(),
     setSort(v) { if (!SORTS.includes(v)) return; store.set({ sort: v }); save('prefs', { ...load('prefs', {}), sort: v }); },
@@ -350,18 +366,87 @@ export async function startApp() {
       const chat = s.chats.find((c) => c.id === chatId);
       const clean = String(text).trim().slice(0, LIMITS.MSG_MAX);
       if (!clean || !chat) return false;
-      return Boolean(await safe(() => backend.sendMessage(chatId, s.user.uid, clean, chat.w).then(() => true), t('err.send')));
+      return Boolean(await safe(() => backend.sendMessage(chatId, s.user.uid, clean, chat.w, { group: Boolean(chat.g), name: s.profile?.n }).then(() => true), t('err.send')));
     },
 
+    /** 차단: 친구·위치 공유·친구요청·인사·채팅방 표시를 한 번에 정리(서버에서 원자적으로 처리) */
     async block(uid) {
-      const me = store.get().user.uid;
-      const ok = await safe(() => backend.block(me, uid).then(() => true), t('err.block'));
-      if (ok && store.get().friends.some((f) => f.uid === uid)) await safe(() => backend.removeFriend(me, uid));
-      if (ok) toast(t('ok.blocked'), 'ok');
+      const s = store.get();
+      const me = s.user.uid;
+      const chat = (rawChats.find((c) => c.w === uid)) || null;
+      const ok = await safe(() => backend.block(me, uid, { chatId: chat?.id }).then(() => true), t('err.block'));
+      if (!ok) return;
+      const { [uid]: _w, ...sentWaves } = store.get().sentWaves;
+      const { [uid]: _r, ...outgoingReq } = store.get().outgoingReq;
+      store.set({ sentWaves, outgoingReq }); save('sentWaves', sentWaves); save('outgoingReq', outgoingReq);
+      toast(t('ok.blocked'), 'ok');
     },
-    async report(uid, why) {
-      const ok = await safe(() => backend.report({ by: store.get().user.uid, target: uid, why }).then(() => true), t('err.report'));
-      if (ok) toast(t('ok.reported'), 'ok');
+    /** 신고: 사유 + 검토용 컨텍스트(프로필 요약, 상대의 최근 메시지 일부)를 함께 기록. 짧은 시간 연속 신고는 막는다 */
+    async report(uid, why, src = 'chat') {
+      const now = Date.now();
+      const log = (load('reportLog', []) || []).filter((x) => now - x < REPORT.WINDOW_MS);
+      if (log.length >= REPORT.MAX_PER_WINDOW) { toast(t('report.limit'), 'error'); return false; }
+      const s = store.get();
+      const known = s.nearby.find((u) => u.uid === uid) || s.countryUsers.find((u) => u.uid === uid) || s.friends.find((f) => f.uid === uid) || s.chats.find((c) => c.w === uid && { uid, n: c.n, e: c.e }) || {};
+      const chat = rawChats.find((c) => c.w === uid);
+      const c = { src };
+      if (known.n) c.n = String(known.n).slice(0, 20);
+      if (known.e) c.e = String(known.e).slice(0, 8);
+      if (known.gd === 'm' || known.gd === 'f') c.gd = known.gd;
+      if (validCountry(known.cc)) c.cc = known.cc;
+      if (known.b) c.b = String(known.b).slice(0, REPORT.BIO_CHARS);
+      if (known.e && /^p[0-9a-z]{7}$/.test(known.e)) c.ph = true; // 사진 아바타 사용 중(내용은 운영 도구에서 photos/{uid} 로 확인)
+      let msgs = [];
+      if (chat) msgs = await backend.getRecentMessages(chat.id, uid, REPORT.MAX_MSGS).catch(() => []);
+      const ok = await safe(() => backend.report({ by: s.user.uid, target: uid, why, ctx: c, msgs: msgs.map((m) => ({ x: String(m.x).slice(0, REPORT.MSG_CHARS), t: m.t })) }).then(() => true), t('err.report'));
+      if (ok) { save('reportLog', [...log, now]); toast(t('ok.reported'), 'ok'); }
+      return Boolean(ok);
+    },
+    /** 대화방 숨기기(나가기): 내 목록에서만 사라지고 새 메시지가 오면 다시 나타난다. 상대에게는 알리지 않는다 */
+    async leaveChat(chatId) {
+      const g = rawChats.find((c) => c.id === chatId)?.g;
+      const ok = await safe(() => (g ? backend.leaveGroup(store.get().user.uid, chatId) : backend.leaveChat(store.get().user.uid, chatId)).then(() => true), t('err.generic'));
+      if (ok) toast(t('ok.left'), 'ok');
+      return Boolean(ok);
+    },
+    // ───── v3.5.0: 그룹 대화 ─────
+    /** 현재 대화에 사람을 더 초대한다. 1:1 이면 상대 + 새 사람으로 새 그룹방을 만들고, 이미 그룹이면 그 방에 초대한다. 초대받은 사람이 수락해야 참여한다 */
+    async addToChat(chatId, uids) {
+      const s = store.get();
+      const chat = rawChats.find((c) => c.id === chatId);
+      const picked = [...new Set(uids)].filter((u) => u && u !== s.user.uid && !s.blocked.includes(u));
+      if (!chat || !picked.length) return null;
+      if (picked.length > MAX_GROUP_INVITES) { toast(t('grp.tooMany', { n: MAX_GROUP_INVITES }), 'error'); return null; }
+      const me = { uid: s.user.uid, n: s.profile.n, e: s.profile.e };
+      const title = (chat.g ? chat.n : t('grp.defaultTitle')).slice(0, 20);
+      const ok = await safe(async () => {
+        if (chat.g) { await backend.inviteToGroup(me, chat.id, title, picked); return chat.id; }
+        return backend.createGroup(me, title, [...new Set([chat.w, ...picked])]);
+      }, t('grp.err'));
+      if (ok) toast(t('grp.sent'), 'ok');
+      return ok || null;
+    },
+    getMembers: (chatId) => backend.getMembers(chatId).catch(() => []),
+    async acceptInvite(inv) {
+      const s = store.get();
+      const gid = await safe(() => backend.acceptInvite({ uid: s.user.uid, n: s.profile.n, e: s.profile.e }, inv), t('err.accept'));
+      return gid || null;
+    },
+    declineInvite: (inv) => safe(() => backend.declineInvite(store.get().user.uid, inv.gid)),
+    /** 만남 제안 카드: 시간·장소·메모(+선택적으로 대략적 위치, 소수 3자리≈100m로 뭉갠다) */
+    async sendMeetup(chatId, { at, place, note, loc }) {
+      const s = store.get();
+      const chat = s.chats.find((c) => c.id === chatId);
+      const p = String(place || '').trim().slice(0, MEET.PLACE_MAX);
+      if (!chat) return false;
+      if (!p) { toast(t('meet.needWhere'), 'error'); return false; }
+      if (!Number.isFinite(at) || at <= Date.now() || at > Date.now() + MEET.MAX_AHEAD_MS) { toast(t('meet.needWhen'), 'error'); return false; }
+      const card = { at, place: p, note: String(note || '').trim().slice(0, MEET.NOTE_MAX) };
+      if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
+        const r = (v) => Number(v.toFixed(MEET.COORD_DIGITS));
+        card.la = r(loc.lat); card.lo = r(loc.lng);
+      }
+      return Boolean(await safe(() => backend.sendMeetup(chatId, s.user.uid, card, chat.w, { group: Boolean(chat.g), name: s.profile?.n }).then(() => true), t('err.meet')));
     },
     // ───── v2: 친구 ─────
     async setUsername(raw) {
@@ -405,7 +490,13 @@ export async function startApp() {
       return safe(() => backend.acceptFriendRequest({ uid: s.user.uid, n: s.profile.n, e: s.profile.e }, { uid: r.from, n: r.n, e: r.e }), t('err.accept'));
     },
     declineFriend: (r) => safe(() => backend.declineFriendRequest(store.get().user.uid, r.from)),
-    async removeFriend(uid) { await safe(() => backend.removeFriend(store.get().user.uid, uid), t('err.remove')); },
+    async removeFriend(uid) {
+      const ok = await safe(() => backend.removeFriend(store.get().user.uid, uid).then(() => true), t('err.remove'));
+      if (!ok) return;
+      const { [uid]: _r, ...outgoingReq } = store.get().outgoingReq; // 보냈던 친구요청 표시도 정리
+      const { [uid]: _s, ...friendShares } = store.get().friendShares;
+      store.set({ outgoingReq, friendShares }); save('outgoingReq', outgoingReq);
+    },
     toggleFavorite(f) { return safe(() => backend.setFavorite(store.get().user.uid, f.uid, !f.f)); },
 
     // ───── v2: 위치 공유 ─────
