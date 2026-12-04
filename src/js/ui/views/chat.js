@@ -130,8 +130,13 @@ export function mount(root, { id }) {
   });
 
   setTimeout(() => input.focus({ preventScroll: true }), 50);
+  // 키보드가 열리거나 닫혀 보이는 영역이 바뀌면 최신 메시지가 보이도록 맨 아래로
+  const vv = window.visualViewport;
+  const toBottom = () => requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
+  vv?.addEventListener('resize', toBottom);
+  input.addEventListener('focus', () => setTimeout(toBottom, 300));
 
   return {
-    unmount() { unsubStore(); unsubMsgs?.(); queue = []; seen.clear(); },
+    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubMsgs?.(); queue = []; seen.clear(); },
   };
 }

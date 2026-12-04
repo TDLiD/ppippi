@@ -34,11 +34,27 @@ const onResize = () => { cancelAnimationFrame(devRaf); devRaf = requestAnimation
 detectDevice();
 addEventListener('resize', onResize);
 addEventListener('orientationchange', onResize);
-// 소프트 키보드: visualViewport 높이를 CSS 변수로 전달 → 입력창이 키보드에 가려지지 않음
+// 소프트 키보드: visualViewport 의 높이/위치를 CSS 변수로 전달 → 앱 프레임이 키보드 위 보이는 영역에 딱 맞춰짐.
+// iOS Safari 는 입력창에 포커스하면 레이아웃 뷰포트를 위로 밀어 올리므로(offsetTop>0) 높이뿐 아니라 위치도 따라가야 한다.
 if (window.visualViewport) {
   const vv = window.visualViewport;
-  const setVvh = () => rootEl.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
-  vv.addEventListener('resize', setVvh); setVvh();
+  let kbRaf = 0;
+  const setVv = () => {
+    rootEl.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+    rootEl.style.setProperty('--vvt', `${Math.max(0, Math.round(vv.offsetTop))}px`);
+    rootEl.classList.toggle('kb-open', window.innerHeight - vv.height > 120);
+  };
+  const sync = () => { cancelAnimationFrame(kbRaf); kbRaf = requestAnimationFrame(setVv); };
+  vv.addEventListener('resize', sync);
+  vv.addEventListener('scroll', sync);
+  // 문서 자체가 스크롤되어 있으면 되돌린다(키보드 열림 중 iOS 가 페이지를 밀어 올림)
+  addEventListener('scroll', () => { if (window.scrollY || window.scrollX) window.scrollTo(0, 0); }, { passive: true });
+  addEventListener('focusin', (e) => {
+    if (!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
+    for (const ms of [0, 120, 320, 600]) setTimeout(() => { window.scrollTo(0, 0); setVv(); }, ms);
+  });
+  addEventListener('focusout', () => setTimeout(() => { window.scrollTo(0, 0); setVv(); }, 80));
+  setVv();
 }
 
 const tabbar = $('#tabbar');
