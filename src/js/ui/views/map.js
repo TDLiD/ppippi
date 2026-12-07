@@ -1,5 +1,7 @@
 // 지도 화면: Leaflet 을 이 화면에 들어올 때만 지연 로딩. 캔버스 렌더러 + 마커 재사용 + 개수 상한.
 // 타일: OpenStreetMap 공개 타일 서버(소규모/개발용). 트래픽이 늘면 전용 타일 제공자로 교체 (docs/ROADMAP.md).
+import { qlineEl } from '../qline.js';
+import { parseQ } from '../../services/qcard.js';
 import { h } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
@@ -82,6 +84,7 @@ export async function mount(root) {
     return h('div', { class: 'map-popup' },
       h('div', { class: 'map-popup-head' }, avatarEl(p.e, 'avatar sm', p.uid), h('strong', { text: p.n || '' }), genderEl(p.gd), verifiedEl(p.pv === true)),
       h('p', { class: 'muted small', text: p.b || t('map.noBio') }),
+      qlineEl(p.q),
       h('div', { class: 'map-popup-foot' }, h('span', { class: 'dist', text: formatDistance(p.dist) }), btn),
     );
   }

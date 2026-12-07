@@ -1,4 +1,5 @@
 // 내 프로필 + 설정(공개/숨김, 로그아웃, 데이터 삭제) + 버전 정보
+import { FONT_SIZES, normFs, setDisplay } from '../display.js';
 import { h, setText } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
@@ -58,6 +59,12 @@ export function mount(root) {
   const themeSel = h('select', { class: 'select', id: 'theme-select', 'aria-label': t('settings.theme') },
     h('option', { value: 'auto', text: t('settings.auto') }), h('option', { value: 'light', text: t('settings.light') }), h('option', { value: 'dark', text: t('settings.dark') }));
   themeSel.value = load('prefs', {}).theme || 'auto';
+  const fsSel = h('select', { class: 'select', id: 'fs-select', 'aria-label': t('disp.fs') },
+    ...FONT_SIZES.map((v) => h('option', { value: v, text: t(`disp.fs.${v}`) })));
+  fsSel.value = normFs(load('prefs', {}).fs);
+  fsSel.addEventListener('change', () => setDisplay({ fs: fsSel.value }));
+  const simpleBox = h('input', { type: 'checkbox', id: 'simple-mode', checked: load('prefs', {}).simple === true });
+  simpleBox.addEventListener('change', () => setDisplay({ simple: simpleBox.checked }));
   themeSel.addEventListener('change', () => {
     const v = themeSel.value;
     save('prefs', { ...load('prefs', {}), theme: v });
@@ -115,6 +122,10 @@ export function mount(root) {
         phoneState, stepSend, stepCode, phoneMsg,
         h('div', { id: 'phone-recaptcha' })),
       adminPanel,
+      h('div', { class: 'panel', id: 'safety-panel' },
+        h('h2', { text: `🛡️ ${t('sf.title')}` }),
+        h('p', { class: 'muted small', text: t('sf.desc') }),
+        h('a', { class: 'btn btn-soft btn-block', href: '#/safety', id: 'safety-link', text: t('sf.open') })),
       h('div', { class: 'panel', id: 'app-panel' },
         h('h2', { text: `📲 ${t('app.title')}` }),
         h('p', { class: 'muted small', text: t('app.desc') }),
@@ -128,6 +139,8 @@ export function mount(root) {
       h('div', { class: 'panel' },
         h('h2', { text: t('settings.language') }), langSel,
         h('h2', { class: 'sub-h', text: t('settings.theme') }), themeSel,
+        h('h2', { class: 'sub-h', text: t('disp.fs') }), fsSel,
+        h('label', { class: 'switch-row', for: 'simple-mode' }, h('div', null, h('strong', { text: t('disp.simple') }), h('p', { class: 'muted small', text: t('disp.simpleDesc') })), simpleBox),
       ),
       h('div', { class: 'panel' },
         h('h2', { text: t('prof.account') }),

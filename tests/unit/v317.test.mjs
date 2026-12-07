@@ -29,6 +29,6 @@ test('호환성이 높은 사람이 우선(해시 가중치는 작다)', () => {
 });
 test('스냅샷은 표시용 필드만 가진다', () => {
   const s = choose([{ uid: 'x', n: 'N', e: 'f01', gd: 'f', b: 'hi', i: 'a,b', cc: 'ID', pv: true, lat: 1, lng: 2, dist: 100, compat: { confidence: 1, score: 66.4 } }], 'k')[0];
-  assert.deepEqual(Object.keys(s).sort(), ['b', 'cc', 'e', 'gd', 'i', 'n', 'pv', 'sc', 'uid']);
+  assert.deepEqual(Object.keys(s).sort(), ['b', 'cc', 'e', 'gd', 'i', 'n', 'pv', 'q', 'sc', 'uid']);
   assert.equal(s.sc, 66); assert.equal(hash32('a'), hash32('a'));
 });

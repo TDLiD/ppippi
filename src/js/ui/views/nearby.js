@@ -79,6 +79,7 @@ export function mount(root) {
     h('section', { class: 'page page-nearby' },
       pageHero('nearby'),
       daily.el,
+      h('a', { class: 'panel ev-link', id: 'ev-link', href: '#/events' }, h('strong', { text: `🗓️ ${t('ev.title')}` }), h('span', { class: 'muted small', text: t('ev.linkSub') })),
       h('div', { class: 'toolbar scopebar' }, scopeBar),
       radioBar,
       countryBar,

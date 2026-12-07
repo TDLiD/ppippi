@@ -1,4 +1,5 @@
 // 진입점. 가장 먼저 버전을 화면에 표시하고, 라우터와 앱 오케스트레이터를 시작한다.
+import { applyDisplay } from './ui/display.js';
 import { VERSION, BUILD_DATE, APP_NAME } from './config/version.js';
 import { store } from './core/state.js';
 import { actions } from './core/actions.js';
@@ -8,6 +9,7 @@ import { startApp } from './core/app.js';
 import { toast } from './ui/toast.js';
 import { initNotify } from './ui/notify.js';
 import { initCallUi } from './ui/call-ui.js';
+import { initAlertsUi } from './ui/alerts-ui.js';
 import { initEffects } from './ui/effects.js';
 import { $ } from './utils/dom.js';
 import { t, getLang, setLang } from './i18n/index.js';
@@ -87,6 +89,7 @@ for (const [code, label] of [['ko', 'KO'], ['en', 'EN']]) {
 // 화면 모드(라이트/다크). 저장값이 없으면 시스템 설정을 따른다.
 const theme = load('prefs', {}).theme;
 if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+applyDisplay(); // 큰 글씨 · 간단 모드
 const netEl = $('#net-status');
 const modeEl = $('#mode-pill');
 
@@ -145,6 +148,7 @@ addEventListener('unhandledrejection', onGlobalError);
 // 5) 시작
 initNotify();
 initCallUi();
+initAlertsUi();
 initEffects();
 router.start();
 startApp();

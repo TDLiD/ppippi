@@ -189,3 +189,25 @@ export const VOICE = {
   RING_MS: 45000, // 상대가 받지 않으면 끊는 시간 / 수신 알림 유효 시간
   CONNECT_MS: 20000, // 수락 후 연결 제한 시간
 };
+
+// ───── v3.19.0: 동네 모임 ─────
+export const EVENTS = {
+  TITLE_MAX: 30, PLACE_MAX: 40, DESC_MAX: 150,
+  CAP_MIN: 2, CAP_MAX: 8, // 그룹 대화방 상한(8명, 규칙)과 같다
+  MAX_AHEAD_MS: 14 * 24 * 3600000, // 최대 2주 뒤까지
+  GRACE_MS: 2 * 3600000, // 시작 후 2시간까지 목록에 남김
+  MAX_ACTIVE_PER_HOST: 3,
+};
+
+// ───── v3.20.0: 안전 약속(도착·귀가 알림) · SOS ─────
+export const SAFETY = {
+  MAX_TRUSTED: 3, ARRIVE_M: 150, LATE_MS: 3 * 3600000, // 약속 시각 +3시간 안에 귀가 확인이 없으면 안전 연락처에 알림
+  CHECK_MS: 60000, SOS_COOLDOWN_MS: 30000, PLACE_MAX: 40,
+  KINDS: ['start', 'arrive', 'home', 'late', 'sos', 'fine'],
+};
+
+// ───── v3.23.0: 프로필 질문 카드 ─────
+export const QCARD = { IDS: ['q1', 'q2', 'q3', 'q4', 'q5'], ANSWER_MAX: 50 };
+
+// ───── v3.21.0: 안부 확인 ─────
+export const CHECKIN = { QUIET_MS: 2 * 24 * 3600000, MIN_GAP_MS: 3600000 }; // 2일 넘게 안부가 없으면 '조용해요' 표시

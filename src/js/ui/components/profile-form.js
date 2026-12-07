@@ -1,4 +1,6 @@
 import { COUNTRY_CODES } from '../../config/constants.js';
+import { parseQ, cleanQ } from '../../services/qcard.js';
+import { QCARD } from '../../config/constants.js';
 import { detectCountry, flagOf, validCountry } from '../../utils/country.js';
 import { h } from '../../utils/dom.js';
 import { INTERESTS, LIMITS, LANGUAGES, MAX_LANGS, STATUSES, STATUS_DURATIONS } from '../../config/constants.js';
@@ -104,6 +106,13 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
   const counter = h('span', { class: 'counter', text: `${bio.value.length}/${LIMITS.BIO_MAX}` });
   bio.addEventListener('input', () => { counter.textContent = `${bio.value.length}/${LIMITS.BIO_MAX}`; });
 
+  const q0 = parseQ(initial.q);
+  const qSel = h('select', { class: 'select', id: 'pf-q', 'aria-label': t('q.title') }, h('option', { value: '', text: t('q.none') }), ...QCARD.IDS.map((id) => h('option', { value: id, text: t(`q.${id}`) })));
+  qSel.value = q0?.id || '';
+  const qAns = h('input', { class: 'input', type: 'text', id: 'pf-qa', maxlength: QCARD.ANSWER_MAX, placeholder: t('q.ph'), 'aria-label': t('q.ph'), value: q0?.a || '' });
+  const syncQ = () => { qAns.hidden = !qSel.value; };
+  qSel.addEventListener('change', () => { syncQ(); if (qSel.value) qAns.focus(); }); syncQ();
+
   const chipBtns = INTERESTS.map((it) =>
     h('button', {
       type: 'button', class: 'chip', 'aria-pressed': String(state.i.has(it.id)), text: `${it.icon} ${interestLabel(it.id, it.label)}`,
@@ -163,6 +172,7 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
     genderField,
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('pf.avatar') }), avatarEditor),
     h('div', { class: 'field' }, h('div', { class: 'label-row' }, h('label', { for: 'pf-bio', text: t('pf.bio') }), counter), bio),
+    h('div', { class: 'field' }, h('label', { for: 'pf-q', text: `💬 ${t('q.title')}` }), h('p', { class: 'muted small', text: t('q.desc') }), qSel, qAns),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('pf.interests', { n: LIMITS.MAX_INTERESTS }) }), h('div', { class: 'chips' }, chipBtns)),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('profile.languages') }), h('div', { class: 'chips' }, langBtns)),
     h('div', { class: 'field' }, h('label', { class: 'label', for: 'pf-country', text: t('ctry.myc') }), ccSel, h('small', { class: 'muted', text: guess ? `${t('ctry.detected', { name: t(`cty.${guess}`) })} · ${t('ctry.myc_hint')}` : t('ctry.myc_hint') })),
@@ -176,7 +186,7 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
     if (!state.gd) { toast(t('pf.needGender'), 'error'); genderField.scrollIntoView?.({ block: 'center' }); return; }
     submit.disabled = true;
     try {
-      const out = { n: name.value, e: state.e, b: bio.value, i: [...state.i].join(','), l: [...state.l].join(','), cc: ccSel.value, gd: state.gd };
+      const out = { n: name.value, e: state.e, b: bio.value, q: cleanQ(qSel.value, qAns.value), i: [...state.i].join(','), l: [...state.l].join(','), cc: ccSel.value, gd: state.gd };
       if (photoUri) out.photo = photoUri; else if (!photoMode && hadPhoto) out.photo = null; // 새 사진 / 사진 삭제 / 변경 없음
       if (statusSel.value) {
         out.s = statusSel.value;

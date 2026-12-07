@@ -167,3 +167,35 @@
 .call-actions{display:flex;gap:6px;align-items:center}
 @keyframes callPulse{from{box-shadow:0 10px 30px rgb(0 0 0/22%)}to{box-shadow:0 10px 30px rgb(47 179 107/45%)}}
 @media (prefers-reduced-motion:reduce){.call-card.incoming{animation:none}}
+
+/* v3.19.0 동네 모임 */
+.ev-link{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:inherit;margin:8px 0}
+.ev-card{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.ev-head{display:flex;gap:10px;align-items:center}
+.ev-main{display:flex;flex-direction:column;flex:1;min-width:0}
+.ev-title{font-size:1.05em}
+.ev-meta{margin:0}
+.ev-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ev-reqs{display:flex;flex-direction:column;gap:6px;border-top:1px dashed var(--line,#ddd);padding-top:6px}
+.ev-req{display:flex;gap:6px;align-items:center}
+.ev-req .person-name{flex:1}
+
+/* v3.20.0 안전 */
+.sf-friend{display:flex;gap:8px;align-items:center;padding:6px 0}
+.sf-trip{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.sf-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sf-sos{font-size:1.15em;padding:14px}
+.alert-host{top:calc(env(safe-area-inset-top) + 120px);z-index:96}
+.alert-card.sos{border-color:#d33;background:#fff1f0}
+.alert-card.late{border-color:#e69500}
+.meet-safe{margin:4px 6px 0 0}
+
+/* v3.21.0 안부 확인 */
+.ck-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.ck-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:var(--surface-2,rgba(0,0,0,.04))}
+.ck-row.quiet{outline:2px solid #e0a030}
+.ck-warn{flex-basis:100%;color:#a86400;font-weight:600}
+
+/* v3.23.0 질문 카드 */
+.qline{margin:4px 0 0;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--brand) 9%,transparent);color:var(--text);word-break:keep-all;overflow-wrap:anywhere}
+.qline[hidden]{display:none}

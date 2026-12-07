@@ -1,4 +1,6 @@
 // 사람 카드: 노드를 한 번 만들고 값만 갱신(재사용)한다. 값이 같으면 DOM 을 건드리지 않는다.
+import { qlineEl } from '../qline.js';
+import { parseQ } from '../../services/qcard.js';
 import { genderEl, setGender } from '../gender.js';
 import { flagOf } from '../../utils/country.js';
 import { h, setText } from '../../utils/dom.js';
@@ -15,6 +17,7 @@ export function createPersonCard() {
   const vb = verifiedEl(false);
   const dist = h('span', { class: 'dist' });
   const bio = h('p', { class: 'bio' });
+  const qline = h('p', { class: 'qline small', hidden: true });
   const tags = h('div', { class: 'tags' });
   const cty = h('span', { class: 'pill pill-cty', hidden: true }); // v3.5.0: 국가 정보(국기+이름)를 별도 배지로
   const status = h('span', { class: 'pill pill-status', hidden: true });
@@ -26,10 +29,10 @@ export function createPersonCard() {
     'article',
     { class: 'card person' },
     avatar,
-    h('div', { class: 'person-main' }, h('div', { class: 'person-top' }, h('span', { class: 'name-row' }, name, gender, vb), dist), h('div', { class: 'person-pills' }, cty, score, status), bio, why, tags),
+    h('div', { class: 'person-main' }, h('div', { class: 'person-top' }, h('span', { class: 'name-row' }, name, gender, vb), dist), h('div', { class: 'person-pills' }, cty, score, status), bio, qline, why, tags),
     h('div', { class: 'person-actions' }, action, more),
   );
-  el._r = { vb, avatar, name, gender, dist, cty, bio, tags, action, status, score, why, tagsKey: null };
+  el._r = { vb, avatar, name, gender, dist, cty, bio, qline, tags, action, status, score, why, tagsKey: null };
   return el;
 }
 
@@ -48,6 +51,7 @@ export function updatePersonCard(el, p, ctx) {
   if (p.cc) setText(r.cty, `${flagOf(p.cc)} ${t(`cty.${p.cc}`)}`);
   setText(r.bio, p.b || t('person.noBio'));
   r.bio.classList.toggle('muted', !p.b);
+  qlineEl(p.q, r.qline);
   if (r.tagsKey !== p.i) {
     r.tagsKey = p.i;
     const nodes = p.i

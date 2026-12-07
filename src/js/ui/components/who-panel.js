@@ -1,6 +1,8 @@
 // 지도 접속자 패널(좌측 하단): "반경 내" 와 "국가별" 두 탭. 각 행에 프로필 정보를 모두 보여 준다.
 //  · 반경 내: store.nearby(필터·반경이 이미 적용됨, 거리 있음) — 거리순
 //  · 국가별: actions.loadOnlineAll() (위치와 무관, 모든 국가) — 국가별로 묶어서 표시, 상단 선택기로 한 나라만 보기
+import { qlineEl } from '../qline.js';
+import { parseQ } from '../../services/qcard.js';
 import { h } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
@@ -46,6 +48,7 @@ function row(p, { onLocate }, ctx) {
       langs.length > 0 && h('div', { class: 'who-langs small muted', text: `🗣 ${langs.join(' · ')}` }),
       interests.length > 0 && h('div', { class: 'tags' }, interests.map((x) => h('span', { class: 'tag', text: `${x.icon} ${interestLabel(x.id, x.label)}` }))),
       h('p', { class: `who-bio small${p.b ? '' : ' muted'}`, text: p.b || t('person.noBio') }),
+      qlineEl(p.q),
       h('div', { class: 'who-acts' },
         hasPos && h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'who-locate' }, text: `🗺 ${t('who.locate')}`, onclick: () => { if (window.innerWidth < 700) ctx?.close?.(); onLocate?.(p.uid); } }),
         chatBtn)));

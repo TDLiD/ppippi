@@ -30,6 +30,7 @@ function meetCard(m) {
     h('div', { class: 'meet-row', text: `🕒 ${when}` }),
     h('div', { class: 'meet-row', text: `📍 ${m.mp}${Number.isFinite(m.mla) ? ' ≈' : ''}` }),
     m.mn && h('div', { class: 'meet-row muted', text: m.mn }),
+    h('button', { class: 'btn btn-soft btn-sm meet-safe', type: 'button', dataset: { act: 'meet-safe' }, text: `🛡️ ${t('sf.fromMeet')}`, onclick: () => { actions.tripPrefill({ place: m.mp, at: m.mt, dest: Number.isFinite(m.mla) ? { lat: m.mla, lng: m.mlo } : null }); location.hash = '#/safety'; } }),
     h('a', { class: 'meet-link', href: url, target: '_blank', rel: 'noopener noreferrer', text: t('meet.map') }));
 }
 

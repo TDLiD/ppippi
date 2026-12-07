@@ -20,6 +20,7 @@ async function sha256(text) {
 }
 
 const NAMES = ['민지', 'Dewi', 'Budi', '지호', 'Sari', 'Raka', '서연', 'Putri', 'Adi', '하준', 'Nadia', 'Rizky', '유나', 'Agus', 'Maya', '도윤', 'Lina', 'Fajar', '수아', 'Kevin'];
+const QS = ['q1|바둑과 산책이에요', 'q2|첫 월급 받던 날이요', 'q3|된장찌개와 냉면', 'q4|제주도 올레길', 'q5|건강이 최고지요', 'q3|Nasi goreng', 'q1|Jalan pagi'];
 const BIOS = [
   '주말에 같이 카페 갈 친구 구해요 ☕',
   '러닝 크루 찾는 중! 아침형 인간',
@@ -86,6 +87,22 @@ export function createDemoBackend({ count = 24 } = {}) {
     fakePeers.set(chatId, vc);
     return mode === 'answer' ? vc.accept() : vc.start();
   }
+  // v3.19.0 동네 모임(데모): 가짜 주최자의 모임 3개 + 내 모임
+  const evs = new Map(); const evJoins = new Map(); let evSeeded = false;
+  function seedEvents(lat, lng) {
+    if (evSeeded) return; evSeeded = true; const now = Date.now();
+    const rows = [
+      ['한강 아침 산책', '여의도 한강공원 입구', 20, 'f07', '영희', 'hike', 6], ['동네 바둑·장기 한판', '단지 앞 경로당 옆 카페', 26, 'm05', '철수', 'game', 4], ['트로트 같이 부르기', '문화센터 2층', 50, 'f12', '순자', 'music', 8],
+    ];
+    rows.forEach(([t, p, hrs, he, hn, i, cap], k) => {
+      const id = `evseed${k + 1}`;
+      evs.set(id, { id, h: `demo-evh${k + 1}`, hn, he, t, p, at: now + hrs * 3600000, cap, g: encode(lat + (k - 1) * 0.004, lng + k * 0.003, GEO.STORE_PRECISION), i, d: '편하게 오세요. 처음 오시는 분도 환영해요.', m: k === 2 ? cap - 1 : k, c: now, gid: `g-${id}`, seed: true, pv: k !== 1 });
+      evJoins.set(id, new Map());
+    });
+  }
+  const checkins = new Map();
+  const sentAlerts = []; const alertsIn = []; const alertCbs = new Set();
+  const emitAlerts = () => alertCbs.forEach((f) => f([...alertsIn].sort((x, y) => y.t - x.t)));
   const adm = { seeded: false, reports: [], moderation: {}, reviews: {}, photos: [], reviewedPhotos: new Set(), photoDecisions: {} };
   function demoPhoto(uid) { // 데모용 가짜 사진(캔버스로 생성한 단색 JPEG)
     const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
@@ -135,7 +152,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       const dLat = (dist * Math.cos(ang)) / 111320;
       const dLng = (dist * Math.sin(ang)) / (111320 * Math.cos((lat * Math.PI) / 180));
       const picks = [...INTERESTS].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((x) => x.id);
-      fakes.push({ uid: `demo-${i}`, pv: i % 3 !== 0, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), g: encode(lat + dLat, lng + dLng, GEO.STORE_PRECISION), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), i: picks.join(','), l: [pick(['id', 'en', 'ko']), pick(['en', 'ja'])].filter((x, k, a) => a.indexOf(x) === k).join(',') });
+      fakes.push({ uid: `demo-${i}`, pv: i % 3 !== 0, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), g: encode(lat + dLat, lng + dLng, GEO.STORE_PRECISION), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), q: pick(QS), i: picks.join(','), l: [pick(['id', 'en', 'ko']), pick(['en', 'ja'])].filter((x, k, a) => a.indexOf(x) === k).join(',') });
     }
   }
 
@@ -147,7 +164,7 @@ export function createDemoBackend({ count = 24 } = {}) {
     for (const [cc, n] of DEMO_CC) {
       for (let j = 0; j < n; j++, k++) {
         const picks = [...INTERESTS].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((x) => x.id);
-        ccFakes.push({ uid: `demo-cc-${k}`, pv: k % 3 !== 1, cc, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), i: picks.join(','), l: [pick(['id', 'en', 'ko', 'ja', 'zh']), pick(['en', 'ja'])].filter((x, q, a) => a.indexOf(x) === q).join(','), age: Math.floor(rnd() * 200000) });
+        ccFakes.push({ uid: `demo-cc-${k}`, pv: k % 3 !== 1, cc, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), q: pick(QS), i: picks.join(','), l: [pick(['id', 'en', 'ko', 'ja', 'zh']), pick(['en', 'ja'])].filter((x, q, a) => a.indexOf(x) === q).join(','), age: Math.floor(rnd() * 200000) });
       }
     }
   }
@@ -227,6 +244,42 @@ export function createDemoBackend({ count = 24 } = {}) {
 
     async getMyProfile() { await sleep(40); return load(pk()); },
     async getPhoto(uid) { return uid === 'demo-me' ? load('demo.photo') ?? '' : uid.startsWith('demo-q') ? demoPhoto(uid) : ''; },
+    // ───── v3.20.0 안전 알림 (데모: 보낸 알림은 기록만, 받는 쪽은 _test 로 주입) ─────
+    async alertSend(to, me, a) { sentAlerts.push({ to, ...a, t: Date.now() }); },
+    onAlerts(uid, cb) { alertCbs.add(cb); cb([...alertsIn]); return () => alertCbs.delete(cb); },
+    async checkinSet(uid) { checkins.set(uid, Date.now()); },
+    async checkinGet(uid) { return checkins.get(uid) || 0; },
+    async alertClear(uid, id) { const i = alertsIn.findIndex((x) => x.id === id); if (i >= 0) alertsIn.splice(i, 1); emitAlerts(); },
+    // ───── v3.19.0 동네 모임 (데모) ─────
+    async eventCreate(ev) {
+      const gid = await this.createGroup({ uid: ev.h, n: ev.hn, e: ev.he }, ev.t, []);
+      const id = `ev${++seq}`;
+      evs.set(id, { id, ...ev, gid, m: 0, c: Date.now() }); evJoins.set(id, new Map());
+      setTimeout(() => { evJoins.get(id)?.set('demo-q9', { n: '수진', e: 'f05', s: 'req', t: Date.now() }); }, 1500); // 데모: 잠시 후 누군가 신청
+      return id;
+    },
+    async eventsNearby(lat, lng) { seedEvents(lat, lng); return [...evs.values()].filter((e) => !e.mine); },
+    async eventsMine(uid) { return [...evs.values()].filter((e) => e.h === uid); },
+    async eventJoinGet(id, uid) { const j = evJoins.get(id)?.get(uid); return j ? { s: j.s } : null; },
+    async eventJoinSet(id, uid, card) {
+      if (!evJoins.has(id)) evJoins.set(id, new Map());
+      evJoins.get(id).set(uid, { n: card.n, e: card.e, s: 'req', t: Date.now() });
+      const ev = evs.get(id);
+      if (ev && ev.seed) setTimeout(() => { // 데모 주최자는 잠시 후 승인하고 대화방에 초대한다
+        const j = evJoins.get(id)?.get(uid); if (!j || j.s !== 'req') return;
+        j.s = 'ok'; ev.m = Math.min(ev.cap - 1, ev.m + 1);
+        invitesIn.push({ gid: `g-${id}`, by: ev.h, bn: ev.hn, be: ev.he, n: ev.t, t: Date.now() }); emitInvites();
+      }, 1200);
+    },
+    async eventJoinDel(id, uid) { evJoins.get(id)?.delete(uid); },
+    async eventJoinList(id) { return [...(evJoins.get(id) ?? new Map()).entries()].map(([uid, v]) => ({ uid, ...v })).sort((a, b) => a.t - b.t); },
+    async eventDecide(ev, target, ok, me) {
+      const j = evJoins.get(ev.id); if (!j) return;
+      if (!ok) { j.delete(target.uid); return; }
+      j.get(target.uid).s = 'ok'; const e = evs.get(ev.id); e.m = Math.min(e.cap - 1, e.m + 1);
+      if (e.gid) { const set = groupMembers.get(e.gid); set?.add(target.uid); }
+    },
+    async eventCancel(id) { evs.delete(id); evJoins.delete(id); },
     // ───── v3.18.0 음성 통화 (데모) ─────
     async callRing(chatId, from, toUid) {
       callBus.delete(chatId); fakePeers.get(chatId)?.hangup(false);
@@ -289,7 +342,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       return ccFakes
         .filter((f) => cc === 'ALL' || f.cc === cc)
         .slice(0, limit)
-        .map((f) => ({ uid: f.uid, cc: f.cc, gd: f.gd, t: now - f.age, n: f.n, e: f.e, b: f.b, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) }));
+        .map((f) => ({ uid: f.uid, cc: f.cc, gd: f.gd, t: now - f.age, n: f.n, e: f.e, b: f.b, q: f.q, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) }));
     },
     async queryNearby(lat, lng, radius) {
       ensureFakes(lat, lng);
@@ -303,7 +356,7 @@ export function createDemoBackend({ count = 24 } = {}) {
         const c = (per.get(hit) ?? 0) + 1;
         if (c > GEO.PER_CELL_LIMIT) continue; // 실제 쿼리의 limitToFirst 와 동일한 상한
         per.set(hit, c);
-        out.push({ uid: f.uid, g: f.g, gd: f.gd, t: Date.now() - Math.floor(rnd() * 120000), n: f.n, e: f.e, b: f.b, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) });
+        out.push({ uid: f.uid, g: f.g, gd: f.gd, t: Date.now() - Math.floor(rnd() * 120000), n: f.n, e: f.e, b: f.b, q: f.q, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) });
       }
       return out;
     },
@@ -438,6 +491,10 @@ export function createDemoBackend({ count = 24 } = {}) {
         inbox.get(myUid).set(chatId, { from: fromUid, n, e, t: Date.now() }); emitInbox(myUid);
       },
       get fakePeerStates() { return [...fakePeers.entries()].map(([id, v]) => [id, v.state]); },
+      addFriend(uid, n, e = 'f01') { friends.set(uid, { n, e, t: Date.now() }); emitFriends(); },
+      setCheckin(uid, t) { checkins.set(uid, t); },
+      incomingAlert(a) { alertsIn.push({ id: `al${++seq}`, t: Date.now(), ...a }); emitAlerts(); },
+      get sentAlerts() { return sentAlerts; },
       incomingWave(uid, n, e = 'm01') { if (!waves.some((w) => w.from === uid)) { waves.push({ from: uid, n, e, t: Date.now() }); emitWaves(); } },
       incomingRequest(uid, n, e = '🙂') { incoming.set(uid, { n, e, t: Date.now() }); emitReqs(); },
       acceptOutgoing(uid) { const o = outgoing.get(uid); if (!o) return false; outgoing.delete(uid); friends.set(uid, { ...o, t: Date.now() }); emitFriends(); return true; },

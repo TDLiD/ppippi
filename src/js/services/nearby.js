@@ -46,7 +46,7 @@ export function createNearbyEngine({ backend, store }) {
       const c = decodeCenter(r.g);
       const dist = haversine(cur.me.lat, cur.me.lng, c.lat, c.lng);
       if (dist > maxD) continue;
-      const u = { uid: r.uid, g: r.g, t: r.t, lat: c.lat, lng: c.lng, dist, n: r.n, e: r.e, cc: r.cc || '', gd: r.gd || '', b: r.b || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true };
+      const u = { uid: r.uid, g: r.g, t: r.t, lat: c.lat, lng: c.lng, dist, n: r.n, e: r.e, cc: r.cc || '', gd: r.gd || '', b: r.b || '', q: r.q || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true };
       if (!passesFilters(u, cur.filters, now)) continue;
       u.compat = compatibility(myCard, u, { radius: cur.radius, now });
       list.push(u);
@@ -63,7 +63,7 @@ export function createNearbyEngine({ backend, store }) {
     } else list.sort(byDist);
     if (list.length > LIMITS.MAX_RESULTS) list.length = LIMITS.MAX_RESULTS;
 
-    const sig = sort + JSON.stringify(cur.filters) + '#' + list.map((u) => `${u.uid}|${Math.round(u.dist / 250)}|${u.n}|${u.e}|${u.b}|${u.i}|${u.l}|${u.s}|${u.compat.score}`).join('~');
+    const sig = sort + JSON.stringify(cur.filters) + '#' + list.map((u) => `${u.uid}|${Math.round(u.dist / 250)}|${u.n}|${u.e}|${u.b}|${u.q}|${u.i}|${u.l}|${u.s}|${u.compat.score}`).join('~');
     if (sig !== lastSig) {
       lastSig = sig;
       store.set({ nearby: list, nearbyStatus: 'ok', nearbyError: '', updatedAt: now });

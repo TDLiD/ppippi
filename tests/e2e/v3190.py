@@ -1,0 +1,41 @@
+"""v3.19.0: 동네 모임 — 목록, 참여 신청→승인→대화방 초대, 모임 만들기→신청 승인, 취소."""
+from playwright.sync_api import sync_playwright
+S="window.__ppippi.store.get()"; fails=[]
+def check(n,ok,d=''):
+    print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
+    if not ok: fails.append(n)
+with sync_playwright() as pw:
+    b=pw.chromium.launch(); ctx=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation"],locale="ko-KR")
+    p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
+    p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
+    p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","모임"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar",state="visible")
+    p.click("#tabbar a[data-tab=nearby]"); p.wait_for_selector("#ev-link"); p.wait_for_function(f"!!{S}.me",timeout=10000)
+    p.click("#ev-link"); p.wait_for_selector(".ev-card",timeout=8000)
+    check("근처 모임 3개 표시", p.locator(".ev-card").count()==3, str(p.locator(".ev-card").count()))
+    check("정원 가득 찬 모임은 신청 불가", p.is_disabled(".ev-card[data-id=evseed3] [data-act=ev-join]"))
+    # 참여 신청 → 승인(데모 주최자) → 초대 카드
+    p.click(".ev-card[data-id=evseed1] [data-act=ev-join]"); p.wait_for_selector(".ev-card[data-id=evseed1][data-my=req]",timeout=4000)
+    check("신청 → 승인 대기 표시", True)
+    p.wait_for_function(f"{S}.invites.some(i=>i.gid==='g-evseed1')",timeout=6000)
+    check("승인되면 모임 대화방 초대가 도착", True)
+    p.click("#ev-new"); p.wait_for_selector("dialog.sheet[open]")
+    # 검증 오류
+    p.click("[data-act=ev-submit]"); p.wait_for_timeout(300)
+    tt=p.eval_on_selector_all(".toast","e=>e.map(x=>x.textContent)"); check("제목 없이 열면 안내", any("모임 이름" in x for x in tt), str(tt))
+    p.fill("[data-f=t]","테스트 산책"); p.fill("[data-f=p]","공원 입구"); p.click("[data-act=ev-submit]")
+    p.wait_for_selector("dialog.sheet[open]",state="detached",timeout=4000)
+    p.wait_for_selector(".ev-card[data-my=host]",timeout=4000)
+    check("내 모임이 목록에 표시", "테스트 산책" in p.inner_text(".ev-card[data-my=host]"))
+    p.wait_for_timeout(1800)
+    p.evaluate("location.hash='#/nearby'"); p.wait_for_selector("#ev-link"); p.click("#ev-link"); p.wait_for_selector(".ev-card[data-my=host] .ev-req",timeout=6000)
+    check("신청이 들어오면 주최자 카드에 신청 목록 표시", "수진" in p.inner_text(".ev-card[data-my=host] .ev-req"))
+    check("승인 전 인원 1/6", "1/6" in p.inner_text(".ev-card[data-my=host] .pill"))
+    p.click(".ev-card[data-my=host] [data-act=ev-ok]"); p.wait_for_function("!document.querySelector('.ev-card[data-my=host] .ev-req')",timeout=4000)
+    check("승인 후 인원 2/6", "2/6" in p.inner_text(".ev-card[data-my=host] .pill"))
+    p.click(".ev-card[data-my=host] [data-act=ev-cancel]"); p.wait_for_selector("dialog.sheet[open]"); p.click("dialog.sheet[open] >> text=모임 취소")
+    p.wait_for_function("!document.querySelector('.ev-card[data-my=host]')",timeout=4000)
+    check("모임 취소 → 목록에서 사라짐", True)
+    check("페이지 오류 없음", not errs, str(errs))
+    b.close()
+print("ALL PASS" if not fails else f"FAILED {fails}")
+raise SystemExit(1 if fails else 0)

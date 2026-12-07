@@ -8,6 +8,8 @@ export const routes = [
   { path: '/map', tab: 'map', load: () => import('./ui/views/map.js') },
   { path: '/inbox', tab: 'inbox', load: () => import('./ui/views/inbox.js') },
   { path: '/chat/:id', tab: 'inbox', fullscreen: true, load: () => import('./ui/views/chat.js') },
+  { path: '/safety', tab: 'profile', load: () => import('./ui/views/safety.js') },
+  { path: '/events', tab: 'nearby', load: () => import('./ui/views/events.js') },
   { path: '/admin', tab: 'profile', load: () => import('./ui/views/admin.js') },
   { path: '/profile', tab: 'profile', load: () => import('./ui/views/profile.js') },
 ];

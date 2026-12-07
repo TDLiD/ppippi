@@ -1,0 +1,95 @@
+// 동네 모임 (v3.19.0): 내 주변 모임 목록 · 만들기 · 참여 신청 · 주최자 승인
+// 모임 위치는 주최자의 대략적 격자(약 1km)와 글로 적은 장소만 공개된다. 승인된 사람만 모임 대화방에 초대된다.
+import { h, setText } from '../../utils/dom.js';
+import { store } from '../../core/state.js';
+import { actions } from '../../core/actions.js';
+import { EVENTS, INTERESTS, INTEREST_BY_ID } from '../../config/constants.js';
+import { headcount, isFull } from '../../services/events.js';
+import { t, interestLabel } from '../../i18n/index.js';
+import { setAvatar } from '../avatar.js';
+import { verifiedEl } from '../verified.js';
+import { confirmSheet } from '../sheet.js';
+
+const pad = (n) => String(n).padStart(2, '0');
+const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+const when = (ts) => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+export function mount(root) {
+  let alive = true; let data = { list: [], noLoc: false }; let loading = true;
+  const listEl = h('div', { class: 'ev-list' });
+  const info = h('p', { class: 'muted small', id: 'ev-info' });
+  const createBtn = h('button', { class: 'btn btn-primary', type: 'button', id: 'ev-new', text: `＋ ${t('ev.new')}`, onclick: () => openForm() });
+  root.append(h('section', { class: 'page page-events' },
+    h('h1', { class: 'page-title', text: `🗓️ ${t('ev.title')}` }),
+    h('p', { class: 'muted small', text: t('ev.safety') }),
+    h('div', { class: 'toolbar' }, createBtn, h('a', { class: 'btn btn-plain btn-sm', href: '#/nearby', text: `← ${t('ev.back')}` })),
+    info, listEl));
+
+  async function load() {
+    loading = true; paint();
+    const d = await actions.eventsLoad();
+    if (!alive) return;
+    data = d || { list: [], noLoc: false }; loading = false; paint();
+  }
+  const act = (fn) => async () => { await fn(); await load(); };
+
+  function card(ev) {
+    const av = h('div', { class: 'avatar sm', 'aria-hidden': 'true' }); setAvatar(av, ev.he, ev.h);
+    const topic = INTEREST_BY_ID[ev.i];
+    const full = isFull(ev);
+    const btns = [];
+    if (ev.my === 'host') {
+      btns.push(h('button', { class: 'btn btn-danger btn-sm', type: 'button', dataset: { act: 'ev-cancel' }, text: t('ev.cancel'), onclick: async () => { if (await confirmSheet({ title: t('ev.cancelTitle'), message: t('ev.cancelMsg'), confirmLabel: t('ev.cancel'), danger: true })) await act(() => actions.eventCancel(ev))(); } }));
+    } else if (ev.my === 'ok') btns.push(h('span', { class: 'pill', dataset: { st: 'ok' }, text: `✅ ${t('ev.approved')}` }));
+    else if (ev.my === 'req') btns.push(h('span', { class: 'pill', dataset: { st: 'req' }, text: `⏳ ${t('ev.pending')}` }), h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'ev-leave' }, text: t('ev.withdraw'), onclick: act(() => actions.eventLeave(ev)) }));
+    else btns.push(h('button', { class: 'btn btn-primary btn-sm', type: 'button', dataset: { act: 'ev-join' }, disabled: full, text: full ? t('ev.full') : t('ev.join'), onclick: act(() => actions.eventJoin(ev)) }));
+    const reqs = (ev.reqs || []).filter((r) => r.s === 'req');
+    const reqBox = ev.my === 'host' && reqs.length ? h('div', { class: 'ev-reqs' }, h('strong', { class: 'small', text: t('ev.requests', { n: reqs.length }) }),
+      reqs.map((r) => h('div', { class: 'ev-req', dataset: { uid: r.uid } },
+        h('span', { class: 'person-name', text: r.n }),
+        h('button', { class: 'btn btn-primary btn-sm', type: 'button', dataset: { act: 'ev-ok' }, text: t('ev.accept'), disabled: full, onclick: act(() => actions.eventDecide(ev, r, true)) }),
+        h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'ev-no' }, text: t('ev.reject'), onclick: act(() => actions.eventDecide(ev, r, false)) })))) : null;
+    return h('article', { class: 'panel ev-card', dataset: { id: ev.id, my: ev.my } },
+      h('div', { class: 'ev-head' }, av, h('div', { class: 'ev-main' },
+        h('strong', { class: 'ev-title', text: ev.t }),
+        h('span', { class: 'muted small' }, `${ev.hn} `, ev.pv ? verifiedEl(true) : '', ` · ${ev.my === 'host' ? t('ev.mine') : t('ev.host')}`)),
+        h('span', { class: 'pill', text: `👥 ${headcount(ev)}/${ev.cap}` })),
+      h('p', { class: 'ev-meta', text: `🕒 ${when(ev.at)} · 📍 ${ev.p}${topic ? ` · ${topic.icon} ${interestLabel(topic.id, topic.label)}` : ''}` }),
+      ev.d ? h('p', { class: 'small', text: ev.d }) : '',
+      h('div', { class: 'ev-actions' }, btns), reqBox);
+  }
+
+  function paint() {
+    setText(info, loading ? t('common.loading') : data.noLoc ? t('ev.needLoc') : '');
+    listEl.replaceChildren(...(loading ? [] : data.list.length ? data.list.map(card) : [h('div', { class: 'empty', id: 'ev-empty', text: t('ev.empty') })]));
+  }
+
+  function openForm() {
+    const d0 = new Date(Date.now() + 3 * 3600000);
+    const f = {
+      t: h('input', { class: 'input', type: 'text', maxlength: EVENTS.TITLE_MAX, placeholder: t('ev.f.title'), 'aria-label': t('ev.f.title'), dataset: { f: 't' } }),
+      p: h('input', { class: 'input', type: 'text', maxlength: EVENTS.PLACE_MAX, placeholder: t('ev.f.place'), 'aria-label': t('ev.f.place'), dataset: { f: 'p' } }),
+      at: h('input', { class: 'input', type: 'datetime-local', value: local(d0), min: local(new Date()), 'aria-label': t('ev.f.when'), dataset: { f: 'at' } }),
+      cap: h('select', { class: 'select', 'aria-label': t('ev.f.cap'), dataset: { f: 'cap' } }, Array.from({ length: EVENTS.CAP_MAX - EVENTS.CAP_MIN + 1 }, (_, i) => h('option', { value: String(EVENTS.CAP_MIN + i), text: t('ev.f.capN', { n: EVENTS.CAP_MIN + i }) }))),
+      i: h('select', { class: 'select', 'aria-label': t('ev.f.topic'), dataset: { f: 'i' } }, h('option', { value: '', text: t('ev.f.noTopic') }), INTERESTS.map((x) => h('option', { value: x.id, text: `${x.icon} ${interestLabel(x.id, x.label)}` }))),
+      d: h('textarea', { class: 'input', rows: 3, maxlength: EVENTS.DESC_MAX, placeholder: t('ev.f.desc'), 'aria-label': t('ev.f.desc'), dataset: { f: 'd' } }),
+    };
+    f.cap.value = '6';
+    const dlg = h('dialog', { class: 'sheet' }, h('div', { class: 'sheet-body' },
+      h('h3', { class: 'sheet-title', text: t('ev.new') }), f.t, f.p, f.at, f.cap, f.i, f.d,
+      h('p', { class: 'muted small', text: t('ev.f.note') }),
+      h('div', { class: 'sheet-actions' },
+        h('button', { class: 'btn btn-primary btn-block', type: 'button', dataset: { act: 'ev-submit' }, text: t('ev.f.submit'), onclick: async () => {
+          const ok = await actions.eventCreate({ t: f.t.value, p: f.p.value, at: new Date(f.at.value).getTime(), cap: Number(f.cap.value), i: f.i.value, d: f.d.value });
+          if (ok) { dlg.close(); load(); }
+        } }),
+        h('button', { class: 'btn btn-plain btn-block', type: 'button', text: t('common.cancel'), onclick: () => dlg.close() }))));
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    document.body.append(dlg); dlg.showModal();
+  }
+
+  const un = store.subscribe(['me'], () => { if (store.get().me && data.noLoc) load(); });
+  load();
+  return { unmount() { alive = false; un(); } };
+}

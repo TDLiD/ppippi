@@ -1,4 +1,6 @@
 // 오늘의 추천 패널 (v3.17.0): 하루 5명, 좋아요(=인사) / 패스. 상대가 이미 나에게 인사했다면 좋아요 즉시 연결(서로 좋아요).
+import { qlineEl } from '../qline.js';
+import { parseQ } from '../../services/qcard.js';
 import { h, setText } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
@@ -45,7 +47,7 @@ export function createDailyPicks() {
     const done = p.act ? h('p', { class: 'daily-done small', text: p.act === 'match' ? `💞 ${t('daily.matched')}` : p.act === 'like' ? `💌 ${t('daily.liked')}` : t('daily.passed') }) : null;
     return h('article', { class: `daily-card${p.act ? ' done' : ''}`, dataset: { uid: p.uid, act: p.act } },
       av,
-      h('div', { class: 'daily-main' }, h('span', { class: 'name-row' }, h('strong', { class: 'person-name', text: p.n }), genderEl(p.gd), vb), p.sc ? h('span', { class: 'pill pill-score', text: `${p.sc}%` }) : '', p.b ? h('p', { class: 'bio small', text: p.b }) : '', h('div', { class: 'tags' }, tags)),
+      h('div', { class: 'daily-main' }, h('span', { class: 'name-row' }, h('strong', { class: 'person-name', text: p.n }), genderEl(p.gd), vb), p.sc ? h('span', { class: 'pill pill-score', text: `${p.sc}%` }) : '', p.b ? h('p', { class: 'bio small', text: p.b }) : '', qlineEl(p.q) || '', h('div', { class: 'tags' }, tags)),
       done || h('div', { class: 'daily-actions' }, likeB, passB));
   }
 

@@ -148,6 +148,52 @@ export async function createFirebaseBackend() {
       const s = await D.get(ref(`users/${uid}`));
       return s.exists() ? s.val() : null;
     },
+    // ───── v3.20.0 안전 알림 (alerts/{수신자}/{id}) ─────
+    async alertSend(to, me, a) {
+      const id = D.push(ref(`alerts/${to}`)).key;
+      const rec = { from: me.uid, n: String(me.n || '').slice(0, 20), e: String(me.e || '').slice(0, 8), k: a.k, t: ts() };
+      if (a.p) rec.p = String(a.p).slice(0, 40); if (a.at) rec.at = a.at; if (a.a != null) { rec.a = a.a; rec.o = a.o; }
+      await D.set(ref(`alerts/${to}/${id}`), rec);
+    },
+    onAlerts(uid, cb) {
+      return D.onValue(D.query(ref(`alerts/${uid}`), D.limitToLast(20)), (snap) => { const out = []; snap.forEach((c) => { const v = c.val(); if (v) out.push({ id: c.key, ...v, t: Number(v.t) || Date.now() }); }); cb(out.reverse()); });
+    },
+    // ───── v3.21.0 안부 확인 (checkins/{uid} = 마지막 안부 시각) ─────
+    async checkinSet(uid) { await D.set(ref(`checkins/${uid}`), ts()); },
+    async checkinGet(uid) { try { const s = await D.get(ref(`checkins/${uid}`)); return s.exists() ? Number(s.val()) || 0 : 0; } catch { return 0; } },
+    async alertClear(uid, id) { await D.remove(ref(`alerts/${uid}/${id}`)); },
+    // ───── v3.19.0 동네 모임 (events/{id}, eventJoin/{id}/{uid}) ─────
+    async eventCreate(ev) {
+      const gid = await this.createGroup({ uid: ev.h, n: ev.hn, e: ev.he }, ev.t, []); // 모임 대화방(승인된 사람만 초대)
+      const id = D.push(ref('events')).key;
+      const rec = { h: ev.h, hn: ev.hn, he: ev.he, t: ev.t, p: ev.p, at: ev.at, cap: ev.cap, g: ev.g, c: ts(), gid, m: 0 };
+      if (ev.d) rec.d = ev.d; if (ev.i) rec.i = ev.i; if (ev.pv) rec.pv = true;
+      await D.set(ref(`events/${id}`), rec);
+      return id;
+    },
+    _evRows(snaps) {
+      const out = []; const seen = new Set();
+      for (const sn of snaps) sn.forEach((c) => { if (seen.has(c.key)) return; seen.add(c.key); const v = c.val(); if (v && typeof v.t === 'string') out.push({ id: c.key, ...v, at: Number(v.at) || 0, m: Number(v.m) || 0, cap: Number(v.cap) || 2 }); });
+      return out;
+    },
+    async eventsNearby(lat, lng, radiusM) {
+      const { prefixes } = coverPrefixes(lat, lng, radiusM);
+      const snaps = await Promise.all(prefixes.map((p) => D.get(D.query(ref('events'), D.orderByChild('g'), D.startAt(p), D.endAt(p), D.limitToFirst(30)))));
+      return this._evRows(snaps);
+    },
+    async eventsMine(uid) { return this._evRows([await D.get(D.query(ref('events'), D.orderByChild('h'), D.equalTo(uid), D.limitToLast(10)))]); },
+    async eventJoinGet(id, uid) { const s = await D.get(ref(`eventJoin/${id}/${uid}`)); return s.exists() ? { s: s.val().s } : null; },
+    async eventJoinSet(id, uid, card) { await D.set(ref(`eventJoin/${id}/${uid}`), { n: String(card.n || '').slice(0, 20), e: String(card.e || '').slice(0, 8), s: 'req', t: ts() }); },
+    async eventJoinDel(id, uid) { await D.remove(ref(`eventJoin/${id}/${uid}`)); },
+    async eventJoinList(id) { const s = await D.get(ref(`eventJoin/${id}`)); const out = []; s.forEach((c) => { const v = c.val(); out.push({ uid: c.key, n: v.n, e: v.e, s: v.s, t: Number(v.t) || 0 }); }); return out.sort((a, b) => a.t - b.t); },
+    /** 주최자: 승인(그룹 초대 + 인원 수 갱신) 또는 거절 */
+    async eventDecide(ev, target, ok, me) {
+      if (!ok) { await D.remove(ref(`eventJoin/${ev.id}/${target.uid}`)); return; }
+      await D.set(ref(`eventJoin/${ev.id}/${target.uid}/s`), 'ok');
+      await this.inviteToGroup(me, ev.gid, ev.t, [target.uid]);
+      await D.set(ref(`events/${ev.id}/m`), Math.min(ev.cap - 1, (ev.m || 0) + 1));
+    },
+    async eventCancel(id) { await D.remove(ref(`eventJoin/${id}`)).catch(() => {}); await D.remove(ref(`events/${id}`)); },
     // ───── v3.18.0 음성 통화 시그널링 (calls/{chatId}: 세션 + msg 목록, callInbox/{수신자}/{chatId}: 수신 알림) ─────
     async callRing(chatId, from, toUid) {
       await D.remove(ref(`calls/${chatId}`)).catch(() => {});
@@ -203,7 +249,7 @@ export async function createFirebaseBackend() {
       if (typeof photo === 'string') { await D.set(ref(`photos/${uid}`), { d: photo, t: ts() }); D.set(ref(`photoQueue/${uid}`), { t: ts() }).catch(() => {}); } // 운영자 사진 검수 대기열
       else if (photo === null) await D.remove(ref(`photos/${uid}`));
       // l/s/sx 는 비우면 null → 필드 삭제 (update 의 null = 삭제)
-      const data = { n: p.n, e: p.e, b: p.b, i: p.i, gd: p.gd || null, cc: p.cc || null, l: p.l || null, s: p.s || null, sx: p.s ? p.sx : null };
+      const data = { n: p.n, e: p.e, b: p.b, q: p.q || null, i: p.i, gd: p.gd || null, cc: p.cc || null, l: p.l || null, s: p.s || null, sx: p.s ? p.sx : null };
       if (isNew) { data.c = ts(); if (p.ag) { data.ag = p.ag; data.a18 = true; } if (p.u) data.u = p.u; } // 동의 시각·만 18세 확인·(이메일 가입) 아이디
       await D.update(ref(`users/${uid}`), data);
     },
@@ -221,7 +267,7 @@ export async function createFirebaseBackend() {
     // ───── 위치(격자) ─────
     async publishLocation(uid, g, card) {
       const r = ref(`locations/${uid}`);
-      await D.set(r, { g, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.l ? { l: card.l } : {}), ...(card.cc ? { cc: card.cc } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
+      await D.set(r, { g, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.l ? { l: card.l } : {}), ...(card.cc ? { cc: card.cc } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
       await D.onDisconnect(r).remove(); // 연결이 끊기면 서버가 위치를 자동 삭제
     },
     /** 국가별 접속자 게시 — 위치(GPS)와 무관. 연결이 끊기면 서버가 자동 삭제한다 */
@@ -241,7 +287,7 @@ export async function createFirebaseBackend() {
     },
     async publishOnline(uid, cc, card) {
       const r = ref(`online/${uid}`);
-      await D.set(r, { cc, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.gd ? { gd: card.gd } : {}), ...(card.l ? { l: card.l } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
+      await D.set(r, { cc, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.l ? { l: card.l } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
       await D.onDisconnect(r).remove();
     },
     async removeOnline(uid) {
@@ -260,6 +306,7 @@ export async function createFirebaseBackend() {
         const v = c.val();
         if (v && typeof v.cc === 'string' && /^[A-Z]{2}$/.test(v.cc)) {
           const card = { uid: c.key, cc: v.cc, t: Number(v.t) || 0, n: v.n, e: v.e, b: v.b || '', i: v.i || '' };
+          if (typeof v.q === 'string') card.q = v.q.slice(0, 60);
           if (typeof v.l === 'string') card.l = v.l.slice(0, 20);
             if (v.gd === 'm' || v.gd === 'f') card.gd = v.gd;
           if (v.pv === true) card.pv = true;
@@ -291,6 +338,7 @@ export async function createFirebaseBackend() {
           const v = c.val();
           if (v && typeof v.g === 'string') {
             const card = { uid: c.key, g: v.g, t: Number(v.t) || 0, n: v.n, e: v.e, b: v.b, i: v.i };
+            if (typeof v.q === 'string') card.q = v.q.slice(0, 60);
             if (typeof v.cc === 'string' && /^[A-Z]{2}$/.test(v.cc)) card.cc = v.cc;
             if (typeof v.l === 'string') card.l = v.l.slice(0, 20);
             if (v.gd === 'm' || v.gd === 'f') card.gd = v.gd;
