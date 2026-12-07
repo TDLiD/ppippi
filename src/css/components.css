@@ -317,3 +317,24 @@
 .msg-warn { align-self: flex-start; max-width: 86%; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: -2px 0 6px; padding: 8px 10px; border-radius: 12px; font-size: .85rem; line-height: 1.4; background: color-mix(in srgb, #ffb020 18%, var(--surface)); border: 1px solid color-mix(in srgb, #ffb020 55%, transparent); }
 .msg-warn[data-risk="money"], .msg-warn[data-risk="code"] { background: color-mix(in srgb, #ff4d4f 14%, var(--surface)); border-color: color-mix(in srgb, #ff4d4f 55%, transparent); }
 #guest-gate .form { display: grid; gap: 10px; margin-top: 8px; }
+
+/* ── v4.1.0: 이모티콘 패널·스티커 ── */
+.emo-panel { background: var(--surface); border-top: 1px solid var(--line); padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+.emo-panel[hidden] { display: none; }
+.emo-tabs { display: flex; gap: 6px; }
+.emo-tab { flex: 1; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 6px 4px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; min-height: 34px; }
+.emo-tab[aria-selected="true"] { background: var(--brand); color: #fff; border-color: transparent; }
+.emo-body { max-height: min(34vh, 250px); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 6px; }
+.emo-body[data-k="qm"] { grid-template-columns: 1fr; }
+.emo-body[data-k="tx"] { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.emo-body[data-k="st"] { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.emo-q, .emo-t { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 12px; padding: 9px 10px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; min-height: 40px; }
+.emo-t { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.emo-s { border: 0; background: transparent; padding: 0; cursor: pointer; }
+.sticker { --sh: 340; width: 100%; aspect-ratio: 1; min-width: 72px; border-radius: 16px; display: grid; place-items: center; align-content: center; gap: 2px; padding: 4px; background: linear-gradient(145deg, hsl(var(--sh) 95% 92%), hsl(calc(var(--sh) + 30) 90% 82%)); color: #3a2a30; box-shadow: inset 0 0 0 2px hsl(var(--sh) 80% 70% / 55%); }
+.sticker-em { font-size: 34px; line-height: 1; }
+.sticker-cap { font-size: 11.5px; font-weight: 800; text-align: center; line-height: 1.15; word-break: keep-all; }
+.bubble.sticker-bubble, .msg.mine .bubble.sticker-bubble { background: transparent; border: 0; padding: 0; }
+.sticker-bubble .sticker { width: 118px; min-width: 0; }
+.sticker-bubble .sticker-em { font-size: 48px; }
+.sticker-bubble .sticker-cap { font-size: 13px; }

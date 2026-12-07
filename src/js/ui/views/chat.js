@@ -13,6 +13,7 @@ import { scan, needsSendConfirm } from '../../services/msgguard.js';
 import { parseM } from '../../services/plan.js';
 import { INTEREST_BY_ID } from '../../config/constants.js';
 import { interestLabel } from '../../i18n/index.js';
+import { emoPanel, parseSticker, stickerEl } from '../emoticons.js';
 
 const LOCALES = { ko: 'ko-KR', en: 'en-US', id: 'id-ID', ja: 'ja-JP', zh: 'zh-CN' };
 const dayKey = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
@@ -21,6 +22,12 @@ function dayLabel(ts) {
   if (dayKey(ts) === dayKey(now)) return t('date.today');
   if (dayKey(ts) === dayKey(now - 86400000)) return t('date.yesterday');
   return new Intl.DateTimeFormat(LOCALES[getLang()] || 'en-US', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }).format(ts);
+}
+
+/** 일반 말풍선 — 스티커 토큰이면 그림으로 */
+function bubbleOf(text) {
+  const i = parseSticker(text);
+  return i >= 0 ? h('div', { class: 'bubble sticker-bubble', dataset: { kind: 'sticker' } }, stickerEl(i)) : h('div', { class: 'bubble', text });
 }
 
 /** 만남 제안 카드(시간·장소·메모·지도 링크). 지도 링크는 좌표/장소명만 인코딩해 만든 https 주소 */
@@ -51,7 +58,20 @@ export function mount(root, { id }) {
   const input = h('input', { class: 'input', type: 'text', maxlength: LIMITS.MSG_MAX, placeholder: t('chat.ph'), autocomplete: 'off', 'aria-label': t('chat.msg') });
   const send = h('button', { class: 'btn btn-primary', type: 'submit', text: t('chat.send') });
   const meetBtn = h('button', { class: 'icon-btn meet-btn', type: 'button', 'aria-label': t('meet.btn'), title: t('meet.btn'), dataset: { act: 'meet' }, text: '📅' });
-  const form = h('form', { class: 'composer' }, meetBtn, input, send);
+  const emoBtn = h('button', { class: 'icon-btn emo-btn', type: 'button', 'aria-label': t('emo.btn'), title: t('emo.btn'), 'aria-expanded': 'false', dataset: { act: 'emo' }, text: '😊' });
+  const insertText = (x) => { // 커서 위치에 끼워 넣기(길이 제한 안에서)
+    const a = input.selectionStart ?? input.value.length; const b = input.selectionEnd ?? a;
+    const v = input.value.slice(0, a) + x + input.value.slice(b);
+    if (v.length > LIMITS.MSG_MAX) return;
+    input.value = v; const pos = a + x.length; input.focus(); try { input.setSelectionRange(pos, pos); } catch { /* 일부 브라우저 */ }
+  };
+  const panel = emoPanel({
+    onText: insertText,
+    onSticker: async (token) => { if (actions.guestGate('chat')) return; setPanel(false); await deliver(token); },
+  });
+  function setPanel(on) { panel.hidden = !on; emoBtn.setAttribute('aria-expanded', String(on)); }
+  emoBtn.addEventListener('click', () => setPanel(panel.hidden));
+  const form = h('form', { class: 'composer' }, meetBtn, emoBtn, input, send);
   // v4.0.0: 공통 관심사·목적이 있으면 그것을 소재로 한 첫 마디를 앞에 추천한다(정해진 4개는 뒤에 그대로)
   const iceTexts = () => {
     const c = chatOf(); const s = store.get(); const out = [];
@@ -75,7 +95,7 @@ export function mount(root, { id }) {
       h('header', { class: 'chat-head' },
         h('a', { class: 'icon-btn', href: '#/inbox', 'aria-label': t('common.back') , text: '←' }),
         avatar, title, h('span', { class: 'spacer' }), callBtn, addBtn, moreBtn),
-      list, ice, notice, form,
+      list, ice, notice, panel, form,
     ),
   );
 
@@ -108,8 +128,8 @@ export function mount(root, { id }) {
       if (dk !== lastDay) { lastDay = dk; frag.append(h('div', { class: 'date-sep', text: dayLabel(m.t) })); }
       frag.append(h('div', { class: `msg ${m.u === meUid ? 'mine' : 'theirs'}${m.k === 'meet' ? ' meet' : ''}` },
         chatOf()?.g && m.u !== meUid && m.un
-          ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : h('div', { class: 'bubble', text: m.x }))
-          : (m.k === 'meet' ? meetCard(m) : h('div', { class: 'bubble', text: m.x })),
+          ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : bubbleOf(m.x))
+          : (m.k === 'meet' ? meetCard(m) : bubbleOf(m.x)),
         h('span', { class: 'time', text: formatClock(m.t) })));
       const risk = m.u !== meUid && m.k !== 'meet' ? scan(m.x) : '';
       if (risk) frag.append(h('div', { class: 'msg-warn', role: 'note', dataset: { risk } },
@@ -131,7 +151,7 @@ export function mount(root, { id }) {
   async function deliver(text, entry) {
     if (!entry) {
       const state = h('span', { class: 'state', text: t('chat.sending') });
-      const el = h('div', { class: 'msg mine pending' }, h('div', { class: 'bubble', text }), state);
+      const el = h('div', { class: 'msg mine pending' }, bubbleOf(text), state);
       list.append(el);
       list.scrollTop = list.scrollHeight;
       ice.hidden = true;
