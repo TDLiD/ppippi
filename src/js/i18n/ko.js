@@ -958,4 +958,8 @@ export const ko = {
   "gg.later": "나중에 할게요(계속 둘러보기)",
   "gg.submit": "가입하고 시작하기",
   "gg.go": "회원가입",
+  "auth.checkEmail": "이메일 중복 확인",
+  "auth.emailOk": "사용할 수 있는 이메일이에요",
+  "auth.emailTaken": "이미 가입된 이메일이에요. 로그인하거나 비밀번호 찾기를 이용하세요",
+  "auth.emailCheckFail": "지금은 확인하지 못했어요. 가입할 때 한 번 더 확인해요",
 };

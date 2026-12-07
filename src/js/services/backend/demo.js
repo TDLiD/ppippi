@@ -210,11 +210,12 @@ export function createDemoBackend({ count = 24 } = {}) {
     },
     // ───── 이메일 계정(데모): 브라우저 localStorage 에만 저장. 비밀번호는 SHA-256 해시로만 보관, 실제 메일은 발송되지 않음 ─────
     async checkIdAvailable(id) { await sleep(80); return !(load('demo.accounts') ?? {})[id]; },
+    async checkEmailAvailable(email) { await sleep(80); const e = String(email).trim().toLowerCase(); return !Object.values(load('demo.accounts') ?? {}).some((a) => String(a.email).toLowerCase() === e); },
     async signUpEmail({ id, email, password }) {
       await sleep(120);
       const acc = load('demo.accounts') ?? {};
       if (acc[id]) throw Object.assign(new Error('auth/id-taken'), { code: 'auth/id-taken' });
-      if (Object.values(acc).some((a) => a.email === email)) throw Object.assign(new Error('auth/email-already-in-use'), { code: 'auth/email-already-in-use' });
+      if (Object.values(acc).some((a) => String(a.email).toLowerCase() === String(email).toLowerCase())) throw Object.assign(new Error('auth/email-already-in-use'), { code: 'auth/email-already-in-use' });
       acc[id] = { email, hash: await sha256(password) };
       save('demo.accounts', acc);
       save('demo.account', { id, email }); // 계정별 프로필 키(demo.profile.<id>) → 새 계정은 프로필 만들기부터

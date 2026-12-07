@@ -66,7 +66,7 @@ firebase deploy --only database
 Firebase Phone Auth 실제 SMS/reCAPTCHA, FCM 푸시 수신, 커스텀 클레임·규칙 실동작, 실제 두 기기 간 WebRTC/TURN, 모임·알림·안부의 실제 규칙 동작(시뮬레이터 확인 필요), iOS 설치/푸시.
 
 ## v4.0.0 (매칭 2.0 · 메시지 안전 · 시간 제한 고스트)
-- 규칙: `users/online/locations` 에 `m`(목적|시간대, 40자 이하) 검증이 추가됨 → **`firebase deploy --only database` 필요**. 배포 전에 시뮬레이터에서 `m` 에 41자 문자열을 쓰면 거부되는지 확인하세요.
+- 규칙: `users/online/locations` 에 `m`(목적|시간대, 40자 이하) 검증이 추가되고, **`emailIdx/$hash`**(이메일 중복 확인 색인: 로그인한 누구나 읽기, 본인 uid 로 1회만 쓰기)가 새로 생겼음 → **`firebase deploy --only database` 필요**. 배포 전에 시뮬레이터에서 `m` 에 41자 문자열을 쓰면 거부되는지 확인하세요.
 - 새 설정/서버 작업은 없습니다. 취향 학습(`aff.<uid>`)·패스 기록·메시지 점검·고스트 만료는 모두 **이 기기 안에서만** 동작합니다(서버에 보내지 않음).
 - 이미지: 쓰이지 않던 `assets/img/ppippi-hero.jpg·.webp` 를 저장소에서 제거했습니다. PC 폴더에 남아 있으면 직접 삭제하세요.
 - 묶음 만들기: `bash scripts/pack.sh` (`.git` 포함 시 실패).

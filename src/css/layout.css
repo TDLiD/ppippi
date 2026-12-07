@@ -28,7 +28,7 @@
 }
 .app { grid-template-rows: calc(var(--top-h) + env(safe-area-inset-top)) minmax(0, 1fr) auto; }
 .brand { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
-.brand-mark { font-size: 18px; }
+.brand-mark { display: block; height: 30px; width: auto; border-radius: 9px; object-fit: cover; box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 4px 14px -4px rgb(255 61 127 / 60%); }
 .brand-name { color: var(--brand); }
 .version {
   font-size: 12px; font-weight: 700; color: var(--muted);

@@ -958,4 +958,8 @@ export const en = {
   "gg.later": "Later (keep browsing)",
   "gg.submit": "Sign up & start",
   "gg.go": "Sign up",
+  "auth.checkEmail": "Check email",
+  "auth.emailOk": "This email is available",
+  "auth.emailTaken": "This email is already registered. Log in or reset your password",
+  "auth.emailCheckFail": "Couldn’t check right now. We’ll check again when you sign up",
 };

@@ -1,6 +1,7 @@
 // Firebase(Auth + Realtime Database) 백엔드. SDK 는 CDN ES 모듈을 필요할 때만 동적 로딩한다.
 // DB 구조와 보안 규칙: docs/ARCHITECTURE.md, firebase/database.rules.json
 
+import { emailHash } from '../../utils/emailhash.js';
 import { firebaseConfig } from '../../config/firebase-config.js';
 import { GEO, LIMITS, PUSH } from '../../config/constants.js';
 import { coverPrefixes } from '../../utils/geohash.js';
@@ -82,6 +83,14 @@ export async function createFirebaseBackend() {
         try { return !(await D.get(ref(`usernames/${id}`))).exists(); } finally { await releaseTemp(temp); }
       });
     },
+    /** 이메일 사용 가능 여부(색인 emailIdx 기준). 색인 도입 전 가입자는 가입 시점의 'email-already-in-use' 오류가 마지막 방어선이다 */
+    async checkEmailAvailable(email) {
+      const h = await emailHash(email);
+      return withBusy(async () => {
+        const temp = await ensureSession();
+        try { return !(await D.get(ref(`emailIdx/${h}`))).exists(); } finally { await releaseTemp(temp); }
+      });
+    },
     async signUpEmail({ id, email, password }) {
       const done = await withBusy(async () => {
         const temp = await ensureSession();
@@ -94,6 +103,7 @@ export async function createFirebaseBackend() {
           await D.update(root, {
             [`usernames/${id}`]: user.uid,
             [`loginIds/${id}`]: { u: user.uid, e: email },
+            [`emailIdx/${await emailHash(email)}`]: user.uid,
             [`accounts/${user.uid}`]: { id, em: email, c: Date.now() },
           });
         } catch (e) { // 경쟁으로 아이디를 뺏긴 경우 등: 방금 만든 계정을 되돌린다

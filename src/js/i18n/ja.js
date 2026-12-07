@@ -958,4 +958,8 @@ export const ja = {
   "gg.later": "あとで（閲覧を続ける）",
   "gg.submit": "登録して始める",
   "gg.go": "会員登録",
+  "auth.checkEmail": "メールの重複確認",
+  "auth.emailOk": "使用できるメールです",
+  "auth.emailTaken": "すでに登録されているメールです。ログインまたはパスワード再設定をご利用ください",
+  "auth.emailCheckFail": "今は確認できませんでした。登録時にもう一度確認します",
 };

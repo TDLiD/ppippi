@@ -121,6 +121,9 @@ export function mount(root) {
 
     function signup() {
       const emf = field('su-email', t('auth.email'), { type: 'email', autocomplete: 'email', autocapitalize: 'none', maxlength: 100, required: true });
+      const emMsg = msg(); setMsg(emMsg, '');
+      const emCheck = h('button', { class: 'btn btn-soft btn-sm', type: 'button', id: 'su-email-check', text: t('auth.checkEmail') });
+      emf.row.append(h('div', { class: 'inline-row' }, emCheck), emMsg);
       const idf = field('su-id', t('auth.id'), { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: 20, required: true });
       const idMsg = msg(); setMsg(idMsg, '');
       const checkBtn = h('button', { class: 'btn btn-soft btn-sm', type: 'button', id: 'su-check', text: t('auth.checkId') });
@@ -135,6 +138,7 @@ export function mount(root) {
       const m = msg(); setMsg(m, '');
       const btn = h('button', { class: 'btn btn-primary btn-block', type: 'submit', id: 'su-submit', text: t('auth.submitSignup') });
       let idState = ''; // '' | ok | taken
+      let emState = ''; // '' | ok | error(확인 못 함: 가입 시 서버가 최종 판단)
       const paintPw = () => {
         const c = passwordChecks(pwf.input.value);
         for (const li of rules) li.dataset.ok = String(c[li.dataset.rule]);
@@ -152,6 +156,14 @@ export function mount(root) {
         setMsg(idMsg, { ok: t('auth.idOk'), taken: t('auth.idTaken'), bad: t('auth.idBad'), error: t('auth.idCheckFail') }[r], r === 'ok' ? 'ok' : 'error');
         return r === 'ok';
       }
+      async function runEmailCheck() {
+        const r = await actions.checkEmail(emf.input.value);
+        emState = r === 'ok' || r === 'error' ? r : '';
+        setMsg(emMsg, { ok: t('auth.emailOk'), taken: t('auth.emailTaken'), bad: t('auth.emailBad'), error: t('auth.emailCheckFail') }[r], r === 'ok' ? 'ok' : 'error');
+        return r === 'ok' || r === 'error';
+      }
+      emCheck.addEventListener('click', runEmailCheck);
+      emf.input.addEventListener('input', () => { emState = ''; setMsg(emMsg, ''); paintBtn(); });
       checkBtn.addEventListener('click', runCheck);
       idf.input.addEventListener('input', () => { idState = ''; setMsg(idMsg, ''); paintBtn(); });
       for (const el of [emf.input, pwf.input, pw2.input, agree]) el.addEventListener('input', paintBtn);
@@ -163,6 +175,7 @@ export function mount(root) {
         e.preventDefault();
         if (btn.disabled) return;
         btn.disabled = true; btn.textContent = t('auth.working'); setMsg(m, '');
+        if (!emState && !(await runEmailCheck())) { btn.textContent = t('auth.submitSignup'); paintBtn(); return; } // 이메일도 가입 직전에 자동 확인
         if (idState !== 'ok' && !(await runCheck())) { btn.textContent = t('auth.submitSignup'); paintBtn(); return; } // 가입 직전에 중복 확인을 자동 수행
         const err = await actions.signUp({ email: emf.input.value, id: idf.input.value, password: pwf.input.value, agree: agree.checked });
         if (err) { setMsg(m, err); btn.textContent = t('auth.submitSignup'); paintBtn(); }

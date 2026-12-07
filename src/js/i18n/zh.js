@@ -958,4 +958,8 @@ export const zh = {
   "gg.later": "稍后（继续浏览）",
   "gg.submit": "注册并开始",
   "gg.go": "注册",
+  "auth.checkEmail": "检查邮箱是否重复",
+  "auth.emailOk": "该邮箱可以使用",
+  "auth.emailTaken": "该邮箱已注册，请登录或找回密码",
+  "auth.emailCheckFail": "暂时无法确认，注册时会再次检查",
 };

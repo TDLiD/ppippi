@@ -837,6 +837,13 @@
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.isNumber() || newData.val() === now"
       }
+    },
+    "emailIdx": {
+      "$h": {
+        ".read": "auth != null",
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+        ".validate": "$h.matches(/^[a-f0-9]{64}$/) && newData.isString()"
+      }
     }
   }
 }

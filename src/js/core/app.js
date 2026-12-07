@@ -255,6 +255,13 @@ export async function startApp() {
     signInGoogle() { save('consentAt', Date.now()); return safe(() => backend.signInGoogle(), t('err.signin')); },
     signInGuest() { save('consentAt', Date.now()); return safe(() => backend.signInGuest(), t('err.guest')); },
     // 이메일 계정: 성공 시 null, 실패 시 메시지 문자열 반환(폼 안에 표시)
+    /** 이메일 중복 확인: 'ok' | 'taken' | 'bad' | 'error' */
+    async checkEmail(email) {
+      const eml = String(email).trim();
+      if (!validEmail(eml)) return 'bad';
+      if (!backend.checkEmailAvailable) return 'ok';
+      try { return (await backend.checkEmailAvailable(eml)) ? 'ok' : 'taken'; } catch (e) { console.warn('[auth] email check', e); return 'error'; }
+    },
     async checkId(id) {
       if (!validId(id)) return 'bad';
       try { return (await backend.checkIdAvailable(normalizeId(id))) ? 'ok' : 'taken'; } catch (e) { console.warn('[auth] id check', e); return 'error'; }

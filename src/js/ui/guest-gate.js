@@ -32,6 +32,8 @@ function open(why) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); if (submit.disabled) return;
     submit.disabled = true; submit.textContent = t('auth.working'); msg.textContent = '';
+    const er = await actions.checkEmail(em.input.value);
+    if (er === 'taken' || er === 'bad') { msg.textContent = t(er === 'taken' ? 'auth.emailTaken' : 'auth.emailBad'); submit.disabled = false; submit.textContent = t('gg.submit'); return; }
     const r = await actions.checkId(id.input.value);
     const err = r === 'ok' ? await actions.signUp({ email: em.input.value, id: id.input.value, password: pw.input.value, agree: agree.checked })
       : t({ taken: 'auth.idTaken', bad: 'auth.idBad' }[r] || 'auth.idCheckFail');

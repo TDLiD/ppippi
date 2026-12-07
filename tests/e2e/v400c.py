@@ -15,7 +15,9 @@ with sync_playwright() as pw:
     p.click("#share-card [data-act=ghost][data-for='1h']"); p.wait_for_function(S+".visible===false")
     u=p.evaluate(S+".ghostUntil"); import time
     check("1시간 뒤 해제 시각 저장", 3500e3 < u-time.time()*1000 < 3700e3, str(u))
-    check("공유 카드에 자동 해제 시각", "자동 해제" in p.inner_text("#share-card"), p.inner_text("#share-card"))
+    try: p.wait_for_function("document.querySelector('#share-card').innerText.includes('자동 해제')",timeout=4000); ok=True
+    except Exception: ok=False
+    check("공유 카드에 자동 해제 시각", ok, p.inner_text("#share-card"))
     # 만료 시각을 과거로 만들고 재진입 → 해제
     p.evaluate("window.__ppippi.actions.setGhost(true, 1500)"); p.wait_for_function(S+".visible===false")
     p.wait_for_function(S+".visible===true", timeout=6000); check("시간이 지나면 자동으로 다시 보임", p.evaluate(S+".share.m")!="ghost", p.evaluate(S+".share.m"))
