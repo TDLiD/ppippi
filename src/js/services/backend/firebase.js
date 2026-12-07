@@ -2,7 +2,7 @@
 // DB 구조와 보안 규칙: docs/ARCHITECTURE.md, firebase/database.rules.json
 
 import { firebaseConfig } from '../../config/firebase-config.js';
-import { GEO, LIMITS } from '../../config/constants.js';
+import { GEO, LIMITS, PUSH } from '../../config/constants.js';
 import { coverPrefixes } from '../../utils/geohash.js';
 import { pairId } from '../../utils/geo.js';
 
@@ -31,13 +31,14 @@ export async function createFirebaseBackend() {
   // 인증 이벤트 중계: 가입/로그인 같은 다단계 작업 중의 중간 상태(임시 익명 세션)는 앱에 알리지 않는다
   const cbs = new Set();
   let authBusy = false;
-  const mapUser = (u) => (u ? { uid: u.uid, name: u.displayName || '', anonymous: u.isAnonymous, email: u.email || '' } : null);
+  const mapUser = (u) => (u ? { uid: u.uid, name: u.displayName || '', anonymous: u.isAnonymous, email: u.email || '', phone: u.phoneNumber || '' } : null);
   const firstAuth = new Promise((res) => { let first = true; A.onAuthStateChanged(auth, (u) => { if (first) { first = false; res(); return; } if (!authBusy && (u?.uid || null) === (auth.currentUser?.uid || null)) cbs.forEach((cb) => cb(mapUser(u))); }); }); // 비동기로 늦게 도착하는 중간 상태(임시 익명 세션 등)는 현재 사용자와 다르면 버린다
   const emitAuth = () => cbs.forEach((cb) => cb(mapUser(auth.currentUser)));
   async function withBusy(fn) { authBusy = true; try { return await fn(); } finally { authBusy = false; } }
   // 읽기 전용 조회(중복 확인/아이디→이메일)를 위한 임시 익명 세션. 만든 경우에만 작업 후 정리한다.
   async function ensureSession() { if (auth.currentUser) return false; await A.signInAnonymously(auth); return true; }
   async function releaseTemp(created) { if (!created) return; const u = auth.currentUser; try { await A.deleteUser(u); } catch { try { await A.signOut(auth); } catch { /* 무시 */ } } }
+  let phoneConf = null; let phoneVerifier = null;
   const authError = (code) => Object.assign(new Error(code), { code });
 
   return {
@@ -51,6 +52,25 @@ export async function createFirebaseBackend() {
     },
     async signInGoogle() { await A.signInWithPopup(auth, new A.GoogleAuthProvider()); },
     async signInGuest() { await A.signInAnonymously(auth); },
+
+    // ───── v3.14.0: 전화 인증(현재 계정에 전화번호를 연결) ─────
+    // 이미 다른 계정에 연결된 번호는 Firebase 가 auth/credential-already-in-use 로 거절한다 → 중복 계정 방지
+    async phoneStart(phone, containerId) {
+      if (!auth.currentUser) throw authError('auth/no-user');
+      try {
+        phoneVerifier ??= new A.RecaptchaVerifier(auth, containerId, { size: 'invisible' });
+        phoneConf = await A.linkWithPhoneNumber(auth.currentUser, phone, phoneVerifier);
+      } catch (e) { try { phoneVerifier?.clear(); } catch { /* 무시 */ } phoneVerifier = null; throw e; }
+    },
+    async phoneConfirm(code) {
+      if (!phoneConf) throw authError('auth/no-pending');
+      await phoneConf.confirm(code);
+      phoneConf = null;
+      await auth.currentUser.getIdToken(true); // 규칙이 auth.token.phone_number 를 보도록 토큰 갱신
+      emitAuth();
+      return auth.currentUser.phoneNumber || '';
+    },
+    async setPhoneVerified(uid) { await D.update(ref(`users/${uid}`), { pv: true }); },
     async signOut() { await A.signOut(auth); },
 
     // ───── 이메일 계정(회원가입/로그인) ─────
@@ -128,6 +148,51 @@ export async function createFirebaseBackend() {
       const s = await D.get(ref(`users/${uid}`));
       return s.exists() ? s.val() : null;
     },
+    // ───── v3.18.0 음성 통화 시그널링 (calls/{chatId}: 세션 + msg 목록, callInbox/{수신자}/{chatId}: 수신 알림) ─────
+    async callRing(chatId, from, toUid) {
+      await D.remove(ref(`calls/${chatId}`)).catch(() => {});
+      await D.set(ref(`calls/${chatId}`), { a: from.uid, b: toUid, t: ts() });
+      const r = ref(`callInbox/${toUid}/${chatId}`);
+      await D.set(r, { from: from.uid, n: String(from.n || '').slice(0, 20), e: String(from.e || '').slice(0, 8), t: ts() });
+      D.onDisconnect(r).remove().catch(() => {});
+    },
+    callSignal(chatId, uid) {
+      const base = ref(`calls/${chatId}/msg`);
+      return {
+        send: (m) => D.push(base, { u: uid, k: m.k, d: m.d === undefined ? '' : JSON.stringify(m.d).slice(0, 7000), t: ts() }),
+        subscribe: (cb) => D.onChildAdded(base, (snap) => {
+          const v = snap.val(); if (!v || v.u === uid) return;
+          let d; try { d = v.d ? JSON.parse(v.d) : undefined; } catch { return; }
+          cb({ k: v.k, d });
+        }),
+      };
+    },
+    onCallInbox(uid, cb) {
+      const q = ref(`callInbox/${uid}`);
+      return D.onValue(q, (snap) => { const out = []; snap.forEach((c) => { const v = c.val(); if (v) out.push({ chatId: c.key, from: v.from, n: v.n, e: v.e, t: Number(v.t) || Date.now() }); }); cb(out); });
+    },
+    async callInboxClear(uid, chatId) { await D.remove(ref(`callInbox/${uid}/${chatId}`)); },
+    /** 발신자가 통화 종료: 수신 알림·세션 기록 정리 */
+    async callEnd(chatId, peerUid) { await Promise.all([D.remove(ref(`callInbox/${peerUid}/${chatId}`)).catch(() => {}), D.remove(ref(`calls/${chatId}`)).catch(() => {})]); },
+    // ───── v3.16.0 운영자(관리자 커스텀 클레임 auth.token.admin === true 필요. 규칙이 최종 방어선) ─────
+    async isAdmin() { try { return (await A.getIdTokenResult(auth.currentUser)).claims.admin === true; } catch { return false; } },
+    async adminLoad() {
+      const [rs, mod, rv, pq] = await Promise.all(['reports', 'moderation', 'reportReview', 'photoQueue'].map((n) => D.get(ref(n))));
+      const reports = []; rs.forEach((c) => { reports.push({ id: c.key, ...c.val() }); });
+      const photos = []; pq.forEach((c) => { photos.push({ uid: c.key, t: Number(c.val()?.t) || 0 }); });
+      return { reports: reports.sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 200), moderation: mod.val() || {}, reviews: rv.val() || {}, photos: photos.sort((a, b) => a.t - b.t) };
+    },
+    async adminResolveReport(id, status, adminUid) { await D.set(ref(`reportReview/${id}`), { s: status, by: adminUid, t: ts() }); },
+    /** state: 'review' | 'suspended' | 'clear'. 제한 시 근처/접속자 목록에서도 즉시 내린다 */
+    async adminSetModeration(target, state, adminUid) {
+      if (state === 'clear') { await D.remove(ref(`moderation/${target}`)); return; }
+      await D.update(root, { [`moderation/${target}`]: { state, by: adminUid, t: ts() }, [`locations/${target}`]: null, [`online/${target}`]: null });
+    },
+    /** decision: 'approve' | 'remove' */
+    async adminPhoto(target, decision, adminUid) {
+      if (decision === 'remove') await D.update(root, { [`photos/${target}`]: null, [`photoQueue/${target}`]: null, [`photoReview/${target}`]: { s: 'removed', by: adminUid, t: ts() } });
+      else await D.update(root, { [`photoQueue/${target}`]: null, [`photoReview/${target}`]: { s: 'ok', by: adminUid, t: ts() } });
+    },
     /** 사진 아바타: photos/{uid} = {d: JPEG data URI, t}. 없으면 '' */
     async getPhoto(uid) {
       const s = await D.get(ref(`photos/${uid}`));
@@ -135,7 +200,7 @@ export async function createFirebaseBackend() {
     },
     async saveProfile(uid, p, isNew, photo) {
       // 사진은 프로필(e 가 사진을 가리킴)보다 먼저 저장해, e 가 없는 사진을 가리키는 상태를 만들지 않는다
-      if (typeof photo === 'string') await D.set(ref(`photos/${uid}`), { d: photo, t: ts() });
+      if (typeof photo === 'string') { await D.set(ref(`photos/${uid}`), { d: photo, t: ts() }); D.set(ref(`photoQueue/${uid}`), { t: ts() }).catch(() => {}); } // 운영자 사진 검수 대기열
       else if (photo === null) await D.remove(ref(`photos/${uid}`));
       // l/s/sx 는 비우면 null → 필드 삭제 (update 의 null = 삭제)
       const data = { n: p.n, e: p.e, b: p.b, i: p.i, gd: p.gd || null, cc: p.cc || null, l: p.l || null, s: p.s || null, sx: p.s ? p.sx : null };
@@ -156,13 +221,27 @@ export async function createFirebaseBackend() {
     // ───── 위치(격자) ─────
     async publishLocation(uid, g, card) {
       const r = ref(`locations/${uid}`);
-      await D.set(r, { g, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.l ? { l: card.l } : {}), ...(card.cc ? { cc: card.cc } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}) });
+      await D.set(r, { g, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.l ? { l: card.l } : {}), ...(card.cc ? { cc: card.cc } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
       await D.onDisconnect(r).remove(); // 연결이 끊기면 서버가 위치를 자동 삭제
     },
     /** 국가별 접속자 게시 — 위치(GPS)와 무관. 연결이 끊기면 서버가 자동 삭제한다 */
+    /** FCM 웹 푸시 토큰 등록(PUSH.VAPID_KEY 가 있을 때만). 토큰은 pushTokens/{uid}/{해시} 에 저장. 실패해도 앱 동작에는 영향 없음 */
+    async registerPush(uid) {
+      if (!PUSH.VAPID_KEY || !('serviceWorker' in navigator)) return { ok: false, reason: 'not-configured' };
+      try {
+        const M = await import(`${SDK}firebase-messaging.js`);
+        if (!(await M.isSupported())) return { ok: false, reason: 'unsupported' };
+        const reg = await navigator.serviceWorker.getRegistration();
+        const token = await M.getToken(M.getMessaging(app), { vapidKey: PUSH.VAPID_KEY, serviceWorkerRegistration: reg });
+        if (!token) return { ok: false, reason: 'no-token' };
+        const key = token.slice(-24).replace(/[^A-Za-z0-9_-]/g, '_');
+        await D.set(ref(`pushTokens/${uid}/${key}`), { k: token, t: D.serverTimestamp() });
+        return { ok: true };
+      } catch (e) { return { ok: false, reason: String(e?.code || e) }; }
+    },
     async publishOnline(uid, cc, card) {
       const r = ref(`online/${uid}`);
-      await D.set(r, { cc, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.gd ? { gd: card.gd } : {}), ...(card.l ? { l: card.l } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}) });
+      await D.set(r, { cc, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.gd ? { gd: card.gd } : {}), ...(card.l ? { l: card.l } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
       await D.onDisconnect(r).remove();
     },
     async removeOnline(uid) {
@@ -183,6 +262,7 @@ export async function createFirebaseBackend() {
           const card = { uid: c.key, cc: v.cc, t: Number(v.t) || 0, n: v.n, e: v.e, b: v.b || '', i: v.i || '' };
           if (typeof v.l === 'string') card.l = v.l.slice(0, 20);
             if (v.gd === 'm' || v.gd === 'f') card.gd = v.gd;
+          if (v.pv === true) card.pv = true;
           if (typeof v.s === 'string' && Number(v.sx) > Date.now()) { card.s = v.s; card.sx = Number(v.sx); }
           out.push(card);
         }
@@ -214,6 +294,7 @@ export async function createFirebaseBackend() {
             if (typeof v.cc === 'string' && /^[A-Z]{2}$/.test(v.cc)) card.cc = v.cc;
             if (typeof v.l === 'string') card.l = v.l.slice(0, 20);
             if (v.gd === 'm' || v.gd === 'f') card.gd = v.gd;
+            if (v.pv === true) card.pv = true;
             if (typeof v.s === 'string' && Number(v.sx) > Date.now()) { card.s = v.s; card.sx = Number(v.sx); } // 만료된 활동 상태는 버림
             out.push(card);
           }

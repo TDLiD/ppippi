@@ -40,6 +40,7 @@ export function mount(root, { id }) {
   const avatar = h('span', { class: 'avatar sm', 'aria-hidden': 'true' });
   const title = h('strong', { class: 'chat-title' });
   const addBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('grp.add'), title: t('grp.add'), dataset: { act: 'add-people' }, text: '👥＋' });
+  const callBtn = h('button', { class: 'icon-btn', type: 'button', id: 'call-btn', 'aria-label': t('call.start'), title: t('call.start'), dataset: { act: 'call' }, text: '📞', onclick: () => actions.callStart(id) });
   const moreBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.more'), text: '⋯' });
   const list = h('div', { class: 'msgs', role: 'log', 'aria-live': 'polite' });
   const input = h('input', { class: 'input', type: 'text', maxlength: LIMITS.MSG_MAX, placeholder: t('chat.ph'), autocomplete: 'off', 'aria-label': t('chat.msg') });
@@ -53,7 +54,7 @@ export function mount(root, { id }) {
     h('section', { class: 'chat' },
       h('header', { class: 'chat-head' },
         h('a', { class: 'icon-btn', href: '#/inbox', 'aria-label': t('common.back') , text: '←' }),
-        avatar, title, h('span', { class: 'spacer' }), addBtn, moreBtn),
+        avatar, title, h('span', { class: 'spacer' }), callBtn, addBtn, moreBtn),
       list, ice, notice, form,
     ),
   );
@@ -62,6 +63,7 @@ export function mount(root, { id }) {
     const c = chatOf();
     setAvatar(avatar, c?.e || '💬', c?.w);
     setText(title, c?.n || t('chat.default'));
+    callBtn.hidden = Boolean(c?.g); // 음성 통화는 1:1 대화방만
     send.disabled = !c;
   };
   paintHead();

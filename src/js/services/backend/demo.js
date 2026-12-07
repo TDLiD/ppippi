@@ -2,7 +2,7 @@
 // 실제 백엔드와 같은 인터페이스 + 같은 geohash prefix 쿼리 경로(coverPrefixes)를 사용하므로
 // 반경/격자 로직과 성능(?demo=500 같은 부하 시나리오)을 그대로 검증할 수 있다.
 
-import { GEO, INTERESTS, EMOJIS } from '../../config/constants.js';
+import { GEO, INTERESTS, EMOJIS, PHONE } from '../../config/constants.js';
 import { randomPortraitCode } from '../../ui/portraits.js';
 import { coverPrefixes, encode } from '../../utils/geohash.js';
 import { pairId } from '../../utils/geo.js';
@@ -10,6 +10,7 @@ import { sleep } from '../../utils/throttle.js';
 import { load, save, remove } from '../../utils/storage.js';
 import { t } from '../../i18n/index.js';
 import { randomAvatarCode } from '../../ui/avatar.js';
+import { VoiceCall } from '../voice.js';
 
 const pk = () => { const a = load('demo.account'); return a ? `demo.profile.${a.id}` : 'demo.profile'; };
 
@@ -53,6 +54,7 @@ export function createDemoBackend({ count = 24 } = {}) {
   const msgCbs = new Map(); // chatId → Set<cb>
 
   let user = null;
+  let demoPhone = '';
   let tmpGd = 'm';
   let fakes = null;
   let ccFakes = null; // 국가별 접속자용 가짜 사용자(위치 없음) — KR/ID/JP/US/TW/SG
@@ -62,6 +64,44 @@ export function createDemoBackend({ count = 24 } = {}) {
   const messages = new Map();
   const blocks = new Set();
   const reportsLog = [];
+  // v3.18.0 음성 통화 데모: 메모리 시그널링 버스 + 가짜 상대(실제 WebRTC 협상을 같은 페이지 안에서 수행, 소리는 무음 톤)
+  const callBus = new Map(); // chatId → { log:[{u,m}], subs:Set<{uid,cb}> }
+  const inbox = new Map(); // toUid → Map(chatId → entry)
+  const inboxCbs = new Map(); // uid → Set<cb>
+  const fakePeers = new Map(); // chatId → VoiceCall
+  const busOf = (id) => { if (!callBus.has(id)) callBus.set(id, { log: [], subs: new Set() }); return callBus.get(id); };
+  const emitInbox = (uid) => (inboxCbs.get(uid) ?? new Set()).forEach((f) => f([...(inbox.get(uid) ?? new Map()).entries()].map(([chatId, v]) => ({ chatId, ...v }))));
+  function fakeStream() {
+    const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC(); const o = ac.createOscillator(); const g = ac.createGain(); g.gain.value = 0.001;
+    const dst = ac.createMediaStreamDestination(); o.connect(g); g.connect(dst); o.start(); return Promise.resolve(dst.stream);
+  }
+  function signalFor(chatId, uid) {
+    return {
+      send: (m) => { const b = busOf(chatId); b.log.push({ u: uid, m }); setTimeout(() => b.subs.forEach((x) => x.uid !== uid && x.cb(m)), 0); },
+      subscribe: (cb) => { const b = busOf(chatId); const sub = { uid, cb }; b.subs.add(sub); setTimeout(() => b.log.forEach((r) => r.u !== uid && b.subs.has(sub) && cb(r.m)), 0); return () => b.subs.delete(sub); },
+    };
+  }
+  function spawnFake(chatId, uid, mode) { // mode 'answer': 상대가 받는다 / 'call': 상대가 건다
+    const vc = new VoiceCall({ signal: signalFor(chatId, uid), getStream: fakeStream, iceServers: [], onState: (st) => { if (st === 'ended' || st === 'failed') fakePeers.delete(chatId); } });
+    fakePeers.set(chatId, vc);
+    return mode === 'answer' ? vc.accept() : vc.start();
+  }
+  const adm = { seeded: false, reports: [], moderation: {}, reviews: {}, photos: [], reviewedPhotos: new Set(), photoDecisions: {} };
+  function demoPhoto(uid) { // 데모용 가짜 사진(캔버스로 생성한 단색 JPEG)
+    const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
+    const hue = [...uid].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 360;
+    g.fillStyle = `hsl(${hue},60%,70%)`; g.fillRect(0, 0, 96, 96); g.fillStyle = `hsl(${hue},50%,40%)`; g.beginPath(); g.arc(48, 40, 18, 0, 7); g.fill(); g.fillRect(24, 64, 48, 32);
+    return c.toDataURL('image/jpeg', 0.7);
+  }
+  function seedAdmin() { // 운영 화면 시연용 가짜 신고·사진 (이미 처리한 항목은 되살리지 않음)
+    if (adm.seeded) return; adm.seeded = true; const now = Date.now();
+    adm.reports = [
+      { id: 'demo-r1', by: 'demo-u1', target: 'demo-q1', why: '욕설/불쾌한 말', t: now - 3600e3, c: { src: 'chat', n: '문제적남자', e: 'm03', gd: 'm', cc: 'ID', b: '안녕하세요' }, m: [{ x: '(욕설 예시 메시지)', t: now - 3700e3 }, { x: '다시 연락해', t: now - 3650e3 }] },
+      { id: 'demo-r2', by: 'demo-u2', target: 'demo-q1', why: '스팸/광고', t: now - 7200e3, c: { src: 'chat', n: '문제적남자', e: 'm03', gd: 'm' }, m: [] },
+      { id: 'demo-r3', by: 'demo-u3', target: 'demo-q2', why: '부적절한 사진', t: now - 86400e3, c: { src: 'nearby', n: '사진이상', e: 'pdemo0001', gd: 'f', cc: 'KR', ph: true }, m: [] },
+    ];
+    adm.photos = [{ uid: 'demo-q2', t: now - 80000e3 }, { uid: 'demo-q3', t: now - 5000e3 }];
+  }
   const groupMembers = new Map(); // gid → Set<uid>
   const invitesIn = [];
   const inviteCbs = new Set();
@@ -95,7 +135,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       const dLat = (dist * Math.cos(ang)) / 111320;
       const dLng = (dist * Math.sin(ang)) / (111320 * Math.cos((lat * Math.PI) / 180));
       const picks = [...INTERESTS].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((x) => x.id);
-      fakes.push({ uid: `demo-${i}`, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), g: encode(lat + dLat, lng + dLng, GEO.STORE_PRECISION), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), i: picks.join(','), l: [pick(['id', 'en', 'ko']), pick(['en', 'ja'])].filter((x, k, a) => a.indexOf(x) === k).join(',') });
+      fakes.push({ uid: `demo-${i}`, pv: i % 3 !== 0, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), g: encode(lat + dLat, lng + dLng, GEO.STORE_PRECISION), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), i: picks.join(','), l: [pick(['id', 'en', 'ko']), pick(['en', 'ja'])].filter((x, k, a) => a.indexOf(x) === k).join(',') });
     }
   }
 
@@ -107,7 +147,7 @@ export function createDemoBackend({ count = 24 } = {}) {
     for (const [cc, n] of DEMO_CC) {
       for (let j = 0; j < n; j++, k++) {
         const picks = [...INTERESTS].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((x) => x.id);
-        ccFakes.push({ uid: `demo-cc-${k}`, cc, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), i: picks.join(','), l: [pick(['id', 'en', 'ko', 'ja', 'zh']), pick(['en', 'ja'])].filter((x, q, a) => a.indexOf(x) === q).join(','), age: Math.floor(rnd() * 200000) });
+        ccFakes.push({ uid: `demo-cc-${k}`, pv: k % 3 !== 1, cc, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), i: picks.join(','), l: [pick(['id', 'en', 'ko', 'ja', 'zh']), pick(['en', 'ja'])].filter((x, q, a) => a.indexOf(x) === q).join(','), age: Math.floor(rnd() * 200000) });
       }
     }
   }
@@ -139,13 +179,13 @@ export function createDemoBackend({ count = 24 } = {}) {
 
     onAuth(cb) {
       authCbs.add(cb);
-      queueMicrotask(() => cb(load('demo.signedIn') ? user ?? (user = { uid: 'demo-me', name: '', anonymous: true }) : null));
+      queueMicrotask(() => cb(load('demo.signedIn') ? user ?? (user = { uid: 'demo-me', name: '', anonymous: true, phone: load('demo.phone', '') }) : null));
       return () => authCbs.delete(cb);
     },
     async signInGoogle() { return this.signInGuest(); },
     async signInGuest() {
       remove('demo.account');
-      user = { uid: 'demo-me', name: '', anonymous: true };
+      user = { uid: 'demo-me', name: '', anonymous: true, phone: load('demo.phone', '') };
       save('demo.signedIn', true);
       authCbs.forEach((f) => f(user));
     },
@@ -159,7 +199,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       acc[id] = { email, hash: await sha256(password) };
       save('demo.accounts', acc);
       save('demo.account', { id, email }); // 계정별 프로필 키(demo.profile.<id>) → 새 계정은 프로필 만들기부터
-      user = { uid: 'demo-me', name: '', anonymous: false, email };
+      user = { uid: 'demo-me', name: '', anonymous: false, email, phone: load('demo.phone', '') };
       save('demo.signedIn', true);
       authCbs.forEach((f) => f(user));
       return true;
@@ -171,7 +211,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       const id = raw.includes('@') ? Object.keys(acc).find((k) => acc[k].email === raw) : raw.toLowerCase();
       if (!id || !acc[id] || acc[id].hash !== (await sha256(password))) throw Object.assign(new Error('auth/invalid-credential'), { code: 'auth/invalid-credential' });
       save('demo.account', { id, email: acc[id].email });
-      user = { uid: 'demo-me', name: '', anonymous: false, email: acc[id].email };
+      user = { uid: 'demo-me', name: '', anonymous: false, email: acc[id].email, phone: load('demo.phone', '') };
       save('demo.signedIn', true);
       authCbs.forEach((f) => f(user));
     },
@@ -186,17 +226,59 @@ export function createDemoBackend({ count = 24 } = {}) {
     },
 
     async getMyProfile() { await sleep(40); return load(pk()); },
-    async getPhoto(uid) { return uid === 'demo-me' ? load('demo.photo') ?? '' : ''; },
+    async getPhoto(uid) { return uid === 'demo-me' ? load('demo.photo') ?? '' : uid.startsWith('demo-q') ? demoPhoto(uid) : ''; },
+    // ───── v3.18.0 음성 통화 (데모) ─────
+    async callRing(chatId, from, toUid) {
+      callBus.delete(chatId); fakePeers.get(chatId)?.hangup(false);
+      if (toUid.startsWith('demo-') && toUid !== 'demo-me') setTimeout(() => { spawnFake(chatId, toUid, 'answer'); }, 900);
+    },
+    callSignal(chatId, uid) { return signalFor(chatId, uid); },
+    onCallInbox(uid, cb) { if (!inboxCbs.has(uid)) inboxCbs.set(uid, new Set()); inboxCbs.get(uid).add(cb); cb([...(inbox.get(uid) ?? new Map()).entries()].map(([chatId, v]) => ({ chatId, ...v }))); return () => inboxCbs.get(uid)?.delete(cb); },
+    async callInboxClear(uid, chatId) { inbox.get(uid)?.delete(chatId); emitInbox(uid); },
+    async callEnd(chatId, peerUid) { inbox.get(peerUid)?.delete(chatId); emitInbox(peerUid); setTimeout(() => { fakePeers.get(chatId)?.hangup(false); callBus.delete(chatId); }, 300); },
+    // ───── v3.16.0 운영자 (데모: ?admin=1 로 켠다) ─────
+    async isAdmin() { if (new URLSearchParams(location.search).has('admin')) save('demo.admin', true); return load('demo.admin', false) === true; },
+    async adminLoad() {
+      seedAdmin();
+      const mine = reportsLog.map((r, i) => ({ id: `demo-mine-${i}`, by: r.by, target: r.target, why: r.why, t: r.t, c: r.ctx || {}, m: r.msgs || [] }));
+      const photos = [...adm.photos]; if (load('demo.photo') && !adm.reviewedPhotos.has('demo-me')) photos.push({ uid: 'demo-me', t: Date.now() });
+      return { reports: [...mine, ...adm.reports].sort((a, b) => b.t - a.t), moderation: { ...adm.moderation }, reviews: { ...adm.reviews }, photos };
+    },
+    async adminResolveReport(id, status) { adm.reviews[id] = { s: status, t: Date.now() }; },
+    async adminSetModeration(target, state) { if (state === 'clear') delete adm.moderation[target]; else adm.moderation[target] = { state, t: Date.now() }; },
+    async adminPhoto(target, decision) {
+      adm.photos = adm.photos.filter((x) => x.uid !== target); adm.reviewedPhotos.add(target); adm.photoDecisions[target] = decision;
+      if (target === 'demo-me' && decision === 'remove') remove('demo.photo');
+    },
     async saveProfile(uid, p, isNew, photo) {
       if (typeof photo === 'string') save('demo.photo', photo); else if (photo === null) remove('demo.photo');
       return this._saveProfile(uid, p);
     },
-    async _saveProfile(uid, p) { const old = load(pk()) ?? {}; save(pk(), { ...p, ...(old.u ? { u: old.u } : {}) }); },
+    async _saveProfile(uid, p) { const old = load(pk()) ?? {}; save(pk(), { ...p, ...(old.u ? { u: old.u } : {}), ...(old.pv ? { pv: true } : {}) }); },
     async deleteMyData() { const a = load('demo.account'); if (a) { const acc = load('demo.accounts') ?? {}; delete acc[a.id]; save('demo.accounts', acc); remove('demo.account'); } remove(pk()); remove('demo.photo'); remove('demo.signedIn'); user = null; waves.length = 0; chats.clear(); messages.clear(); authCbs.forEach((f) => f(null)); },
 
+    // v3.14.0: 데모 전화 인증 — 인증번호는 항상 PHONE.DEMO_CODE. 같은 번호를 두 계정에 쓰면 거절(실서버의 중복 방지 흉내)
+    async phoneStart(phone) {
+      await sleep(120);
+      const used = load('demo.phoneOwners', {});
+      if (used[phone] && used[phone] !== 'demo-me') throw Object.assign(new Error('auth/credential-already-in-use'), { code: 'auth/credential-already-in-use' });
+      demoPhone = phone;
+    },
+    async phoneConfirm(code) {
+      await sleep(80);
+      if (!demoPhone) throw Object.assign(new Error('auth/no-pending'), { code: 'auth/no-pending' });
+      if (code !== PHONE.DEMO_CODE) throw Object.assign(new Error('auth/invalid-verification-code'), { code: 'auth/invalid-verification-code' });
+      save('demo.phone', demoPhone); save('demo.phoneOwners', { ...load('demo.phoneOwners', {}), [demoPhone]: 'demo-me' });
+      if (user) user.phone = demoPhone;
+      const ph = demoPhone; demoPhone = '';
+      authCbs.forEach((f) => f(user));
+      return ph;
+    },
+    async setPhoneVerified() { const old = load(pk()) ?? {}; save(pk(), { ...old, pv: true }); },
     async publishLocation() { /* 데모: 서버 저장 없음 */ },
     async removeLocation() {},
     /** 국가별 접속자 게시/삭제 — 위치와 무관. 데모는 서버가 없으므로 메모리에만 기록 */
+    async registerPush() { return { ok: false, reason: 'demo' }; },
     async publishOnline(uid, cc, card) { selfOnline.cc = cc; selfOnline.card = card; },
     async removeOnline() { selfOnline.cc = ''; selfOnline.card = null; },
     /** cc === 'ALL' 이면 전체. 서버 쿼리와 동일하게 상한을 적용한다 */
@@ -207,7 +289,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       return ccFakes
         .filter((f) => cc === 'ALL' || f.cc === cc)
         .slice(0, limit)
-        .map((f) => ({ uid: f.uid, cc: f.cc, gd: f.gd, t: now - f.age, n: f.n, e: f.e, b: f.b, i: f.i, l: f.l }));
+        .map((f) => ({ uid: f.uid, cc: f.cc, gd: f.gd, t: now - f.age, n: f.n, e: f.e, b: f.b, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) }));
     },
     async queryNearby(lat, lng, radius) {
       ensureFakes(lat, lng);
@@ -221,7 +303,7 @@ export function createDemoBackend({ count = 24 } = {}) {
         const c = (per.get(hit) ?? 0) + 1;
         if (c > GEO.PER_CELL_LIMIT) continue; // 실제 쿼리의 limitToFirst 와 동일한 상한
         per.set(hit, c);
-        out.push({ uid: f.uid, g: f.g, gd: f.gd, t: Date.now() - Math.floor(rnd() * 120000), n: f.n, e: f.e, b: f.b, i: f.i, l: f.l });
+        out.push({ uid: f.uid, g: f.g, gd: f.gd, t: Date.now() - Math.floor(rnd() * 120000), n: f.n, e: f.e, b: f.b, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) });
       }
       return out;
     },
@@ -349,6 +431,14 @@ export function createDemoBackend({ count = 24 } = {}) {
 
     // 테스트/개발 전용: 상대방 쪽에서 일어나는 일을 주입한다 (앱 화면에서는 호출되지 않음)
     _test: {
+      /** 상대가 나에게 전화를 건다(데모 전용): 수신 알림 + 가짜 발신자가 offer 를 보낸다 */
+      incomingCall(chatId, fromUid, n = '상대', e = 'f01', myUid = 'demo-me') {
+        callBus.delete(chatId); spawnFake(chatId, fromUid, 'call');
+        if (!inbox.has(myUid)) inbox.set(myUid, new Map());
+        inbox.get(myUid).set(chatId, { from: fromUid, n, e, t: Date.now() }); emitInbox(myUid);
+      },
+      get fakePeerStates() { return [...fakePeers.entries()].map(([id, v]) => [id, v.state]); },
+      incomingWave(uid, n, e = 'm01') { if (!waves.some((w) => w.from === uid)) { waves.push({ from: uid, n, e, t: Date.now() }); emitWaves(); } },
       incomingRequest(uid, n, e = '🙂') { incoming.set(uid, { n, e, t: Date.now() }); emitReqs(); },
       acceptOutgoing(uid) { const o = outgoing.get(uid); if (!o) return false; outgoing.delete(uid); friends.set(uid, { ...o, t: Date.now() }); emitFriends(); return true; },
       setFriendShare(uid, node) { shareData.set(uid, node); emitShare(uid); },

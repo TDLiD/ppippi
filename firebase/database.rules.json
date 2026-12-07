@@ -48,6 +48,9 @@
         },
         "gd": {
           ".validate": "newData.isString() && newData.val().matches(/^[mf]$/)"
+        },
+        "pv": {
+          ".validate": "newData.val() === true && auth.token.phone_number != null"
         }
       }
     },
@@ -58,7 +61,7 @@
       ],
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (auth.uid === $uid || (auth.token.admin === true && !newData.exists()))",
         ".validate": "newData.hasChildren(['g', 't', 'n', 'e'])",
         "g": {
           ".validate": "newData.isString() && newData.val().length === 6"
@@ -95,6 +98,9 @@
         },
         "gd": {
           ".validate": "newData.isString() && newData.val().matches(/^[mf]$/)"
+        },
+        "pv": {
+          ".validate": "newData.val() === true && auth.token.phone_number != null"
         }
       }
     },
@@ -300,7 +306,8 @@
         "$other": {
           ".validate": false
         }
-      }
+      },
+      ".read": "auth != null && auth.token.admin === true"
     },
     "usernames": {
       ".read": "auth != null",
@@ -442,7 +449,7 @@
       ],
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (auth.uid === $uid || (auth.token.admin === true && !newData.exists()))",
         ".validate": "newData.hasChildren(['cc','t','n','e'])",
         "cc": {
           ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)"
@@ -476,13 +483,16 @@
         },
         "gd": {
           ".validate": "newData.isString() && newData.val().matches(/^[mf]$/)"
+        },
+        "pv": {
+          ".validate": "newData.val() === true && auth.token.phone_number != null"
         }
       }
     },
     "photos": {
       "$uid": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.uid === $uid && (!data.exists() || !newData.exists() || now - data.child('t').val() > 30000)",
+        ".write": "auth != null && ((auth.uid === $uid && (!data.exists() || !newData.exists() || now - data.child('t').val() > 30000)) || (auth.token.admin === true && !newData.exists()))",
         ".validate": "newData.hasChildren(['d','t'])",
         "d": {
           ".validate": "newData.isString() && newData.val().length <= 60000 && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/=]+$/)"
@@ -523,6 +533,158 @@
           },
           "t": {
             ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "pushTokens": {
+      "$uid": {
+        ".read": false,
+        ".write": "auth != null && auth.uid === $uid",
+        "$key": {
+          ".validate": "newData.hasChildren(['k'])",
+          "k": {
+            ".validate": "newData.isString() && newData.val().length <= 400"
+          },
+          "t": {
+            ".validate": "newData.val() === now || newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "moderation": {
+      ".read": "auth != null && auth.token.admin === true",
+      "$uid": {
+        ".write": "auth != null && auth.token.admin === true",
+        ".validate": "newData.hasChildren(['state','t'])",
+        "state": {
+          ".validate": "newData.val() === 'review' || newData.val() === 'suspended'"
+        },
+        "by": {
+          ".validate": "newData.isString()"
+        },
+        "t": {
+          ".validate": "newData.isNumber() || newData.val() === now"
+        },
+        "$o": {
+          ".validate": false
+        }
+      }
+    },
+    "reportReview": {
+      ".read": "auth != null && auth.token.admin === true",
+      "$id": {
+        ".write": "auth != null && auth.token.admin === true",
+        ".validate": "newData.hasChildren(['s','t'])",
+        "s": {
+          ".validate": "newData.val() === 'dismissed' || newData.val() === 'actioned' || newData.val() === 'reviewing'"
+        },
+        "by": {
+          ".validate": "newData.isString()"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "$o": {
+          ".validate": false
+        }
+      }
+    },
+    "photoReview": {
+      ".read": "auth != null && auth.token.admin === true",
+      "$uid": {
+        ".write": "auth != null && auth.token.admin === true",
+        ".validate": "newData.hasChildren(['s','t'])",
+        "s": {
+          ".validate": "newData.val() === 'ok' || newData.val() === 'removed'"
+        },
+        "by": {
+          ".validate": "newData.isString()"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "$o": {
+          ".validate": false
+        }
+      }
+    },
+    "photoQueue": {
+      ".read": "auth != null && auth.token.admin === true",
+      "$uid": {
+        ".write": "auth != null && ((auth.uid === $uid && newData.exists()) || auth.token.admin === true)",
+        ".validate": "newData.hasChildren(['t'])",
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "$o": {
+          ".validate": false
+        }
+      }
+    },
+    "calls": {
+      "$chatId": {
+        ".read": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true && root.child('chats').child($chatId).child('g').val() !== true",
+        ".write": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true && root.child('chats').child($chatId).child('g').val() !== true && (!newData.exists() || (!data.exists() && newData.child('a').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['a', 'b', 't'])",
+        "a": {
+          ".validate": "newData.isString()"
+        },
+        "b": {
+          ".validate": "newData.isString()"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "msg": {
+          "$id": {
+            ".write": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true && root.child('chats').child($chatId).child('g').val() !== true && !data.exists()",
+            ".validate": "newData.hasChildren(['u', 'k', 't']) && newData.child('u').val() === auth.uid",
+            "u": {
+              ".validate": "newData.isString()"
+            },
+            "k": {
+              ".validate": "newData.val() === 'offer' || newData.val() === 'answer' || newData.val() === 'ice' || newData.val() === 'bye'"
+            },
+            "d": {
+              ".validate": "newData.isString() && newData.val().length <= 8000"
+            },
+            "t": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "callInbox": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$chatId": {
+          ".write": "auth != null && ((auth.uid === $to && !newData.exists()) || (!newData.exists() && data.child('from').val() === auth.uid) || (newData.child('from').val() === auth.uid && $to !== auth.uid && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true && root.child('chats').child($chatId).child('members').child($to).val() === true && root.child('chats').child($chatId).child('g').val() !== true && !root.child('blocks').child($to).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($to).exists()))",
+          ".validate": "newData.hasChildren(['from', 'n', 'e', 't'])",
+          "from": {
+            ".validate": "newData.isString()"
+          },
+          "n": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "e": {
+            ".validate": "newData.isString() && newData.val().length <= 8"
+          },
+          "t": {
+            ".validate": "newData.isNumber()"
           },
           "$other": {
             ".validate": false

@@ -6,11 +6,13 @@ import { formatDistance } from '../../utils/geo.js';
 import { INTEREST_BY_ID, STATUS_BY_ID } from '../../config/constants.js';
 import { t, interestLabel } from '../../i18n/index.js';
 import { setAvatar } from '../avatar.js';
+import { verifiedEl, setVerified } from '../verified.js';
 
 export function createPersonCard() {
   const avatar = h('div', { class: 'avatar', 'aria-hidden': 'true' });
   const name = h('strong', { class: 'person-name' });
   const gender = genderEl('');
+  const vb = verifiedEl(false);
   const dist = h('span', { class: 'dist' });
   const bio = h('p', { class: 'bio' });
   const tags = h('div', { class: 'tags' });
@@ -24,10 +26,10 @@ export function createPersonCard() {
     'article',
     { class: 'card person' },
     avatar,
-    h('div', { class: 'person-main' }, h('div', { class: 'person-top' }, h('span', { class: 'name-row' }, name, gender), dist), h('div', { class: 'person-pills' }, cty, score, status), bio, why, tags),
+    h('div', { class: 'person-main' }, h('div', { class: 'person-top' }, h('span', { class: 'name-row' }, name, gender, vb), dist), h('div', { class: 'person-pills' }, cty, score, status), bio, why, tags),
     h('div', { class: 'person-actions' }, action, more),
   );
-  el._r = { avatar, name, gender, dist, cty, bio, tags, action, status, score, why, tagsKey: null };
+  el._r = { vb, avatar, name, gender, dist, cty, bio, tags, action, status, score, why, tagsKey: null };
   return el;
 }
 
@@ -38,6 +40,7 @@ export function updatePersonCard(el, p, ctx) {
   setAvatar(r.avatar, p.e, p.uid);
   setText(r.name, p.n || t('person.noName'));
   setGender(r.gender, p.gd);
+  setVerified(r.vb, p.pv === true);
   // 국가(있으면 국기+이름) · 거리(있으면). 둘 다 없으면 "위치 비공개"
   const where = [p.cc ? `${flagOf(p.cc)} ${t(`cty.${p.cc}`)}` : '', typeof p.dist === 'number' ? formatDistance(p.dist) : ''].filter(Boolean).join(' · ');
   setText(r.dist, typeof p.dist === 'number' ? formatDistance(p.dist) : (where || t('ctry.noDist')));

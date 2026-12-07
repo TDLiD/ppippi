@@ -8,9 +8,40 @@ import { confirmSheet } from '../sheet.js';
 import { t, LANGS, getLang, setLang } from '../../i18n/index.js';
 import { load, save } from '../../utils/storage.js';
 import { pageHero } from '../components/page-hero.js';
+import { PHONE } from '../../config/constants.js';
+import { installState, promptInstall, onInstallChange, notifyState, enableNotifications, disableNotifications, showLocalNotification } from '../../services/install.js';
 
 export function mount(root) {
   const s = store.get();
+
+  // v3.15.0: 앱 설치 · 알림
+  const appState = h('p', { class: 'muted small', id: 'app-state' });
+  const installBtn = h('button', { class: 'btn btn-soft btn-block', type: 'button', id: 'app-install', text: t('app.install'), onclick: () => promptInstall() });
+  const notifyBtn = h('button', { class: 'btn btn-soft btn-block', type: 'button', id: 'app-notify' });
+  const testBtn = h('button', { class: 'btn btn-ghost btn-block', type: 'button', id: 'app-notify-test', text: t('app.testNotify'), onclick: () => showLocalNotification('ppippi', t('app.testBody'), 'ppippi-test', '#/profile') });
+  const paintApp = () => {
+    const is = installState();
+    installBtn.hidden = is !== 'prompt';
+    setText(appState, is === 'installed' ? t('app.installed') : is === 'ios' ? t('app.ios') : is === 'none' ? t('app.noInstall') : '');
+    appState.hidden = is === 'prompt';
+    const ns = notifyState();
+    notifyBtn.hidden = ns === 'unsupported' || ns === 'denied';
+    setText(notifyBtn, ns === 'on' ? t('app.notifyOn') : t('app.notifyOff'));
+    notifyBtn.dataset.state = ns;
+    testBtn.hidden = ns !== 'on';
+    notifyMsg.hidden = ns !== 'denied' && ns !== 'unsupported';
+    setText(notifyMsg, ns === 'denied' ? t('app.notifyDenied') : t('app.notifyUnsupported'));
+  };
+  const notifyMsg = h('p', { class: 'muted small', id: 'app-notify-msg' });
+  notifyBtn.addEventListener('click', async () => { if (notifyState() === 'on') disableNotifications(); else { const r = await enableNotifications(); if (r === 'on') actions.registerPush?.(); } paintApp(); });
+  paintApp();
+  const unsubApp = onInstallChange(paintApp);
+
+  const adminPanel = h('div', { class: 'panel', id: 'admin-panel', hidden: !s.isAdmin },
+    h('h2', { text: `🛡️ ${t('adm.title')}` }),
+    h('p', { class: 'muted small', text: t('adm.desc') }),
+    h('a', { class: 'btn btn-soft btn-block', href: '#/admin', id: 'admin-link', text: t('adm.open') }));
+  const unsubAdm = store.subscribe(['isAdmin'], () => { adminPanel.hidden = !store.get().isAdmin; });
 
   const toggle = h('input', { type: 'checkbox', class: 'switch', id: 'vis', role: 'switch' });
   toggle.checked = s.visible;
@@ -33,6 +64,42 @@ export function mount(root) {
     if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
   });
 
+  // ── v3.14.0: 전화 인증 ──
+  const phoneState = h('p', { class: 'phone-state' });
+  const phoneIn = h('input', { class: 'input', id: 'phone-no', type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: t('phone.ph'), maxlength: 18 });
+  const sendBtn = h('button', { class: 'btn btn-soft', id: 'phone-send', type: 'button', text: t('phone.send') });
+  const codeIn = h('input', { class: 'input', id: 'phone-code', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: t('phone.code'), maxlength: 6 });
+  const okBtn = h('button', { class: 'btn btn-primary', id: 'phone-ok', type: 'button', text: t('phone.confirm') });
+  const phoneMsg = h('small', { class: 'muted', id: 'phone-msg', role: 'status' });
+  const stepSend = h('div', { class: 'phone-row' }, phoneIn, sendBtn);
+  const stepCode = h('div', { class: 'phone-row', hidden: true }, codeIn, okBtn);
+  const mask = (p) => (p ? `${p.slice(0, 4)}••••${p.slice(-2)}` : '');
+  const paintPhone = () => {
+    const ph = store.get().user?.phone || '';
+    phoneState.className = `phone-state ${ph ? 'ok' : ''}`;
+    phoneState.textContent = ph ? `✔ ${t('phone.verified')} · ${mask(ph)}` : t('phone.notVerified');
+    stepSend.hidden = Boolean(ph); stepCode.hidden = Boolean(ph) || !sent;
+    phoneMsg.hidden = Boolean(ph);
+  };
+  let sent = false;
+  sendBtn.addEventListener('click', async () => {
+    sendBtn.disabled = true; phoneMsg.textContent = '';
+    const r = await actions.phoneStart(phoneIn.value);
+    sendBtn.disabled = false;
+    if (!r.ok) { phoneMsg.textContent = t(r.key); return; }
+    sent = true; phoneMsg.textContent = t('phone.sent') + (store.get().backendKind === 'demo' ? ` ${t('phone.demoHint', { code: PHONE.DEMO_CODE })}` : '');
+    paintPhone(); codeIn.focus();
+  });
+  okBtn.addEventListener('click', async () => {
+    okBtn.disabled = true;
+    const r = await actions.phoneConfirm(codeIn.value);
+    okBtn.disabled = false;
+    if (!r.ok) { phoneMsg.textContent = t(r.key); return; }
+    sent = false; paintPhone();
+  });
+  paintPhone();
+  const unsubPhone = store.subscribe(['user'], paintPhone);
+
   const acct = s.user?.anonymous ? t('prof.guest') : s.user?.name || t('prof.loggedIn');
 
   root.append(
@@ -42,6 +109,17 @@ export function mount(root) {
         h('h2', { text: t('prof.myProfile') }),
         createProfileForm({ initial: s.profile ?? {}, submitLabel: t('common.save'), onSubmit: (p) => actions.saveProfile(p) }),
       ),
+      h('div', { class: 'panel', id: 'phone-panel' },
+        h('h2', { text: `✔ ${t('phone.title')}` }),
+        h('p', { class: 'muted small', text: t('phone.desc') }),
+        phoneState, stepSend, stepCode, phoneMsg,
+        h('div', { id: 'phone-recaptcha' })),
+      adminPanel,
+      h('div', { class: 'panel', id: 'app-panel' },
+        h('h2', { text: `📲 ${t('app.title')}` }),
+        h('p', { class: 'muted small', text: t('app.desc') }),
+        appState, installBtn, notifyBtn, notifyMsg, testBtn,
+        h('p', { class: 'muted small', text: t('app.notifyNote') })),
       h('div', { class: 'panel' },
         h('h2', { text: t('prof.privacy') }),
         h('label', { class: 'switch-row', for: 'vis' }, h('div', null, h('strong', { text: t('prof.showLoc') }), visHint), toggle),
@@ -65,5 +143,5 @@ export function mount(root) {
     ),
   );
 
-  return { unmount() { unsub(); } };
+  return { unmount() { unsub(); unsubPhone(); unsubApp(); unsubAdm(); } };
 }

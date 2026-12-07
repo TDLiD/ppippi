@@ -1,4 +1,4 @@
-"""v3.13.0: 지도 좌측 하단 접속자 패널(반경 내 / 국가별) — 프로필 정보 전부 표시. Leaflet 필요: cd /tmp/lf && npm i leaflet@1.9.4"""
+"""v3.17.0: 지도 좌측 하단 접속자 패널(반경 내 / 국가별) — 프로필 정보 전부 표시. Leaflet 필요: cd /tmp/lf && npm i leaflet@1.9.4"""
 import sys
 from playwright.sync_api import sync_playwright
 D="/tmp/lf/node_modules/leaflet/dist/"; S="window.__ppippi.store.get()"; fails=[]

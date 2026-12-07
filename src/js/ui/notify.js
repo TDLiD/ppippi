@@ -7,6 +7,7 @@ import { store } from '../core/state.js';
 import { actions } from '../core/actions.js';
 import { t } from '../i18n/index.js';
 import { avatarEl } from './avatar.js';
+import { showLocalNotification } from '../services/install.js';
 
 const MSG_MS = 7000;
 const MAX_CARDS = 4;
@@ -44,6 +45,7 @@ export function initNotify() {
     for (const w of s.waves) {
       const key = `w:${w.from}`; live.add(key);
       if (reqCards.has(key) || dismissed.has(key)) continue;
+      if (document.hidden) showLocalNotification(t('pop.waveTitle', { name: w.n }), t('pop.waveSub'), `ppippi-${key}`, '#/friends');
       reqCards.set(key, requestCard(key, avatarEl(w.e, 'avatar sm', w.from), t('pop.waveTitle', { name: w.n }), t('pop.waveSub'),
         async () => { const id = await actions.acceptWave(w); if (id) location.hash = `#/chat/${id}`; },
         () => actions.declineWave(w)));
@@ -65,9 +67,7 @@ export function initNotify() {
       h('button', { class: 'x', type: 'button', 'aria-label': t('common.close'), text: '✕', onclick: () => close(el) }));
     host.append(el); trim();
     setTimeout(() => el.remove(), MSG_MS);
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-      try { new Notification(c.n || 'ppippi', { body: c.l || '', tag: `ppippi-${c.id}` }); } catch { /* 일부 모바일 브라우저는 생성자를 막는다 */ }
-    }
+    if (document.hidden) showLocalNotification(c.n || 'ppippi', c.l || '', `ppippi-${c.id}`, `#/chat/${c.id}`);
   }
 
   function syncMessages() {

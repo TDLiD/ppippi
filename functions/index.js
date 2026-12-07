@@ -63,3 +63,27 @@ exports.onReportIndexed = onValueCreated({ ref: '/reportIdx/{target}/{by}', regi
   await db.ref(`moderation/${target}`).set({ state, n, t: admin.database.ServerValue.TIMESTAMP });
   await db.ref().update({ [`locations/${target}`]: null, [`online/${target}`]: null });
 });
+
+// ───── v3.15.0 푸시 알림 스캐폴드 (⚠ 미배포·미검증) ─────
+// 새 메시지/인사가 생기면 상대의 FCM 토큰(pushTokens/{uid})으로 푸시를 보낸다. 클라이언트에서 VAPID 키(constants.js PUSH.VAPID_KEY)를 설정해야 토큰이 등록된다.
+// 개인정보 보호: 메시지 본문 대신 '새 메시지가 도착했어요' 같은 일반 문구만 보낸다.
+async function pushTo(uid, title, body, url, tag) {
+  const snap = await db.ref(`pushTokens/${uid}`).get();
+  const tokens = []; const keys = [];
+  snap.forEach((c) => { if (c.val()?.k) { tokens.push(c.val().k); keys.push(c.key); } });
+  if (!tokens.length) return;
+  const res = await admin.messaging().sendEachForMulticast({ tokens, data: { title, body, url, tag } });
+  const dead = {};
+  res.responses.forEach((r, i) => { if (!r.success && /registration-token-not-registered|invalid-argument/.test(r.error?.code || '')) dead[`pushTokens/${uid}/${keys[i]}`] = null; });
+  if (Object.keys(dead).length) await db.ref().update(dead);
+}
+const { onValueWritten } = require('firebase-functions/v2/database');
+exports.pushOnMessage = onValueWritten({ ref: '/userChats/{uid}/{chatId}', region: 'asia-southeast1' }, async (event) => {
+  const after = event.data.after.val(); const before = event.data.before.val();
+  if (!after || !after.lu || after.lu === event.params.uid) return; // 내가 보낸 것은 제외
+  if (before && before.t === after.t) return;
+  await pushTo(event.params.uid, 'ppippi', 'New message', `#/chat/${event.params.chatId}`, `ppippi-${event.params.chatId}`);
+});
+exports.pushOnWave = onValueCreated({ ref: '/waves/{to}/{from}', region: 'asia-southeast1' }, async (event) => {
+  await pushTo(event.params.to, 'ppippi', 'Someone said hi 👋', '#/friends', `ppippi-w-${event.params.from}`);
+});

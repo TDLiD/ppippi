@@ -30,3 +30,19 @@ self.addEventListener('fetch', (e) => {
       .catch(async () => (await caches.match(req)) || (req.mode === 'navigate' ? caches.match('index.html') : Response.error())),
   );
 });
+
+// v3.15.0: 푸시(FCM 등) 수신 + 알림 클릭 시 앱 열기/이동
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  const n = d.notification || d.data || d;
+  e.waitUntil(self.registration.showNotification(n.title || 'ppippi', { body: n.body || '', tag: n.tag || 'ppippi', data: { url: n.url || (d.data && d.data.url) || './' }, icon: 'assets/icons/icon.svg', badge: 'assets/icons/icon.svg' }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (list) => {
+    for (const c of list) { if ('focus' in c) { await c.focus(); if ('navigate' in c && url !== c.url) { try { await c.navigate(url); } catch { /* 무시 */ } } return; } }
+    return self.clients.openWindow(url);
+  }));
+});

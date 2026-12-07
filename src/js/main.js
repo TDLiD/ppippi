@@ -7,10 +7,12 @@ import { routes } from './routes.js';
 import { startApp } from './core/app.js';
 import { toast } from './ui/toast.js';
 import { initNotify } from './ui/notify.js';
+import { initCallUi } from './ui/call-ui.js';
 import { initEffects } from './ui/effects.js';
 import { $ } from './utils/dom.js';
 import { t, getLang, setLang } from './i18n/index.js';
 import { load } from './utils/storage.js';
+import { initInstall } from './services/install.js';
 
 // 1) 버전 표시 (항상 상단에 보이는 topbar — 어떤 화면/상태에서도 유지)
 const verEl = $('#app-version');
@@ -142,6 +144,7 @@ addEventListener('unhandledrejection', onGlobalError);
 
 // 5) 시작
 initNotify();
+initCallUi();
 initEffects();
 router.start();
 startApp();
@@ -149,6 +152,7 @@ startApp();
 // 6) ?debug → 성능 오버레이 (지연 로딩)
 if (new URLSearchParams(location.search).has('debug')) import('./ui/debug.js').then((m) => m.mountDebug());
 
+initInstall();
 window.__ppippi = { version: VERSION, store, actions };
 
 // PWA: 서비스 워커 등록(https 또는 localhost 에서만 동작). 버전이 바뀌면 새 캐시로 교체된다.

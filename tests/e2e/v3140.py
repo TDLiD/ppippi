@@ -1,0 +1,37 @@
+"""v3.14.0: 전화 인증(데모) + 인증 배지."""
+import sys
+from playwright.sync_api import sync_playwright
+S="window.__ppippi.store.get()"; fails=[]
+def check(n,ok,d=''):
+    print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
+    if not ok: fails.append(n)
+with sync_playwright() as pw:
+    b=pw.chromium.launch(); ctx=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation"],locale="ko-KR")
+    p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
+    p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
+    p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","인증"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar",state="visible")
+    p.wait_for_function(f"{S}.nearby.length>0",timeout=8000)
+    p.click("#tabbar a[data-tab=nearby]"); p.wait_for_selector(".person",timeout=8000)
+    p.wait_for_timeout(500)
+    r=p.evaluate("""async()=>{const all=await window.__ppippi.actions?.loadOnlineAll?.(); return all?{pv:all.filter(x=>x.pv).length,no:all.filter(x=>!x.pv).length}:null}""")
+    ok=p.evaluate(f"[...document.querySelectorAll('.person')].every(el=>{{const u={S}.nearby.find(x=>x.uid===el.dataset.uid); return !u || (!!u.pv)===!el.querySelector('.vbadge').hidden}})")
+    check("카드의 ✔ 배지가 pv 값과 일치", ok)
+    check("접속자 중 인증/미인증이 섞여 있음", bool(r) and r['pv']>0 and r['no']>0, str(r))
+    p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#phone-panel")
+    check("처음엔 미인증 문구", "아직 인증하지 않았어요" in p.inner_text(".phone-state"))
+    p.fill("#phone-no","0812345"); p.click("#phone-send"); p.wait_for_timeout(200)
+    check("형식이 틀리면 안내", "국가번호" in p.inner_text("#phone-msg"))
+    p.fill("#phone-no","+62 812-3456-7890"); p.click("#phone-send"); p.wait_for_selector("#phone-code",state="visible",timeout=3000)
+    check("인증번호 입력칸 + 데모 안내", "123456" in p.inner_text("#phone-msg"))
+    p.fill("#phone-code","000000"); p.click("#phone-ok"); p.wait_for_timeout(400)
+    check("틀린 번호 → 오류 안내", "맞지 않거나" in p.inner_text("#phone-msg"))
+    p.fill("#phone-code","123456"); p.click("#phone-ok"); p.wait_for_function("document.querySelector('.phone-state').classList.contains('ok')",timeout=4000)
+    txt=p.inner_text(".phone-state")
+    check("인증 완료 표시(번호는 가려서)", "인증됨" in txt and "••••" in txt and "81234567890" not in txt, txt)
+    check("store: user.phone / profile.pv", p.evaluate(f"!!{S}.user.phone && {S}.profile.pv===true"))
+    check("입력칸 숨김", p.locator("#phone-no").is_hidden())
+    # 새로고침 후에도 유지(데모 저장)
+    p.reload(); p.wait_for_selector("#tabbar",state="visible",timeout=8000); p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#phone-panel")
+    check("새로고침 후에도 인증 유지", "인증됨" in p.inner_text(".phone-state"))
+    check("오류 없음", not errs, str(errs[:2])); b.close()
+print('FAILED',fails) if fails else print('ALL PASS'); sys.exit(1 if fails else 0)

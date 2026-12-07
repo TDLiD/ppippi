@@ -14,6 +14,8 @@ body::before {
 }
 .app, .topbar, .view, .tabbar { position: relative; z-index: 1; }
 .app { background: transparent; }
+/* 터치 기기: 키보드가 열려도 화면이 밀리지 않도록 앱 프레임은 fixed 유지(layout.css 의 규칙이 위 relative 에 덮이지 않게) */
+@media (pointer: coarse) { .app { position: fixed; } }
 .view { background: transparent !important; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent; }
 ::selection { background: color-mix(in srgb, var(--brand-2) 28%, transparent); }
 

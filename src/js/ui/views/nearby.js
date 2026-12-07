@@ -12,6 +12,7 @@ import { createPersonCard, updatePersonCard } from '../components/person-card.js
 import { confirmSheet, openSheet } from '../sheet.js';
 import { toast } from '../toast.js';
 import { avatarText } from '../avatar.js';
+import { createDailyPicks } from '../components/daily-picks.js';
 import { pageHero } from '../components/page-hero.js';
 
 export function mount(root) {
@@ -72,10 +73,12 @@ export function mount(root) {
   const empty = h('div', { class: 'empty', hidden: true });
   const errBox = h('div', { class: 'note note-error', hidden: true });
 
+  const daily = createDailyPicks();
   const radioBar = h('div', { class: 'toolbar radiobar' }, h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': t('nb.radius') }, chips));
   root.append(
     h('section', { class: 'page page-nearby' },
       pageHero('nearby'),
+      daily.el,
       h('div', { class: 'toolbar scopebar' }, scopeBar),
       radioBar,
       countryBar,
@@ -227,6 +230,7 @@ export function mount(root) {
 
   return {
     unmount() {
+      daily.destroy();
       root.removeEventListener('click', onClick);
       unsub();
       clearInterval(tick);

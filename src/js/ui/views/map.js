@@ -13,6 +13,7 @@ import { freshness } from '../../utils/freshness.js';
 import { haversine, formatAgo } from '../../utils/geo.js';
 import { avatarEl } from '../avatar.js';
 import { genderEl } from '../gender.js';
+import { verifiedEl } from '../verified.js';
 import { createWhoPanel } from '../components/who-panel.js';
 
 const LEAFLET = {
@@ -79,16 +80,16 @@ export async function mount(root) {
       onclick: () => { if (hasChat) location.hash = `#/chat/${actions.chatIdWith(p.uid)}`; else { actions.wave(p); map.closePopup(); } },
     });
     return h('div', { class: 'map-popup' },
-      h('div', { class: 'map-popup-head' }, avatarEl(p.e, 'avatar sm', p.uid), h('strong', { text: p.n || '' }), genderEl(p.gd)),
+      h('div', { class: 'map-popup-head' }, avatarEl(p.e, 'avatar sm', p.uid), h('strong', { text: p.n || '' }), genderEl(p.gd), verifiedEl(p.pv === true)),
       h('p', { class: 'muted small', text: p.b || t('map.noBio') }),
       h('div', { class: 'map-popup-foot' }, h('span', { class: 'dist', text: formatDistance(p.dist) }), btn),
     );
   }
   // 기본 표시: 위치 위에 작은 라벨(프로필 이미지 + 닉네임 + 성별). 누르면 상세 카드(채팅 요청)
-  const pinSig = (p) => `${p.n}|${p.e}|${p.gd}`;
+  const pinSig = (p) => `${p.n}|${p.e}|${p.gd}|${p.pv ? 1 : 0}`;
   function pinIcon(p) {
     const el = h('div', { class: 'map-pin' },
-      h('div', { class: 'pin-chip' }, avatarEl(p.e, 'avatar xs', p.uid), h('span', { class: 'pin-name', text: p.n || '' }), genderEl(p.gd)),
+      h('div', { class: 'pin-chip' }, avatarEl(p.e, 'avatar xs', p.uid), h('span', { class: 'pin-name', text: p.n || '' }), genderEl(p.gd), verifiedEl(p.pv === true)),
       h('span', { class: 'pin-dot' }));
     return L.divIcon({ html: el, className: 'map-pin-wrap', iconSize: [0, 0], iconAnchor: [0, 0] });
   }

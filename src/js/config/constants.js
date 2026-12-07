@@ -146,6 +146,14 @@ export const COUNTRY_LIMITS = {
   POLL_MS: 30 * 1000,
 };
 
+// ───── v3.14.0: 전화 인증 ─────
+export const PHONE = {
+  RE: /^\+[1-9][0-9]{7,14}$/, // E.164
+  CODE_RE: /^[0-9]{6}$/,
+  DEMO_CODE: '123456', // 데모 모드 전용 인증번호
+  REQUIRE_FOR_WAVE: false, // true 면 전화 인증을 마친 사람만 인사/채팅 요청을 보낼 수 있다(운영 정책에 맞게 켜기)
+};
+
 // ───── v3.3.2: 성별 · 사진 아바타 ─────
 export const GENDERS = ['m', 'f']; // 필수 선택. 저장값은 'm'|'f' (Rules 의 ^[mf]$ 와 동일)
 export const PHOTO = {
@@ -166,3 +174,18 @@ export const MAP_CLUSTER = { CELL_PX: 64 };
 
 // ───── v3.5.0: 그룹 대화 ─────
 export const MAX_GROUP_INVITES = 6; // 한 번에 초대할 수 있는 인원(방 전체 상한은 규칙에서 8명)
+
+// ───── v3.15.0: 설치(PWA)·알림 ─────
+export const PUSH = {
+  // Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → 웹 푸시 인증서(공개 키)를 넣으면 FCM 푸시가 켜진다. 비어 있으면 '앱이 열려 있을 때' 알림만 동작.
+  VAPID_KEY: '',
+  PREF_KEY: 'notif.on', // localStorage: 사용자가 알림을 켰는지
+};
+
+// ───── v3.18.0: 음성 통화(WebRTC) ─────
+export const VOICE = {
+  // STUN 만 기본 제공. 대칭형 NAT/일부 이동통신망에서는 TURN 서버가 필요하다 → 운영 시 아래에 TURN 을 추가(자격 증명은 짧은 수명 토큰 권장).
+  ICE_SERVERS: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }],
+  RING_MS: 45000, // 상대가 받지 않으면 끊는 시간 / 수신 알림 유효 시간
+  CONNECT_MS: 20000, // 수락 후 연결 제한 시간
+};

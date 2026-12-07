@@ -1,4 +1,4 @@
-"""v3.13.0 E2E: 성별 필수, 사진 아바타(500KB 제한·미리보기·저장·삭제), 지도 상단 접속자 + 채팅 요청."""
+"""v3.18.0 E2E: 성별 필수, 사진 아바타(500KB 제한·미리보기·저장·삭제), 지도 상단 접속자 + 채팅 요청."""
 import os, sys, io, struct, zlib
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get("PPIPPI_URL", "http://localhost:5173/")
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     p.on("pageerror", lambda e: errs.append(str(e)))
     p.goto(BASE + "?demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "사진테스터")
-    check("버전 v3.13.0", p.inner_text("#app-version") == "v3.13.0")
+    check("버전 v3.18.0", p.inner_text("#app-version") == "v3.18.0")
     check("성별 선택 항목(필수) 표시", p.locator("[data-gd]").count() == 2)
     p.click("form button[type=submit]"); p.wait_for_timeout(400)
     check("성별 미선택 시 가입 진행 불가", p.evaluate(f"{S}.phase") == "needProfile")

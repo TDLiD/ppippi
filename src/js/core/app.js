@@ -12,7 +12,11 @@ import { detectCountry, normalizeScope, validCountry } from '../utils/country.js
 import { createPresence } from '../services/presence.js';
 import { createSharing } from '../services/sharing.js';
 import { createLocationWatcher, getCurrentPosition } from '../services/location.js';
-import { COUNTRY_LIMITS, COUNTRY_ALL, SORTS, LANGUAGES, MAX_LANGS, STATUS_BY_ID, STATUS_DURATIONS, LIMITS, PRESETS, RADII_M, DEFAULT_RADIUS_M, SHARE_DURATIONS, FRIEND_LIMITS, REPORT, MEET, MAX_GROUP_INVITES } from '../config/constants.js';
+import { createCalls } from './call.js';
+import { compatibility } from '../services/compat.js';
+import { ensurePicks, markAct, loadState } from '../services/daily.js';
+const loadDailyCard = (me, uid) => loadState(me).picks.find((p) => p.uid === uid) || null;
+import { PHONE, COUNTRY_LIMITS, COUNTRY_ALL, SORTS, LANGUAGES, MAX_LANGS, STATUS_BY_ID, STATUS_DURATIONS, LIMITS, PRESETS, RADII_M, DEFAULT_RADIUS_M, SHARE_DURATIONS, FRIEND_LIMITS, REPORT, MEET, MAX_GROUP_INVITES } from '../config/constants.js';
 import { expiryFor } from '../utils/freshness.js';
 import { t } from '../i18n/index.js';
 import { pairId } from '../utils/geo.js';
@@ -53,6 +57,16 @@ function normalizeProfile(p) {
   return out;
 }
 
+function phoneErrKey(e) {
+  const c = e?.code || e?.message || '';
+  if (/invalid-phone/.test(c)) return 'phone.err.invalid';
+  if (/too-many|quota/.test(c)) return 'phone.err.tooMany';
+  if (/invalid-verification|code-expired|no-pending/.test(c)) return 'phone.err.code';
+  if (/already-in-use|provider-already-linked|account-exists/.test(c)) return 'phone.err.used';
+  if (/captcha|recaptcha/.test(c)) return 'phone.err.captcha';
+  return 'phone.err.generic';
+}
+
 export async function startApp() {
   const prefs = load('prefs', {});
   store.set({
@@ -85,6 +99,7 @@ export async function startApp() {
   const sharing = createSharing({ backend, store });
   const shareSubs = new Map(); // 친구 uid → 구독 해제 (친구별로 구독해야 서버 규칙이 노드 단위로 적용됨)
   let session = null; // { unsubs, watcher }
+  const calls = createCalls({ store, getBackend: () => backend, toast, t });
 
   const savePrefs = () => { const s = store.get(); save('prefs', { ...load('prefs', {}), radius: s.radius, visible: s.visible }); };
 
@@ -108,6 +123,7 @@ export async function startApp() {
       backend.onFriends(user.uid, (friends) => { store.set({ friends }); syncFriendShares(); pruneOutgoing(); }),
     );
     sharing.start();
+    calls.watchInbox(); // v3.18.0: 수신 전화 대기
     // 국가: 프로필 값 → (없으면) 시간대/언어로 추정해 저장. 위치 권한과 무관하며 사용자가 프로필에서 바꿀 수 있다
     let cc = validCountry(profile.cc) ? profile.cc : '';
     if (!cc && !load('prefs', {}).ccOff) { // 사용자가 일부러 비운 경우(ccOff)에는 다시 채우지 않는다
@@ -149,6 +165,7 @@ export async function startApp() {
   }
 
   function leave() {
+    calls.stopWatching();
     for (const off of shareSubs.values()) off();
     shareSubs.clear();
     sharing.teardown();
@@ -193,8 +210,9 @@ export async function startApp() {
 
   backend.onAuth(async (user) => {
     if (session) leave();
-    if (!user) { store.set({ phase: 'signedOut', user: null, profile: null, account: null }); return; }
+    if (!user) { store.set({ phase: 'signedOut', user: null, profile: null, account: null, isAdmin: false }); return; }
     store.set({ user });
+    if (backend.isAdmin) backend.isAdmin().then((v) => { if (store.get().user?.uid === user.uid) store.set({ isAdmin: v === true }); }).catch(() => {});
     try {
       let account = null;
       if (user.email && backend.getAccount) { try { account = await backend.getAccount(user.uid); } catch { /* 계정 정보는 선택 */ } }
@@ -337,6 +355,24 @@ export async function startApp() {
       save('prefs', { ...load('prefs', {}), countryPick: c });
     },
     refreshCountry: () => countryEngine.refreshNow(),
+    /** v3.14.0: 전화 인증. phone 은 E.164(+62…). 실패하면 { ok:false, key } 로 i18n 키를 돌려준다 */
+    async phoneStart(phone) {
+      const p = String(phone || '').replace(/[\s-]/g, '');
+      if (!PHONE.RE.test(p)) return { ok: false, key: 'phone.err.invalid' };
+      try { await backend.phoneStart(p, 'phone-recaptcha'); return { ok: true }; } catch (e) { return { ok: false, key: phoneErrKey(e) }; }
+    },
+    async phoneConfirm(code) {
+      const c = String(code || '').trim();
+      if (!PHONE.CODE_RE.test(c)) return { ok: false, key: 'phone.err.code' };
+      try {
+        const phone = await backend.phoneConfirm(c);
+        const s = store.get();
+        await safe(() => backend.setPhoneVerified(s.user.uid), t('err.profileSave'));
+        store.set({ user: { ...s.user, phone }, profile: { ...(s.profile ?? {}), pv: true } });
+        toast(t('phone.done'), 'ok');
+        return { ok: true };
+      } catch (e) { return { ok: false, key: phoneErrKey(e) }; }
+    },
     /** v3.13.0: 지도 접속자 패널용 — 모든 국가의 접속자(나·차단·오래된 하트비트 제외). 목록 화면의 범위/국가 선택과 무관하다. */
     async loadOnlineAll() {
       const cur = store.get();
@@ -346,15 +382,76 @@ export async function startApp() {
       const now = Date.now();
       return rows
         .filter((r) => r.uid !== cur.user.uid && !blocked.has(r.uid) && validCountry(r.cc) && now - r.t <= COUNTRY_LIMITS.STALE_MS)
-        .map((r) => ({ uid: r.uid, cc: r.cc, gd: r.gd || '', t: r.t, n: r.n, e: r.e, b: r.b || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0 }))
+        .map((r) => ({ uid: r.uid, cc: r.cc, gd: r.gd || '', t: r.t, n: r.n, e: r.e, b: r.b || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true }))
         .sort((a, b) => b.t - a.t);
     },
+    /** 알림을 켠 뒤 FCM 토큰 등록(구성돼 있을 때만) */
+    async registerPush() { const u = store.get().user; return u ? backend.registerPush(u.uid) : { ok: false }; },
+    // ───── v3.18.0 음성 통화 ─────
+    callStart: (chatId) => calls.start(chatId),
+    callAccept: () => calls.accept(),
+    callDecline: () => calls.decline(),
+    callHangup: () => calls.hangup(),
+    callMute: () => calls.toggleMute(),
+    // ───── v3.17.0 매일 추천 · 서로 좋아요 ─────
+    /** 오늘의 추천 목록(하루 고정). 반환: {picks:[{...card, act}], left} */
+    dailyPicks() {
+      const s = store.get();
+      if (!s.user || s.phase !== 'ready') return { picks: [], left: 0 };
+      const ex = new Set([s.user.uid, ...s.blocked, ...s.friends.map((f) => f.uid), ...s.chats.filter((c) => !c.g).map((c) => c.w)]);
+      const seen = new Set(s.nearby.map((u) => u.uid));
+      const cands = [...s.nearby, ...s.countryUsers.filter((u) => !seen.has(u.uid) && seen.add(u.uid)), ...s.dailyPool.filter((u) => !seen.has(u.uid) && seen.add(u.uid))];
+      const stored = loadState(s.user.uid);
+      // 첫 목록이 로딩되는 중(후보가 일부뿐)에는 오늘 추천을 확정하지 않는다: 품질이 떨어진 5명이 하루 동안 고정되는 것을 막음
+      if (!stored.picks.length && !s.dailyPoolAt) return { picks: [], left: 0 };
+      const st = ensurePicks(s.user.uid, cands, { excluded: ex });
+      const picks = st.picks.filter((p) => !s.blocked.includes(p.uid)).map((p) => ({ ...p, act: st.acts[p.uid] || '' }));
+      return { picks, left: picks.filter((p) => !p.act).length };
+    },
+    /** 추천 후보 풀 갱신(전체 접속자 조회 → 호환성 점수 계산). 60초 이내 재호출은 무시 */
+    async refreshDailyPool() {
+      const s = store.get();
+      if (!s.user || s.phase !== 'ready' || Date.now() - s.dailyPoolAt < 60000) return;
+      store.set({ dailyPoolAt: Date.now() });
+      try {
+        const rows = await actions.loadOnlineAll();
+        const me = { i: s.profile?.i, l: s.profile?.l, s: s.profile?.s, sx: s.profile?.sx };
+        const now = Date.now();
+        store.set({ dailyPool: rows.map((u) => ({ ...u, compat: compatibility(me, u, { radius: s.radius, now }) })) });
+      } catch { store.set({ dailyPool: [] }); }
+    },
+    /** 좋아요: 상대가 이미 나에게 인사했다면 곧바로 수락 → 대화방 열림(match). 아니면 인사를 보낸다(상대가 수락하면 연결). 반환: 'match' | 'liked' | '' */
+    async dailyLike(uid) {
+      const s = store.get();
+      const card = s.nearby.find((u) => u.uid === uid) || s.countryUsers.find((u) => u.uid === uid) || s.dailyPool.find((u) => u.uid === uid) || loadDailyCard(s.user.uid, uid);
+      if (!card) return '';
+      const incoming = s.waves.find((w) => w.from === uid);
+      if (incoming) {
+        const chatId = await actions.acceptWave(incoming);
+        if (!chatId) return '';
+        markAct(s.user.uid, uid, 'match'); store.set({ dailyTick: (store.get().dailyTick || 0) + 1 });
+        return { result: 'match', chatId, card };
+      }
+      const before = store.get().sentWaves[uid];
+      await actions.wave(card);
+      if (store.get().sentWaves[uid] === before) return ''; // 실패(또는 대기 시간 중)
+      markAct(s.user.uid, uid, 'like'); store.set({ dailyTick: (store.get().dailyTick || 0) + 1 });
+      return { result: 'liked', card };
+    },
+    dailyPass(uid) { const s = store.get(); markAct(s.user.uid, uid, 'pass'); store.set({ dailyTick: (s.dailyTick || 0) + 1 }); },
+    // ───── v3.16.0 운영자 ─────
+    async adminLoad() { if (!store.get().isAdmin) return null; return safe(() => backend.adminLoad(), t('err.generic')); },
+    async adminResolveReport(id, status) { return store.get().isAdmin && ['dismissed', 'actioned', 'reviewing'].includes(status) && await safe(() => backend.adminResolveReport(id, status, store.get().user.uid).then(() => true), t('err.generic')); },
+    async adminSetModeration(target, state) { return store.get().isAdmin && ['review', 'suspended', 'clear'].includes(state) && await safe(() => backend.adminSetModeration(target, state, store.get().user.uid).then(() => true), t('err.generic')); },
+    async adminPhoto(target, decision) { return store.get().isAdmin && ['approve', 'remove'].includes(decision) && await safe(() => backend.adminPhoto(target, decision, store.get().user.uid).then(() => true), t('err.generic')); },
+    getPhoto: (uid) => backend.getPhoto(uid),
     setSort(v) { if (!SORTS.includes(v)) return; store.set({ sort: v }); save('prefs', { ...load('prefs', {}), sort: v }); },
     refreshNearby: () => engine.refreshNow(),
     getMetrics: () => engine.metrics,
 
     async wave(person) {
       const s = store.get();
+      if (PHONE.REQUIRE_FOR_WAVE && !s.user?.phone) { toast(t('phone.needForWave'), 'error'); location.hash = '#/profile'; return; }
       const last = s.sentWaves[person.uid];
       if (last && Date.now() - last < LIMITS.WAVE_COOLDOWN_MS) { toast(t('wave.already')); return; }
       const ok = await safe(() => backend.sendWave(person.uid, s.user.uid, { n: s.profile.n, e: s.profile.e }).then(() => true), t('wave.fail'));

@@ -10,6 +10,7 @@ import { formatAgo, formatDistance } from '../../utils/geo.js';
 import { t, interestLabel } from '../../i18n/index.js';
 import { avatarEl } from '../avatar.js';
 import { genderEl } from '../gender.js';
+import { verifiedEl } from '../verified.js';
 
 const LANG_LABEL = Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]));
 
@@ -33,7 +34,7 @@ function row(p, { onLocate }, ctx) {
     avatarEl(p.e, 'avatar who-av', p.uid),
     h('div', { class: 'who-main' },
       h('div', { class: 'who-top' },
-        h('strong', { class: 'who-name', text: p.n || t('person.noName') }), genderEl(p.gd),
+        h('strong', { class: 'who-name', text: p.n || t('person.noName') }), genderEl(p.gd), verifiedEl(p.pv === true),
         gdText && h('span', { class: 'who-gd', text: gdText }),
         h('span', { class: `who-live ${age <= 2 * 60 * 1000 ? 'on' : ''}`, title: formatAgo(p.t) }),
         h('span', { class: 'spacer' }),

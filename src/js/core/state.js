@@ -12,6 +12,10 @@ export const store = createStore({
   error: '',
   backendKind: '',
   user: null, // {uid, name, anonymous}
+  dailyPool: [], dailyPoolAt: 0, // v3.17.0: 추천 후보 풀(전체 접속자 — 반경 밖 사람도 포함)
+  call: null, incomingCall: null, // v3.18.0: 진행 중 통화 / 수신 전화
+  dailyTick: 0, // v3.17.0: 오늘의 추천 처리 변경 알림용
+  isAdmin: false, // v3.16.0: 운영자 클레임(규칙이 최종 방어선, 이 값은 화면 표시용)
   profile: null, // {n, e, b, i}
   me: null, // {lat, lng, acc, source}  ← 정확한 좌표는 메모리에만 존재, 서버로 보내지 않음
   locStatus: 'idle',
