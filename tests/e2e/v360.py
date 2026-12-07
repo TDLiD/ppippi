@@ -1,4 +1,4 @@
-# v3.12.0 — 랜딩 3D 지구본: 두 이미지 사이 배치, 캔버스가 실제로 그려지는지, 드래그로 회전하는지, 언어별 문구, 정리(unmount)
+# v3.13.0 — 랜딩 3D 지구본: 두 이미지 사이 배치, 캔버스가 실제로 그려지는지, 드래그로 회전하는지, 언어별 문구, 정리(unmount)
 import sys
 from playwright.sync_api import sync_playwright
 BASE = 'http://localhost:5173/?demo=1'

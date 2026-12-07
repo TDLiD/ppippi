@@ -13,6 +13,7 @@ import { freshness } from '../../utils/freshness.js';
 import { haversine, formatAgo } from '../../utils/geo.js';
 import { avatarEl } from '../avatar.js';
 import { genderEl } from '../gender.js';
+import { createWhoPanel } from '../components/who-panel.js';
 
 const LEAFLET = {
   css: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
@@ -49,6 +50,7 @@ export async function mount(root) {
   if (dead) return { unmount() {} };
 
   const L = window.L;
+  let who = null; // 좌측 하단 접속자 패널(아래에서 만든다)
   map = L.map(mapEl, { zoomControl: false, preferCanvas: true, attributionControl: true });
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -93,7 +95,7 @@ export async function mount(root) {
   function openUser(uid) {
     const cur = store.get().nearby.find((x) => x.uid === uid);
     const m = markers.get(uid);
-    if (cur && m) { map.panTo(m.getLatLng()); popup.setLatLng(m.getLatLng()).setContent(popupNode(cur)).openOn(map); }
+    if (cur && m) { popup.options.autoPanPaddingTopLeft = who?.isOpen() && window.innerWidth >= 700 ? [400, 64] : [12, 64]; map.panTo(m.getLatLng()); popup.setLatLng(m.getLatLng()).setContent(popupNode(cur)).openOn(map); }
   }
 
   // ── 클러스터링: 화면에서 가까이 겹치는 마커를 하나의 숫자 버블로 묶는다(줌/이동 때마다 다시 계산) ──
@@ -227,12 +229,16 @@ export async function mount(root) {
   paintBadge();
   const unsubBadge = store.subscribe(['radius', 'nearby', 'friendShares', 'filters'], paintBadge);
   holder.append(badge);
+  // v3.13.0: 좌측 하단 접속자 패널(반경 내 / 국가별)
+  who = createWhoPanel({ onLocate: (uid) => openUser(uid) });
+  holder.append(who.el);
 
   return {
     unmount() {
       dead = true;
       unsub();
       unsubBadge();
+      who.destroy();
       clearInterval(ticker);
       markers.clear();
       friendMarkers.clear();

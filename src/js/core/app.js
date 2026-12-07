@@ -12,7 +12,7 @@ import { detectCountry, normalizeScope, validCountry } from '../utils/country.js
 import { createPresence } from '../services/presence.js';
 import { createSharing } from '../services/sharing.js';
 import { createLocationWatcher, getCurrentPosition } from '../services/location.js';
-import { SORTS, LANGUAGES, MAX_LANGS, STATUS_BY_ID, STATUS_DURATIONS, LIMITS, PRESETS, RADII_M, DEFAULT_RADIUS_M, SHARE_DURATIONS, FRIEND_LIMITS, REPORT, MEET, MAX_GROUP_INVITES } from '../config/constants.js';
+import { COUNTRY_LIMITS, COUNTRY_ALL, SORTS, LANGUAGES, MAX_LANGS, STATUS_BY_ID, STATUS_DURATIONS, LIMITS, PRESETS, RADII_M, DEFAULT_RADIUS_M, SHARE_DURATIONS, FRIEND_LIMITS, REPORT, MEET, MAX_GROUP_INVITES } from '../config/constants.js';
 import { expiryFor } from '../utils/freshness.js';
 import { t } from '../i18n/index.js';
 import { pairId } from '../utils/geo.js';
@@ -337,6 +337,18 @@ export async function startApp() {
       save('prefs', { ...load('prefs', {}), countryPick: c });
     },
     refreshCountry: () => countryEngine.refreshNow(),
+    /** v3.13.0: 지도 접속자 패널용 — 모든 국가의 접속자(나·차단·오래된 하트비트 제외). 목록 화면의 범위/국가 선택과 무관하다. */
+    async loadOnlineAll() {
+      const cur = store.get();
+      if (!cur.user) return [];
+      const rows = await backend.queryCountry(COUNTRY_ALL, COUNTRY_LIMITS.MAX_RESULTS);
+      const blocked = new Set(cur.blocked);
+      const now = Date.now();
+      return rows
+        .filter((r) => r.uid !== cur.user.uid && !blocked.has(r.uid) && validCountry(r.cc) && now - r.t <= COUNTRY_LIMITS.STALE_MS)
+        .map((r) => ({ uid: r.uid, cc: r.cc, gd: r.gd || '', t: r.t, n: r.n, e: r.e, b: r.b || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0 }))
+        .sort((a, b) => b.t - a.t);
+    },
     setSort(v) { if (!SORTS.includes(v)) return; store.set({ sort: v }); save('prefs', { ...load('prefs', {}), sort: v }); },
     refreshNearby: () => engine.refreshNow(),
     getMetrics: () => engine.metrics,
