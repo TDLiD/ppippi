@@ -17,7 +17,6 @@ export function parseAvatar(code) {
   return o;
 }
 export function buildAvatarCode(o) { return 'a' + KEYS.map((k) => String(Math.max(0, Math.min(AVATAR_COUNTS[k] - 1, o[k] | 0)))).join(''); }
-import { randomPortraitCode } from './portraits.js';
 export function randomAvatarCode(rnd = Math.random) {
   const o = {}; for (const k of KEYS) o[k] = Math.floor(rnd() * AVATAR_COUNTS[k]);
   return buildAvatarCode(o);
@@ -112,14 +111,26 @@ export function avatarSvg(code) {
     + `</g></svg>`;
 }
 
-import { isPortraitCode, portraitSvg } from './portraits.js';
+import { isPortraitCode, portraitFile } from './portraits.js';
 export { isPortraitCode };
 const uriCache = new Map();
 /** 3D 아바타 → data URI. <img> 하나로 그려서 DOM 노드를 최소화하고(목록 수천 개에서도 가볍게) 같은 코드는 캐시한다. */
 export function avatarUri(code) {
   let u = uriCache.get(code);
-  if (!u) { u = 'data:image/svg+xml;utf8,' + encodeURIComponent(isPortraitCode(code) ? portraitSvg(code) : avatarSvg(code)); if (uriCache.size > 500) uriCache.clear(); uriCache.set(code, u); }
+  if (!u) { u = 'data:image/svg+xml;utf8,' + encodeURIComponent(avatarSvg(isPortraitCode(code) ? DEFAULT_CODE : code)); if (uriCache.size > 500) uriCache.clear(); uriCache.set(code, u); }
   return u;
+}
+
+// ── v3.12.0: 인물 아바타는 assets/avatars/{코드}.webp(없으면 jpg|png) 이미지를 쓴다. 파일이 없으면 기본 아바타를 보여 준다. ──
+// 코드는 isPortraitCode 로 검증된 값만 들어오므로 경로 조작 위험이 없다. 없는 파일은 세션 동안 기억해 다시 요청하지 않는다.
+export const PORTRAIT_IMG_EXT = ['webp', 'jpg', 'png'];
+const portraitMiss = new Map(); // code → 이미 실패한 확장자 개수
+function setPortraitImg(img, code) {
+  const tried = portraitMiss.get(code) ?? 0;
+  if (tried >= PORTRAIT_IMG_EXT.length) { img.src = avatarUri(code); return; }
+  img.loading = 'lazy';
+  img.onerror = () => { portraitMiss.set(code, (portraitMiss.get(code) ?? 0) + 1); img.onerror = null; setPortraitImg(img, code); };
+  img.src = `assets/avatars/${portraitFile(code)}.${PORTRAIT_IMG_EXT[tried]}`;
 }
 
 // ── 사진 아바타: 프로필 e 가 'p'+7자 이면 photos/{uid} 의 사진을 가져와 그린다(메모리 캐시, 동시 요청 합침) ──
@@ -166,7 +177,8 @@ export function setAvatar(el, code, uid) {
     el.classList.add('avatar-3d');
     el.classList.toggle('avatar-portrait', isPortraitCode(v));
     const img = document.createElement('img');
-    img.src = avatarUri(v); img.alt = ''; img.decoding = 'async'; img.draggable = false;
+    img.alt = ''; img.decoding = 'async'; img.draggable = false;
+    if (isPortraitCode(v)) setPortraitImg(img, v); else img.src = avatarUri(v);
     el.replaceChildren(img);
   } else { el.classList.remove('avatar-3d'); el.textContent = v; }
 }

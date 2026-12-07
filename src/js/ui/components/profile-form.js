@@ -5,7 +5,7 @@ import { INTERESTS, LIMITS, LANGUAGES, MAX_LANGS, STATUSES, STATUS_DURATIONS } f
 import { t, interestLabel } from '../../i18n/index.js';
 import { toast } from '../toast.js';
 import { avatarEl, setAvatar, setAvatarPhotoUri, isPhotoCode } from '../avatar.js';
-import { isPortraitCode, portraitGender, randomPortraitCode, PORTRAIT_CODES } from '../portraits.js';
+import { isPortraitCode, portraitGender, portraitFile, randomPortraitCode, PORTRAIT_CODES } from '../portraits.js';
 import { GENDERS, PHOTO } from '../../config/constants.js';
 import { checkPhotoFile, resizePhoto } from '../../utils/image.js';
 import { store } from '../../core/state.js';
@@ -26,13 +26,14 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
     placeholder: t('pf.namePh'), autocomplete: 'nickname', value: initial.n || '',
   });
 
-  // ── 아바타: 완성된 인물 목록(남성 20 / 여성 20)에서 고르거나, 내 사진을 올린다 (피부·머리 같은 세부 옵션은 없음) ──
+  // ── 아바타: 완성된 인물 목록(남성 27 / 여성 29)에서 고르거나, 내 사진을 올린다 (피부·머리 같은 세부 옵션은 없음) ──
   const myUid = store.get().user?.uid;
   const hadPhoto = isPhotoCode(initial.e); // 기존에 사진 아바타를 쓰고 있었는지
   let photoMode = hadPhoto; // 현재 사진 아바타 상태
   let photoUri; // 이번에 새로 고른 사진(data URI)
   let touched = Boolean(initial.e); // 사용자가 직접 고른 적 있는지(없으면 성별 선택에 맞춰 기본 아바타를 바꿔 줌)
-  if (!isPortraitCode(state.e) && !isPhotoCode(state.e) && !state.e) state.e = randomPortraitCode(state.gd);
+  if (isPortraitCode(state.e)) state.e = portraitFile(state.e); // 예전 번호는 지금 있는 이미지로 맞춤
+  else if (!isPhotoCode(state.e) && !state.e) state.e = randomPortraitCode(state.gd);
   let tab = state.gd || portraitGender(state.e) || 'm'; // 목록에 보이는 성별
   const preview = avatarEl(state.e, 'avatar avatar-xl', myUid);
 
@@ -91,7 +92,7 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
   function onGender(g) {
     tab = g;
     if (!touched && !photoMode) state.e = randomPortraitCode(g);
-    else if (!photoMode && isPortraitCode(state.e) && portraitGender(state.e) !== g) state.e = PORTRAIT_CODES[g][Number(state.e.slice(1)) - 1];
+    else if (!photoMode && isPortraitCode(state.e) && portraitGender(state.e) !== g) state.e = PORTRAIT_CODES[g][(Number(state.e.slice(1)) - 1) % PORTRAIT_CODES[g].length];
     paintAvatar();
   }
 

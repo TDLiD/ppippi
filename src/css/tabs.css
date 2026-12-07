@@ -87,3 +87,19 @@
 @media (prefers-reduced-motion: reduce) { .page-hero *, .page-hero::before, .page-hero .ph-shine, .page .list > *, .mb-dot { animation: none !important; } }
 .page.settled > *, .page.settled .list > * { animation: none; }
 @media (max-width: 520px) { .map-titlechip small { display: none; } .map-titlechip { max-width: 46vw; padding: 7px 11px; } }
+
+/* ───────── v3.10 인물 아바타 3D 타일 ───────── */
+.av-gallery { grid-template-columns: repeat(auto-fill, 76px); grid-auto-rows: 76px; gap: 10px; perspective: 700px; max-height: 330px; padding: 6px 4px; }
+.av-pick { width: 76px; height: 76px; border-radius: 22px; overflow: visible; box-shadow: 0 8px 16px -8px rgb(0 0 0 / 55%); transition: transform 0.3s var(--ease), box-shadow 0.3s, border-color 0.2s; transform-style: preserve-3d; }
+.av-pick .avatar { border-radius: 22px !important; overflow: hidden; }
+.av-pick .avatar.avatar-portrait, .av-pick .avatar.avatar-portrait img { border-radius: 22px !important; }
+@media (hover: hover) and (pointer: fine) { .av-pick:hover { transform: translateY(-4px) rotateX(8deg) rotateY(-6deg) scale(1.06); box-shadow: 0 18px 24px -12px rgb(0 0 0 / 60%), 0 0 0 1px color-mix(in srgb, var(--gold-2) 70%, transparent); border-color: transparent; } }
+.av-pick[aria-checked='true'] { border-color: var(--gold-2); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold-2) 45%, transparent), 0 14px 24px -10px rgb(233 185 73 / 55%); transform: translateY(-2px) scale(1.04); }
+.av-preview .avatar-xl, .av-editor > :first-child .avatar { border-radius: 26% !important; box-shadow: 0 22px 30px -14px rgb(0 0 0 / 65%), 0 0 0 2px color-mix(in srgb, var(--gold-2) 55%, transparent); animation: av-float 4s ease-in-out infinite; }
+@keyframes av-float { 0%, 100% { transform: translateY(0) rotateY(0); } 50% { transform: translateY(-4px) rotateY(6deg); } }
+@media (max-width: 560px) { .av-gallery { grid-template-columns: repeat(auto-fill, 64px); grid-auto-rows: 64px; } .av-pick { width: 64px; height: 64px; } }
+@media (prefers-reduced-motion: reduce) { .av-preview .avatar-xl, .av-editor > :first-child .avatar { animation: none; } .av-pick, .av-pick:hover { transition: none; transform: none; } }
+.page.welcome .av-editor { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.page.welcome .av-preview { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+.page.welcome .av-gallery { grid-template-columns: repeat(auto-fill, 66px); grid-auto-rows: 66px; justify-content: center; max-height: 300px; }
+.page.welcome .av-pick { width: 66px; height: 66px; }
