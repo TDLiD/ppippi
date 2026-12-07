@@ -25,13 +25,13 @@ export function mount(root) {
     const s = store.get();
     const { m, x } = s.share;
     const title = m === 'on' ? t('share.on') : m === 'paused' ? t('share.paused') : m === 'ghost' ? t('share.ghost') : t('share.off');
-    const sub = (m === 'on' || m === 'paused') ? (x === -1 ? t('share.until') : t('share.expires', { time: formatClock(x) })) : '';
+    const sub = m === 'ghost' && s.ghostUntil > Date.now() ? t('share.ghostUntil', { time: formatClock(s.ghostUntil) }) : (m === 'on' || m === 'paused') ? (x === -1 ? t('share.until') : t('share.expires', { time: formatClock(x) })) : '';
     const btns = [];
     if (m === 'off') for (const [k, label] of DURATIONS) btns.push(h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { share: k }, text: t(label), onclick: () => actions.shareBegin(k) }));
     if (m === 'on') btns.push(h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'pause' }, text: t('share.pause'), onclick: () => actions.sharePause() }));
     if (m === 'paused') btns.push(h('button', { class: 'btn btn-primary btn-sm', type: 'button', dataset: { act: 'resume' }, text: t('share.resume'), onclick: () => actions.shareResume() }));
     if (m === 'on' || m === 'paused') btns.push(h('button', { class: 'btn btn-danger btn-sm', type: 'button', dataset: { act: 'stop' }, text: t('share.stop'), onclick: () => actions.shareStop() }));
-    if (m !== 'ghost') btns.push(h('button', { class: 'btn btn-plain btn-sm', type: 'button', dataset: { act: 'ghost' }, text: t('share.ghostOn'), onclick: () => actions.setGhost(true) }));
+    if (m !== 'ghost') for (const [k, ms] of [['1h', 3600000], ['8h', 8 * 3600000], ['', 0]]) btns.push(h('button', { class: 'btn btn-plain btn-sm', type: 'button', dataset: { act: 'ghost', for: k || 'manual' }, text: k ? t('share.ghostFor', { h: k }) : t('share.ghostOn'), onclick: () => actions.setGhost(true, ms) }));
     else btns.push(h('button', { class: 'btn btn-primary btn-sm', type: 'button', dataset: { act: 'unghost' }, text: t('share.ghostOff'), onclick: () => actions.setGhost(false) }));
     return h('div', { class: 'panel', id: 'share-card' },
       h('h2', { text: t('share.title') }),
@@ -142,7 +142,7 @@ export function mount(root) {
     if (keepId) { const el = page.querySelector(`#${keepId}`); if (el) { el.focus(); if (caret != null) try { el.setSelectionRange(caret, caret); } catch { /* 일부 입력 타입 */ } } }
   }
   const render = rafOnce(renderNow);
-  const unsub = store.subscribe(['friends', 'friendRequests', 'outgoingReq', 'friendShares', 'share', 'me', 'profile'], render);
+  const unsub = store.subscribe(['friends', 'friendRequests', 'outgoingReq', 'friendShares', 'share', 'ghostUntil', 'me', 'profile'], render);
   renderNow();
   const tick = setInterval(render, 30 * 1000); // 신선도 문구 갱신
   return { unmount() { unsub(); clearInterval(tick); clearTimeout(settle); } };

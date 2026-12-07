@@ -1,7 +1,7 @@
 # v3.17.0 — 프리미엄 디자인 레이어: 스타일 적용, 3D 틸트(마우스), 모션 줄이기, 화면 넘침 없음, 로그인 후 각 화면 오류 없음
 import sys
 from playwright.sync_api import sync_playwright
-BASE = 'http://localhost:5173/?demo=1'
+BASE = 'http://localhost:5173/?demo=1&member=1'
 fails = []
 def check(name, ok, info=''):
     print(('PASS ' if ok else 'FAIL ') + name, info)
@@ -13,7 +13,7 @@ with sync_playwright() as p:
         c = b.new_context(**kw); c.route(lambda u: any(x in u for x in ('unpkg.com', 'openstreetmap.org', 'gstatic.com')), lambda r: r.abort()); return c
     # 1) 스타일 적용
     c = ctx(viewport={'width': 1440, 'height': 900}, color_scheme='dark'); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto(BASE + '#/welcome'); pg.wait_for_selector('.pcard')
+    pg.goto(BASE + '?member=1#/welcome'); pg.wait_for_selector('.pcard')
     st = pg.evaluate("""() => { const q=(s)=>getComputedStyle(document.querySelector(s)); return {
       sheets: [...document.styleSheets].some(s => (s.href||'').includes('premium.css')),
       blur: q('.topbar').backdropFilter || q('.topbar').webkitBackdropFilter, grad: q('.btn-primary').backgroundImage,
@@ -31,7 +31,7 @@ with sync_playwright() as p:
     c.close()
     # 3) 실제 마우스처럼: 틸트 동작
     c = ctx(viewport={'width': 1440, 'height': 900}); c.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>false});")
-    pg = c.new_page(); pg.goto(BASE + '#/welcome'); pg.wait_for_selector('.globe-fig'); pg.wait_for_timeout(1200)
+    pg = c.new_page(); pg.goto(BASE + '?member=1#/welcome'); pg.wait_for_selector('.globe-fig'); pg.wait_for_timeout(1200)
     bb = pg.query_selector('.globe-fig').bounding_box()
     pg.mouse.move(bb['x'] + bb['width'] * 0.85, bb['y'] + bb['height'] * 0.2, steps=4); pg.wait_for_timeout(300)
     t = pg.evaluate("() => { const e=document.querySelector('.globe-fig'); return {fx:e.dataset.fx, ry:e.style.getPropertyValue('--ry'), rx:e.style.getPropertyValue('--rx'), tf:getComputedStyle(e).transform}; }")
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     c.close()
     # 4) 모션 줄이기: 틸트/애니메이션 꺼짐
     c = ctx(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce'); c.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>false});")
-    pg = c.new_page(); pg.goto(BASE + '#/welcome'); pg.wait_for_selector('.globe-fig'); bb = pg.query_selector('.globe-fig').bounding_box()
+    pg = c.new_page(); pg.goto(BASE + '?member=1#/welcome'); pg.wait_for_selector('.globe-fig'); bb = pg.query_selector('.globe-fig').bounding_box()
     pg.mouse.move(bb['x'] + 300, bb['y'] + 40, steps=3); pg.wait_for_timeout(200)
     check('모션 줄이기: 틸트 없음 + 칩 애니메이션 없음', pg.evaluate("() => !document.querySelector('[data-fx]') && getComputedStyle(document.querySelector('.eyebrow .dot')).animationName === 'none'"))
     c.close()
@@ -57,7 +57,7 @@ with sync_playwright() as p:
     for scheme, vp in [('light', {'width': 1440, 'height': 900}), ('dark', {'width': 390, 'height': 844})]:
         c = ctx(viewport=vp, color_scheme=scheme, geolocation={'latitude': -6.2088, 'longitude': 106.8456}, permissions=['geolocation'], locale='ko-KR')
         pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.goto(BASE); pg.wait_for_selector('#agree'); pg.check('#agree'); pg.click('text=게스트로 시작하기'); pg.wait_for_selector('#pf-name'); pg.fill('#pf-name', '디자인'); pg.click('[data-gd=m]'); pg.click('form button[type=submit]')
+        pg.goto(BASE + "?member=1"); pg.wait_for_selector('#agree'); pg.check('#agree'); pg.click('text=게스트로 시작하기'); pg.wait_for_selector('#pf-name'); pg.fill('#pf-name', '디자인'); pg.click('[data-gd=m]'); pg.click('form button[type=submit]')
         pg.wait_for_selector('#tabbar a[data-tab=nearby]', state='attached'); pg.wait_for_timeout(800)
         bad = []
         for tab in ['map', 'nearby', 'friends', 'inbox', 'profile']:

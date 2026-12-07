@@ -3,7 +3,7 @@
 # 가짜 SDK 는 실제 SDK 동작을 따른다: deleteUser(u) 는 대상이 현재 사용자가 아니어도 auth.signOut() 까지 수행한다.
 import sys, json
 from playwright.sync_api import sync_playwright
-BASE = 'http://localhost:5173/?demo=1'
+BASE = 'http://localhost:5173/?demo=1&member=1'
 fails = []
 def check(name, ok, info=''):
     print(('PASS ' if ok else 'FAIL ') + name, info)
@@ -49,7 +49,7 @@ with sync_playwright() as p:
         name = route.request.url.rsplit('/', 1)[-1]
         route.fulfill(status=200, content_type='application/javascript', headers={'access-control-allow-origin': '*'}, body=mods.get(name, ''))
     pg.route('https://www.gstatic.com/firebasejs/**', handle)
-    pg.goto(BASE); pg.wait_for_timeout(500)
+    pg.goto(BASE + "?member=1"); pg.wait_for_timeout(500)
 
     def run(idv, pw):
         return pg.evaluate("""async ([idv, pw]) => {

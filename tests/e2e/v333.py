@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
     p = ctx.new_page(); errs = []
     p.on("pageerror", lambda e: errs.append(str(e)))
-    p.goto(BASE + "?demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
+    p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "키보드"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible")
     p.click("#tabbar a[data-tab=nearby]"); p.wait_for_selector(".person", timeout=10000)
     p.click(".person [data-act=wave]"); p.wait_for_function("window.__ppippi.store.get().chats.length > 0", timeout=10000)

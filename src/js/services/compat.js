@@ -4,11 +4,11 @@
 // 쓰지 않는 것: 성별/나이/민족/종교 등 보호 특성, 개인 메시지, 정밀 위치 기록.
 //
 // 구성요소와 초기 가중치(COMPAT_WEIGHTS)
-//   interests 30 · activity 20 · mutual 15 · language 10 · social 15 · distance 10
-// 데이터가 양쪽 모두에 없는 요소(현재 mutual/social: 친구 그래프·선호 유형 필드가 아직 없음)는
-// 제외하고 남은 가중치로 정규화한다 — 없는 데이터를 0점이나 가짜 점수로 채우지 않는다.
+// v4.0.0 Match 2.0: interests 25 · style 20 · language 15 · purpose 15 · time 6 + activity 4 · distance 10 · reaction 5
+// 데이터가 양쪽 모두에 없는 요소는 제외하고 남은 가중치로 정규화한다 — 없는 데이터를 0점이나 가짜 점수로 채우지 않는다.
 // reasons 에는 "양쪽이 공통으로 가진 것"만 담는다(상대의 비공개 선호는 드러나지 않음).
-import { COMPAT_WEIGHTS, STATUS_BY_ID } from '../config/constants.js';
+import { COMPAT_WEIGHTS, STATUS_BY_ID, INTEREST_STYLE } from '../config/constants.js';
+import { parseM } from './plan.js';
 
 const csv = (v) => String(v || '').split(',').filter(Boolean);
 
@@ -19,9 +19,9 @@ function activeStatus(p, now) {
 }
 
 /**
- * @param me     { i, l, s, sx }
- * @param other  { i, l, s, sx, dist }
- * @param ctx    { radius, now, weights }
+ * @param me     { i, l, s, sx, m, cc }
+ * @param other  { i, l, s, sx, m, cc, dist }
+ * @param ctx    { radius, now, weights, affinity?(other)→0..1|null }
  * @returns {{ score:number, confidence:number, reasons:Array<{k:string, n?:number}>, parts:object }}
  */
 export function compatibility(me, other, ctx = {}) {
@@ -41,8 +41,35 @@ export function compatibility(me, other, ctx = {}) {
   const ml = csv(me.l); const ol = csv(other.l);
   if (ml.length && ol.length) {
     const common = ml.filter((x) => ol.includes(x));
-    parts.language = common.length ? 1 : 0;
+    const sameCc = me.cc && other.cc && me.cc === other.cc; // 같은 나라면 문화적 호환 가산, 다른 나라면 공통 언어만으로도 언어교환 후보
+    parts.language = common.length ? (sameCc ? 1 : 0.9) : (sameCc ? 0.35 : 0);
     if (common.length) reasons.push({ k: 'language', n: common.length, ids: common });
+  }
+
+  // 활동 성향: 관심사를 (움직이는/함께 즐기는/문화·창작) 3가지로 묶은 분포의 겹침 — 관심사가 달라도 성향이 비슷하면 점수가 생긴다
+  if (mi.length && oi.length) {
+    const hist = (ids) => { const h = { move: 0, social: 0, culture: 0 }; for (const id of ids) if (INTEREST_STYLE[id]) h[INTEREST_STYLE[id]] += 1; const n = h.move + h.social + h.culture; return n ? { move: h.move / n, social: h.social / n, culture: h.culture / n } : null; };
+    const a = hist(mi); const b = hist(oi);
+    if (a && b) parts.style = Math.min(a.move, b.move) + Math.min(a.social, b.social) + Math.min(a.culture, b.culture);
+  }
+
+  // 친구 관계 목적 · 활동 가능 시간대
+  const mm = parseM(me.m); const om = parseM(other.m);
+  if (mm.goals.length && om.goals.length) {
+    const common = mm.goals.filter((x) => om.goals.includes(x));
+    parts.purpose = common.length / Math.min(mm.goals.length, om.goals.length);
+    if (common.length) reasons.push({ k: 'goal', n: common.length, ids: common });
+  }
+  if (mm.times.length && om.times.length) {
+    const common = mm.times.filter((x) => om.times.includes(x));
+    parts.time = common.length / Math.min(mm.times.length, om.times.length);
+    if (common.length) reasons.push({ k: 'time', n: common.length, ids: common });
+  }
+
+  // 반응: 내가 좋아요/패스한 사람들의 관심사에서 이 기기가 학습한 취향(표본이 모이기 전에는 없음)
+  if (typeof ctx.affinity === 'function') {
+    const a = ctx.affinity(other);
+    if (typeof a === 'number') { parts.reaction = a; if (a >= 0.7) reasons.push({ k: 'taste' }); }
   }
 
   const ms = activeStatus(me, now); const os = activeStatus(other, now);
@@ -67,7 +94,7 @@ export function compatibility(me, other, ctx = {}) {
     total += w[k];
   }
   const score = total > 0 ? Math.round((sum / total) * 100) : 0;
-  return { score, confidence: all > 0 ? total / all : 0, reasons: reasons.slice(0, 4), parts };
+  return { score, confidence: all > 0 ? total / all : 0, reasons: reasons.slice(0, 5), parts };
 }
 
 /**

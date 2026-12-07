@@ -1,4 +1,5 @@
 import { COUNTRY_CODES } from '../../config/constants.js';
+import { parseM, cleanM, GOALS, TIMES, PLAN_MAX } from '../../services/plan.js';
 import { parseQ, cleanQ } from '../../services/qcard.js';
 import { QCARD } from '../../config/constants.js';
 import { detectCountry, flagOf, validCountry } from '../../utils/country.js';
@@ -106,6 +107,19 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
   const counter = h('span', { class: 'counter', text: `${bio.value.length}/${LIMITS.BIO_MAX}` });
   bio.addEventListener('input', () => { counter.textContent = `${bio.value.length}/${LIMITS.BIO_MAX}`; });
 
+  // v4.0.0: 친구 관계 목적(최대 3) · 활동 가능 시간대 — 추천(Match 2.0)에 쓰인다
+  const m0 = parseM(initial.m); const plan = { goals: new Set(m0.goals), times: new Set(m0.times) };
+  const planChips = (list, set, max, key) => h('div', { class: 'chips', role: 'group' }, list.map((it) => {
+    const btn = h('button', { type: 'button', class: 'chip', dataset: { plan: key, id: it.id }, 'aria-pressed': String(set.has(it.id)), text: `${it.icon} ${t(`${key}.${it.id}`)}` });
+    btn.addEventListener('click', () => {
+      if (set.has(it.id)) set.delete(it.id); else if (set.size >= max) { toast(t('plan.max', { n: max })); return; } else set.add(it.id);
+      btn.setAttribute('aria-pressed', String(set.has(it.id)));
+    });
+    return btn;
+  }));
+  const goalChips = planChips(GOALS, plan.goals, PLAN_MAX.goals, 'goal');
+  const timeChips = planChips(TIMES, plan.times, PLAN_MAX.times, 'time');
+
   const q0 = parseQ(initial.q);
   const qSel = h('select', { class: 'select', id: 'pf-q', 'aria-label': t('q.title') }, h('option', { value: '', text: t('q.none') }), ...QCARD.IDS.map((id) => h('option', { value: id, text: t(`q.${id}`) })));
   qSel.value = q0?.id || '';
@@ -172,6 +186,7 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
     genderField,
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('pf.avatar') }), avatarEditor),
     h('div', { class: 'field' }, h('div', { class: 'label-row' }, h('label', { for: 'pf-bio', text: t('pf.bio') }), counter), bio),
+    h('div', { class: 'field', id: 'pf-plan' }, h('label', { text: `🤝 ${t('plan.goals')}` }), h('p', { class: 'muted small', text: t('plan.desc') }), goalChips, h('label', { text: `🕒 ${t('plan.times')}` }), timeChips),
     h('div', { class: 'field' }, h('label', { for: 'pf-q', text: `💬 ${t('q.title')}` }), h('p', { class: 'muted small', text: t('q.desc') }), qSel, qAns),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('pf.interests', { n: LIMITS.MAX_INTERESTS }) }), h('div', { class: 'chips' }, chipBtns)),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('profile.languages') }), h('div', { class: 'chips' }, langBtns)),
@@ -186,7 +201,7 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
     if (!state.gd) { toast(t('pf.needGender'), 'error'); genderField.scrollIntoView?.({ block: 'center' }); return; }
     submit.disabled = true;
     try {
-      const out = { n: name.value, e: state.e, b: bio.value, q: cleanQ(qSel.value, qAns.value), i: [...state.i].join(','), l: [...state.l].join(','), cc: ccSel.value, gd: state.gd };
+      const out = { n: name.value, e: state.e, b: bio.value, q: cleanQ(qSel.value, qAns.value), m: cleanM([...plan.goals], [...plan.times]), i: [...state.i].join(','), l: [...state.l].join(','), cc: ccSel.value, gd: state.gd };
       if (photoUri) out.photo = photoUri; else if (!photoMode && hadPhoto) out.photo = null; // 새 사진 / 사진 삭제 / 변경 없음
       if (statusSel.value) {
         out.s = statusSel.value;

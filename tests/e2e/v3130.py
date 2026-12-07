@@ -16,7 +16,7 @@ with sync_playwright() as pw:
         else: r.continue_()
     ctx.route("**/*",route)
     p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
-    p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
+    p.goto("http://localhost:5173/?demo=1&member=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","지도"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar",state="visible")
     p.wait_for_function(f"{S}.nearby.length>0",timeout=8000)
     p.click("#tabbar a[data-tab=map]"); p.wait_for_selector(".leaflet-container",timeout=8000); p.wait_for_selector(".map-who .who-open",timeout=5000)

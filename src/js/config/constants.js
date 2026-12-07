@@ -131,7 +131,11 @@ export const STATUS_BY_ID = Object.fromEntries(STATUSES.map((x) => [x.id, x]));
 export const STATUS_DURATIONS = { '1h': 3600000, '4h': 4 * 3600000, '24h': 24 * 3600000 };
 export const MAX_LANGS = 5;
 // 초기 가중치(설정 가능). 데이터가 없는 항목은 제외하고 남은 가중치로 정규화한다.
-export const COMPAT_WEIGHTS = { interests: 30, activity: 20, mutual: 15, language: 10, social: 15, distance: 10 };
+// v4.0.0 Match 2.0 (제안 가중치 합 100): 공통 관심사 25 · 활동 성향 20 · 언어/문화 15 · 친구 목적 15 · 활동 시간 10(시간대 6 + 지금 상태 4) · 거리 10 · 반응(온디바이스 학습) 5.
+// 초기 설계값이며 실제 사용자 반응 데이터로 조정해야 한다.
+export const COMPAT_WEIGHTS = { interests: 25, style: 20, language: 15, purpose: 15, time: 6, activity: 4, distance: 10, reaction: 5 };
+// 관심사 → 활동 성향(밖에서 움직이는 / 함께 먹고 노는 / 혼자 또는 창작·문화)
+export const INTEREST_STYLE = { run: 'move', hike: 'move', gym: 'move', travel: 'move', pet: 'move', photo: 'move', cafe: 'social', food: 'social', board: 'social', game: 'social', lang: 'social', music: 'culture', art: 'culture', cook: 'culture', book: 'culture', movie: 'culture' };
 export const SORTS = ['closest', 'recommended', 'interests', 'recent', 'country'];
 
 // ───── v3.3.2: 국가별 접속자 ─────

@@ -54,6 +54,9 @@
         },
         "q": {
           ".validate": "newData.isString() && newData.val().length <= 60 && newData.val().matches(/^q[1-5]\\|.+$/)"
+        },
+        "m": {
+          ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[a-z,]*\\|[a-z,]*$/)"
         }
       }
     },
@@ -107,6 +110,9 @@
         },
         "q": {
           ".validate": "newData.isString() && newData.val().length <= 60 && newData.val().matches(/^q[1-5]\\|.+$/)"
+        },
+        "m": {
+          ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[a-z,]*\\|[a-z,]*$/)"
         }
       }
     },
@@ -495,6 +501,9 @@
         },
         "q": {
           ".validate": "newData.isString() && newData.val().length <= 60 && newData.val().matches(/^q[1-5]\\|.+$/)"
+        },
+        "m": {
+          ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[a-z,]*\\|[a-z,]*$/)"
         }
       }
     },

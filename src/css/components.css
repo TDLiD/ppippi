@@ -312,3 +312,8 @@
 @media (min-width: 700px) {
   .app:has(> .tabbar[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'top' 'main'; }
 }
+
+/* v4.0.0 메시지 안전 경고 */
+.msg-warn { align-self: flex-start; max-width: 86%; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: -2px 0 6px; padding: 8px 10px; border-radius: 12px; font-size: .85rem; line-height: 1.4; background: color-mix(in srgb, #ffb020 18%, var(--surface)); border: 1px solid color-mix(in srgb, #ffb020 55%, transparent); }
+.msg-warn[data-risk="money"], .msg-warn[data-risk="code"] { background: color-mix(in srgb, #ff4d4f 14%, var(--surface)); border-color: color-mix(in srgb, #ff4d4f 55%, transparent); }
+#guest-gate .form { display: grid; gap: 10px; margin-top: 8px; }

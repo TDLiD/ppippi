@@ -42,7 +42,7 @@ body:has(.page.welcome)::before {
   .page.welcome .features { display: flex; flex-direction: column; }
 }
 @media (min-width: 1000px) and (min-height: 640px) {
-  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(330px, 390px); grid-template-areas: 'a b p' 'm m m'; grid-template-rows: minmax(0, 1fr) auto; column-gap: 32px; row-gap: 6px; align-items: stretch; align-content: stretch;
+  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(330px, 390px); grid-template-areas: 'a b p' 'm m m'; grid-template-rows: auto auto; column-gap: 32px; row-gap: 14px; align-items: center; align-content: center;
     max-width: 1480px; height: 100%; padding: 12px 28px 8px; box-sizing: border-box; overflow: hidden; }
   .welcome .wl { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; }
   .welcome .wl-a { grid-area: a; }
@@ -51,7 +51,11 @@ body:has(.page.welcome)::before {
   .page.welcome .panel { grid-area: p; align-self: center; position: static; max-height: 100%; overflow-y: auto; }
   .welcome .wl .hero { flex: none; padding: 0; align-items: flex-start; text-align: left; }
   .welcome .wl .features { display: flex; flex-direction: column; flex: none; gap: 8px; }
-  .welcome .wl .globe-fig { flex: 1 1 0; min-height: 220px; width: 100%; aspect-ratio: auto; margin: 0; }
+  /* 지구본은 정사각형으로 소개·로그인 카드와 같은 높이대에 두고, 네온 글귀는 그 위 자기 자리를 갖는다(상단바에 가리지 않음) */
+  .welcome .wl .globe-fig { flex: none; align-self: center; width: min(100%, calc(100vh - 400px)); min-width: 220px; aspect-ratio: 1 / 1; margin: 0; }
+  .welcome .wl-b { justify-content: center; }
+  .welcome .globe-canvas { inset: 3.2vh 0 0; height: calc(100% - 3.2vh); }
+  .neon { top: 0; }
 }
 @media (min-width: 1700px) and (min-height: 800px) { .page.welcome { max-width: 1700px; } }
 @media (max-height: 480px) and (orientation: landscape) { .welcome .promo { display: none; } }

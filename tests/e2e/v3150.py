@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     # 헤드리스 크롬은 알림 권한이 항상 denied → 권한 API 를 모의
     ctx.add_init_script("""(()=>{let perm=sessionStorage.getItem('mp')||'default';const N=function(t,o){window.__notes=(window.__notes||[]);window.__notes.push([t,o&&o.body])};Object.defineProperty(N,'permission',{get:()=>perm});N.requestPermission=async()=>{perm='granted';sessionStorage.setItem('mp',perm);return perm};window.Notification=N;})()""")
     p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
-    p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
+    p.goto("http://localhost:5173/?demo=1&member=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","설치"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar",state="visible")
     p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#app-panel")
     check("설치 불가 환경: 설치 버튼 숨김 + 안내", p.is_hidden("#app-install") and len(p.inner_text("#app-state"))>5)

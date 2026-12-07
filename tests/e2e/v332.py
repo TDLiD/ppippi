@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     # iOS Safari 흉내: 허용돼 있어도 항상 'prompt'
     ctx.add_init_script("if (navigator.permissions) navigator.permissions.query = async () => ({ state: 'prompt' });")
     p = ctx.new_page()
-    p.goto(BASE + "?demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
+    p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "위치"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible")
     p.click("#tabbar a[data-tab=nearby]")
     check("첫 접속: 안내 화면(수동 허용 필요)", p.evaluate(f"{S}.locStatus") in ("idle", "asking", "ok"))

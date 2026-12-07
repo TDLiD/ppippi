@@ -1,6 +1,8 @@
 // 앱 오케스트레이터: 인증 상태 → 프로필 → 위치 → 근처 엔진/프레즌스 시작을 조율하고
 // 뷰가 쓰는 actions 를 채운다. (뷰는 backend/서비스를 직접 import 하지 않는다)
 
+import { parseM, cleanM } from '../services/plan.js';
+import { loadAff, saveAff, learn, affinityScore, recentlyPassed } from '../services/affinity.js';
 import { store } from './state.js';
 import { actions } from './actions.js';
 import { createBackend } from '../services/backend/index.js';
@@ -50,6 +52,7 @@ function normalizeProfile(p) {
   const cc = String(p.cc ?? '').toUpperCase();
   const out = { n, e: String(p.e || 'm01').slice(0, 8), b: String(p.b ?? '').trim().slice(0, LIMITS.BIO_MAX), i: ids.join(','), l: langs.join(',') };
   { const q = parseQ(p.q); if (q) out.q = `${q.id}|${q.a}`; } // 질문 카드(선택)
+  { const m = cleanM(parseM(p.m).goals, parseM(p.m).times); if (m) out.m = m; } // 친구 목적·활동 시간대(선택)
   if (p.gd !== 'm' && p.gd !== 'f') throw new Error(t('pf.needGender')); // 성별은 필수
   out.gd = p.gd;
   if (p.photo === null || isPhotoUri(p.photo)) out.photo = p.photo; // 문자열=새 사진 업로드, null=사진 삭제, 없음=변경 없음
@@ -87,6 +90,7 @@ export async function startApp() {
   store.set({ online: navigator.onLine });
 
   let backend;
+  let ghostTimer = 0;
   try {
     backend = await createBackend();
   } catch (e) {
@@ -131,8 +135,10 @@ export async function startApp() {
     );
     sharing.start();
     calls.watchInbox(); // v3.18.0: 수신 전화 대기
-    store.set({ safety: load(`safety.${user.uid}`, { trusted: [], trip: null }) });
+    store.set({ safety: load(`safety.${user.uid}`, { trusted: [], trip: null }), aff: loadAff(user.uid) });
     safetyTimer = setInterval(() => actions.safetyTick(), SAFETY.CHECK_MS);
+    store.set({ ghostUntil: Number(load('prefs', {}).ghostUntil) || 0 }); // 시간 제한 고스트: 앱을 다시 열었을 때 만료됐으면 해제
+    setTimeout(() => actions._armGhost(), 800); // sharing.start() 가 저장된 고스트 상태를 복원한 뒤
     // 국가: 프로필 값 → (없으면) 시간대/언어로 추정해 저장. 위치 권한과 무관하며 사용자가 프로필에서 바꿀 수 있다
     let cc = validCountry(profile.cc) ? profile.cc : '';
     if (!cc && !load('prefs', {}).ccOff) { // 사용자가 일부러 비운 경우(ccOff)에는 다시 채우지 않는다
@@ -175,7 +181,7 @@ export async function startApp() {
 
   function leave() {
     calls.stopWatching();
-    clearInterval(safetyTimer); safetyTimer = 0; store.set({ safety: { trusted: [], trip: null }, alerts: [], checkins: {}, myCheckin: 0 });
+    clearInterval(safetyTimer); safetyTimer = 0; store.set({ safety: { trusted: [], trip: null }, alerts: [], checkins: {}, myCheckin: 0, aff: { n: 0, w: {}, passed: {} } });
     for (const off of shareSubs.values()) off();
     shareSubs.clear();
     sharing.teardown();
@@ -307,7 +313,7 @@ export async function startApp() {
       const ok = await safe(() => backend.saveProfile(s.user.uid, profile, isNew, photo).then(() => true), t('err.profileSave'));
       if (!ok) return false;
       if (isNew) enter(s.user, profile);
-      else { const { s: _s, sx: _sx, l: _l, cc: _cc, q: _q, ...keep } = s.profile ?? {}; store.set({ profile: { ...keep, ...profile } }); } // 비운 상태/언어는 남지 않게 교체
+      else { const { s: _s, sx: _sx, l: _l, cc: _cc, q: _q, m: _m, ...keep } = s.profile ?? {}; store.set({ profile: { ...keep, ...profile } }); } // 비운 상태/언어는 남지 않게 교체
       toast(isNew ? t('ok.welcome') : t('ok.saved'), 'ok');
       return true;
     },
@@ -392,7 +398,7 @@ export async function startApp() {
       const now = Date.now();
       return rows
         .filter((r) => r.uid !== cur.user.uid && !blocked.has(r.uid) && validCountry(r.cc) && now - r.t <= COUNTRY_LIMITS.STALE_MS)
-        .map((r) => ({ uid: r.uid, cc: r.cc, gd: r.gd || '', t: r.t, n: r.n, e: r.e, b: r.b || '', q: r.q || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true }))
+        .map((r) => ({ uid: r.uid, cc: r.cc, gd: r.gd || '', t: r.t, n: r.n, e: r.e, b: r.b || '', q: r.q || '', m: r.m || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true }))
         .sort((a, b) => b.t - a.t);
     },
     /** 알림을 켠 뒤 FCM 토큰 등록(구성돼 있을 때만) */
@@ -493,7 +499,7 @@ export async function startApp() {
     eventDecide: (ev, target, ok) => safe(() => backend.eventDecide(ev, target, ok, { uid: store.get().user.uid, n: store.get().profile.n, e: store.get().profile.e }).then(() => true), t('err.generic')),
     eventCancel: (ev) => safe(() => backend.eventCancel(ev.id).then(() => true), t('err.generic')),
     // ───── v3.18.0 음성 통화 ─────
-    callStart: (chatId) => calls.start(chatId),
+    callStart: (chatId) => (actions.guestGate('call') ? undefined : calls.start(chatId)),
     callAccept: () => calls.accept(),
     callDecline: () => calls.decline(),
     callHangup: () => calls.hangup(),
@@ -503,7 +509,7 @@ export async function startApp() {
     dailyPicks() {
       const s = store.get();
       if (!s.user || s.phase !== 'ready') return { picks: [], left: 0 };
-      const ex = new Set([s.user.uid, ...s.blocked, ...s.friends.map((f) => f.uid), ...s.chats.filter((c) => !c.g).map((c) => c.w)]);
+      const ex = new Set([s.user.uid, ...s.blocked, ...Object.keys(s.aff?.passed || {}).filter((u) => recentlyPassed(s.aff, u)), ...s.friends.map((f) => f.uid), ...s.chats.filter((c) => !c.g).map((c) => c.w)]);
       const seen = new Set(s.nearby.map((u) => u.uid));
       const cands = [...s.nearby, ...s.countryUsers.filter((u) => !seen.has(u.uid) && seen.add(u.uid)), ...s.dailyPool.filter((u) => !seen.has(u.uid) && seen.add(u.uid))];
       const stored = loadState(s.user.uid);
@@ -520,9 +526,9 @@ export async function startApp() {
       store.set({ dailyPoolAt: Date.now() });
       try {
         const rows = await actions.loadOnlineAll();
-        const me = { i: s.profile?.i, l: s.profile?.l, s: s.profile?.s, sx: s.profile?.sx };
+        const me = { i: s.profile?.i, l: s.profile?.l, s: s.profile?.s, sx: s.profile?.sx, m: s.profile?.m, cc: s.profile?.cc };
         const now = Date.now();
-        store.set({ dailyPool: rows.map((u) => ({ ...u, compat: compatibility(me, u, { radius: s.radius, now }) })) });
+        store.set({ dailyPool: rows.map((u) => ({ ...u, compat: compatibility(me, u, { radius: s.radius, now, affinity: (o) => affinityScore(store.get().aff, o) }) })) });
       } catch { store.set({ dailyPool: [] }); }
     },
     /** 좋아요: 상대가 이미 나에게 인사했다면 곧바로 수락 → 대화방 열림(match). 아니면 인사를 보낸다(상대가 수락하면 연결). 반환: 'match' | 'liked' | '' */
@@ -534,16 +540,22 @@ export async function startApp() {
       if (incoming) {
         const chatId = await actions.acceptWave(incoming);
         if (!chatId) return '';
-        markAct(s.user.uid, uid, 'match'); store.set({ dailyTick: (store.get().dailyTick || 0) + 1 });
+        markAct(s.user.uid, uid, 'match'); actions._learn(card, 'match'); store.set({ dailyTick: (store.get().dailyTick || 0) + 1 });
         return { result: 'match', chatId, card };
       }
       const before = store.get().sentWaves[uid];
       await actions.wave(card);
       if (store.get().sentWaves[uid] === before) return ''; // 실패(또는 대기 시간 중)
-      markAct(s.user.uid, uid, 'like'); store.set({ dailyTick: (store.get().dailyTick || 0) + 1 });
+      markAct(s.user.uid, uid, 'like'); actions._learn(card, 'like'); store.set({ dailyTick: (store.get().dailyTick || 0) + 1 });
       return { result: 'liked', card };
     },
-    dailyPass(uid) { const s = store.get(); markAct(s.user.uid, uid, 'pass'); store.set({ dailyTick: (s.dailyTick || 0) + 1 }); },
+    /** 온디바이스 취향 학습(서버로 보내지 않음) */
+    _learn(card, act) { const s = store.get(); if (!s.user || !card) return; const next = learn(s.aff, card, act); store.set({ aff: next }); saveAff(s.user.uid, next); },
+    dailyPass(uid) {
+      const s = store.get(); markAct(s.user.uid, uid, 'pass');
+      const card = s.dailyPool.find((u) => u.uid === uid) || loadDailyCard(s.user.uid, uid); actions._learn(card ? { ...card, uid } : null, 'pass');
+      store.set({ dailyTick: (s.dailyTick || 0) + 1 });
+    },
     // ───── v3.16.0 운영자 ─────
     async adminLoad() { if (!store.get().isAdmin) return null; return safe(() => backend.adminLoad(), t('err.generic')); },
     async adminResolveReport(id, status) { return store.get().isAdmin && ['dismissed', 'actioned', 'reviewing'].includes(status) && await safe(() => backend.adminResolveReport(id, status, store.get().user.uid).then(() => true), t('err.generic')); },
@@ -554,7 +566,14 @@ export async function startApp() {
     refreshNearby: () => engine.refreshNow(),
     getMetrics: () => engine.metrics,
 
+    /** 게스트(익명)는 둘러보기만 가능: 메시지·대화·인사·친구요청·통화는 회원가입을 유도한다. 게스트면 true */
+    guestGate(why = '') {
+      if (!store.get().user?.anonymous) return false;
+      store.set({ guestGate: { why, at: Date.now() } });
+      return true;
+    },
     async wave(person) {
+      if (actions.guestGate('wave')) return;
       const s = store.get();
       if (PHONE.REQUIRE_FOR_WAVE && !s.user?.phone) { toast(t('phone.needForWave'), 'error'); location.hash = '#/profile'; return; }
       const last = s.sentWaves[person.uid];
@@ -568,6 +587,7 @@ export async function startApp() {
     },
     declineWave: (w) => safe(() => backend.declineWave(store.get().user.uid, w.from)),
     async acceptWave(w) {
+      if (actions.guestGate('chat')) return undefined;
       const s = store.get();
       return safe(() => backend.acceptWave({ uid: s.user.uid, n: s.profile.n, e: s.profile.e }, { uid: w.from, n: w.n, e: w.e }), t('err.accept'));
     },
@@ -576,6 +596,7 @@ export async function startApp() {
 
     subscribeMessages: (chatId, cb, onError) => backend.onMessages(chatId, cb, onError),
     async sendMessage(chatId, text) {
+      if (actions.guestGate('chat')) return false;
       const s = store.get();
       const chat = s.chats.find((c) => c.id === chatId);
       const clean = String(text).trim().slice(0, LIMITS.MSG_MAX);
@@ -626,6 +647,7 @@ export async function startApp() {
     // ───── v3.5.0: 그룹 대화 ─────
     /** 현재 대화에 사람을 더 초대한다. 1:1 이면 상대 + 새 사람으로 새 그룹방을 만들고, 이미 그룹이면 그 방에 초대한다. 초대받은 사람이 수락해야 참여한다 */
     async addToChat(chatId, uids) {
+      if (actions.guestGate('chat')) return null;
       const s = store.get();
       const chat = rawChats.find((c) => c.id === chatId);
       const picked = [...new Set(uids)].filter((u) => u && u !== s.user.uid && !s.blocked.includes(u));
@@ -649,6 +671,7 @@ export async function startApp() {
     declineInvite: (inv) => safe(() => backend.declineInvite(store.get().user.uid, inv.gid)),
     /** 만남 제안 카드: 시간·장소·메모(+선택적으로 대략적 위치, 소수 3자리≈100m로 뭉갠다) */
     async sendMeetup(chatId, { at, place, note, loc }) {
+      if (actions.guestGate('chat')) return false;
       const s = store.get();
       const chat = s.chats.find((c) => c.id === chatId);
       const p = String(place || '').trim().slice(0, MEET.PLACE_MAX);
@@ -682,6 +705,7 @@ export async function startApp() {
       return { user: found };
     },
     async sendFriendRequest(user) {
+      if (actions.guestGate('friend')) return false;
       const s = store.get();
       if (s.friends.length >= FRIEND_LIMITS.MAX_FRIENDS) { toast(t('err.friendLimit'), 'error'); return false; }
       const ok = await safe(() => backend.sendFriendRequest(user.uid, s.user.uid, { n: s.profile.n, e: s.profile.e }).then(() => true), t('err.friendReq'));
@@ -724,10 +748,22 @@ export async function startApp() {
     sharePause: () => safe(() => sharing.pause()),
     shareResume: () => safe(() => sharing.resume()),
     shareStop: () => safe(() => sharing.stop()),
-    async setGhost(on) {
+    /** 고스트(숨기기). ms>0 이면 그 시간이 지나면 자동으로 해제된다(앱이 열려 있는 동안 타이머, 다시 열 때는 만료 확인) */
+    async setGhost(on, ms = 0) {
       await safe(() => sharing.ghost(on));
-      store.set({ visible: !on });
+      const until = on && ms > 0 ? Date.now() + ms : 0;
+      store.set({ visible: !on, ghostUntil: until });
+      save('prefs', { ...load('prefs', {}), ghostUntil: until });
       savePrefs();
+      actions._armGhost();
+    },
+    _armGhost() {
+      clearTimeout(ghostTimer);
+      const u = store.get().ghostUntil || 0;
+      if (!u || store.get().visible) return;
+      const left = u - Date.now();
+      if (left <= 0) { actions.setGhost(false); return; }
+      ghostTimer = setTimeout(() => actions.setGhost(false), Math.min(left, 2147000000));
     },
     _sharing: sharing,
 

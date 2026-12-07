@@ -30,9 +30,9 @@ def run():
         p = ctx.new_page(); errs = []
         p.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
         p.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errs.append(f"console: {m.text}"))
-        p.goto(BASE + "?demo=10#/friends")
+        p.goto(BASE + "?member=1&demo=10#/friends")
         p.wait_for_selector("#share-card", timeout=8000)
-        check("버전 표시(2.0.0-alpha.1)", p.inner_text("#app-version") == "v3.24.0")
+        check("버전 표시(2.0.0-alpha.1)", p.inner_text("#app-version") == "v4.0.0")
         check("탭 5개", p.locator("#tabbar a").count() == 5)
         p.wait_for_function("window.__ppippi.store.get().me && window.__ppippi.store.get().me.source==='gps'", timeout=8000)
 
@@ -139,7 +139,7 @@ def run():
         p.evaluate(f"window.__ppippi.backend._test.setFriendShare('u-cara', null)")
 
         # 언어 변경
-        p.goto(BASE + "?demo=10#/profile")
+        p.goto(BASE + "?member=1&demo=10#/profile")
         p.wait_for_selector("#lang-select")
         p.select_option("#lang-select", "en")
         p.wait_for_selector("#tabbar a[data-tab=friends] span:has-text('Friends')", timeout=5000)
@@ -172,7 +172,7 @@ def run():
             p.evaluate("window.__ppippi.backend._test.setFriendShare('u-bob', null)")
             time.sleep(0.6)
             check("공유가 끊기면 지도 배지에서 친구 사라짐", "친구" not in p.inner_text(".map-badge"), p.inner_text(".map-badge"))
-        p.goto(BASE + "?demo=10#/friends")
+        p.goto(BASE + "?member=1&demo=10#/friends")
         p.wait_for_selector("#share-card")
         check("친구 화면에 'null' 같은 잘못된 텍스트가 없음", "null" not in p.inner_text("#friends-page").split())
         check("콘솔/페이지 오류 없음", not errs, "; ".join(errs[:3]))

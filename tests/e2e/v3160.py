@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     # 비운영자
     c1=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2,"longitude":106.8},permissions=["geolocation"],locale="ko-KR")
     p=c1.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
-    start(p,"http://localhost:5173/?demo=1")
+    start(p,"http://localhost:5173/?demo=1&member=1")
     p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#app-panel"); p.wait_for_timeout(300)
     check("비운영자: 운영자 패널 숨김", p.is_hidden("#admin-panel"))
     p.evaluate("location.hash='#/admin'"); p.wait_for_selector("#admin-denied",timeout=3000)
@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     # 운영자
     c2=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2,"longitude":106.8},permissions=["geolocation"],locale="ko-KR")
     p=c2.new_page(); p.on("pageerror",lambda e:errs.append(str(e)))
-    start(p,"http://localhost:5173/?demo=1&admin=1")
+    start(p,"http://localhost:5173/?demo=1&member=1&admin=1")
     p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#admin-panel:not([hidden])",timeout=4000)
     check("운영자: 운영자 패널 표시", True)
     p.click("#admin-link"); p.wait_for_selector(".adm-report",timeout=4000)

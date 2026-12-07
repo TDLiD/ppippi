@@ -19,7 +19,7 @@ with sync_playwright() as pw:
         ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
         p = ctx.new_page(); errs = []
         p.on("pageerror", lambda e: errs.append(str(e)))
-        p.goto(BASE + "?demo=1"); p.wait_for_selector("#agree")
+        p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree")
         p.click(f".lang-switch button[data-lang={lang}]"); p.wait_for_selector("#agree")
         bad = p.evaluate(JS) if lang != "ko" else []
         check(f"{label}: 로그인 전 화면 한글 없음", not bad, "; ".join(bad[:5]))

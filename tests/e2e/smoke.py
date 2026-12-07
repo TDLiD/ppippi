@@ -38,9 +38,9 @@ def run():
         page.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errors.append(f"console: {m.text}"))
 
         # 1) 최초 로드: 버전 표시
-        page.goto(BASE + "?demo=60&debug")
+        page.goto(BASE + "?member=1&demo=60&debug")
         page.wait_for_selector("#app-version")
-        check("버전이 상단에 표시됨 (v3.24.0)", page.inner_text("#app-version") == "v3.24.0", page.inner_text("#app-version"))
+        check("버전이 상단에 표시됨 (v4.0.0)", page.inner_text("#app-version") == "v4.0.0", page.inner_text("#app-version"))
         check("DEMO 배지 표시", page.is_visible("#mode-pill"))
         page.wait_for_selector("#agree")
         check("로그인 전: 동의 전에는 버튼 비활성", page.is_disabled("text=게스트로 시작하기"))
@@ -64,7 +64,7 @@ def run():
         n = page.locator(".person").count()
         check("근처 사용자 카드가 렌더됨", n > 0, f"{n}명")
         check("하단 탭이 보임", page.is_visible("#tabbar"))
-        check("로그인 후에도 버전 유지", page.inner_text("#app-version") == "v3.24.0")
+        check("로그인 후에도 버전 유지", page.inner_text("#app-version") == "v4.0.0")
         page.screenshot(path=f"{OUT}/2-nearby.png")
 
         # 반경 변경
@@ -104,7 +104,7 @@ def run():
         page.screenshot(path=f"{OUT}/3-chat.png")
 
         # 5) 지도: CDN 차단 → 대체 화면
-        page.goto(BASE + "?demo=60#/map")
+        page.goto(BASE + "?member=1&demo=60#/map")
         page.wait_for_selector("#agree, .person, .map-hint", timeout=8000)
         page.wait_for_selector("#tabbar a[data-tab=map]", state="visible", timeout=8000)
         page.wait_for_selector(".map-hint-error", timeout=8000)
@@ -116,7 +116,7 @@ def run():
         page.wait_for_selector(".switch")
         page.locator(".switch").uncheck()
         check("숨김 모드 전환", page.evaluate("window.__ppippi.store.get().visible === false"))
-        check("프로필 화면에 버전 정보", "v3.24.0" in page.inner_text(".about"))
+        check("프로필 화면에 버전 정보", "v4.0.0" in page.inner_text(".about"))
         page.screenshot(path=f"{OUT}/5-profile.png")
 
         # 7) 부하: 사용자 1500명 → 화면/메모리 상한 유지
@@ -128,7 +128,7 @@ def run():
         ctx2.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
         page2 = ctx2.new_page()
         page2.on("pageerror", lambda e: errors.append(f"pageerror(stress): {e}"))
-        page2.goto(BASE + "?demo=1500&debug")
+        page2.goto(BASE + "?member=1&demo=1500&debug")
         page2.wait_for_selector("#agree")
         page2.check("#agree")
         page2.click("text=게스트로 시작하기")

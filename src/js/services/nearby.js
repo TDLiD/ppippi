@@ -7,6 +7,7 @@
 //  4. 결과는 거리순 상위 MAX_RESULTS 만 유지. 목록이 실제로 바뀐 때만 store 를 갱신(불필요한 렌더 차단).
 //  5. 프로필 카드 정보(n,e,b,i)는 위치 노드에 비정규화해 둠 → 사용자 N명당 추가 읽기 N번(N+1) 제거.
 
+import { affinityScore, recentlyPassed } from './affinity.js';
 import { LIMITS, LOC, POLL } from '../config/constants.js';
 import { decodeCenter } from '../utils/geohash.js';
 import { haversine } from '../utils/geo.js';
@@ -38,7 +39,7 @@ export function createNearbyEngine({ backend, store }) {
     if (!cur.me || !cur.user) return;
     const blocked = new Set(cur.blocked);
     const maxD = cur.radius + LOC.CELL_SLACK_M;
-    const myCard = { i: cur.profile?.i, l: cur.profile?.l, s: cur.profile?.s, sx: cur.profile?.sx };
+    const myCard = { i: cur.profile?.i, l: cur.profile?.l, s: cur.profile?.s, sx: cur.profile?.sx, m: cur.profile?.m, cc: cur.profile?.cc };
     let list = [];
     for (const r of lastRows) {
       if (r.uid === cur.user.uid || blocked.has(r.uid)) continue;
@@ -46,9 +47,10 @@ export function createNearbyEngine({ backend, store }) {
       const c = decodeCenter(r.g);
       const dist = haversine(cur.me.lat, cur.me.lng, c.lat, c.lng);
       if (dist > maxD) continue;
-      const u = { uid: r.uid, g: r.g, t: r.t, lat: c.lat, lng: c.lng, dist, n: r.n, e: r.e, cc: r.cc || '', gd: r.gd || '', b: r.b || '', q: r.q || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true };
+      const u = { uid: r.uid, g: r.g, t: r.t, lat: c.lat, lng: c.lng, dist, n: r.n, e: r.e, cc: r.cc || '', gd: r.gd || '', b: r.b || '', q: r.q || '', m: r.m || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true };
       if (!passesFilters(u, cur.filters, now)) continue;
-      u.compat = compatibility(myCard, u, { radius: cur.radius, now });
+      u.compat = compatibility(myCard, u, { radius: cur.radius, now, affinity: (o) => affinityScore(cur.aff, o) });
+      if (recentlyPassed(cur.aff, u.uid, now)) u.compat = { ...u.compat, score: Math.max(0, u.compat.score - 25) }; // 최근 패스한 사람은 추천 순서에서 뒤로
       list.push(u);
     }
     const byDist = (a, b) => a.dist - b.dist;
@@ -63,7 +65,7 @@ export function createNearbyEngine({ backend, store }) {
     } else list.sort(byDist);
     if (list.length > LIMITS.MAX_RESULTS) list.length = LIMITS.MAX_RESULTS;
 
-    const sig = sort + JSON.stringify(cur.filters) + '#' + list.map((u) => `${u.uid}|${Math.round(u.dist / 250)}|${u.n}|${u.e}|${u.b}|${u.q}|${u.i}|${u.l}|${u.s}|${u.compat.score}`).join('~');
+    const sig = sort + JSON.stringify(cur.filters) + '#' + list.map((u) => `${u.uid}|${Math.round(u.dist / 250)}|${u.n}|${u.e}|${u.b}|${u.q}|${u.m}|${u.i}|${u.l}|${u.s}|${u.compat.score}`).join('~');
     if (sig !== lastSig) {
       lastSig = sig;
       store.set({ nearby: list, nearbyStatus: 'ok', nearbyError: '', updatedAt: now });

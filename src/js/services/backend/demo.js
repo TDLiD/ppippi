@@ -21,6 +21,7 @@ async function sha256(text) {
 
 const NAMES = ['민지', 'Dewi', 'Budi', '지호', 'Sari', 'Raka', '서연', 'Putri', 'Adi', '하준', 'Nadia', 'Rizky', '유나', 'Agus', 'Maya', '도윤', 'Lina', 'Fajar', '수아', 'Kevin'];
 const QS = ['q1|바둑과 산책이에요', 'q2|첫 월급 받던 날이요', 'q3|된장찌개와 냉면', 'q4|제주도 올레길', 'q5|건강이 최고지요', 'q3|Nasi goreng', 'q1|Jalan pagi'];
+const MS = ['walk,cafe|morn,wknd', 'sport|morn', 'meal,talk|eve', 'cafe|noon,wknd', 'lang,talk|eve,wknd', 'hobby|wknd', 'walk|morn,eve', 'cafe,meal|eve'];
 const BIOS = [
   '주말에 같이 카페 갈 친구 구해요 ☕',
   '러닝 크루 찾는 중! 아침형 인간',
@@ -152,7 +153,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       const dLat = (dist * Math.cos(ang)) / 111320;
       const dLng = (dist * Math.sin(ang)) / (111320 * Math.cos((lat * Math.PI) / 180));
       const picks = [...INTERESTS].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((x) => x.id);
-      fakes.push({ uid: `demo-${i}`, pv: i % 3 !== 0, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), g: encode(lat + dLat, lng + dLng, GEO.STORE_PRECISION), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), q: pick(QS), i: picks.join(','), l: [pick(['id', 'en', 'ko']), pick(['en', 'ja'])].filter((x, k, a) => a.indexOf(x) === k).join(',') });
+      fakes.push({ uid: `demo-${i}`, pv: i % 3 !== 0, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), g: encode(lat + dLat, lng + dLng, GEO.STORE_PRECISION), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), q: pick(QS), m: pick(MS), i: picks.join(','), l: [pick(['id', 'en', 'ko']), pick(['en', 'ja'])].filter((x, k, a) => a.indexOf(x) === k).join(',') });
     }
   }
 
@@ -164,7 +165,7 @@ export function createDemoBackend({ count = 24 } = {}) {
     for (const [cc, n] of DEMO_CC) {
       for (let j = 0; j < n; j++, k++) {
         const picks = [...INTERESTS].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((x) => x.id);
-        ccFakes.push({ uid: `demo-cc-${k}`, pv: k % 3 !== 1, cc, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), q: pick(QS), i: picks.join(','), l: [pick(['id', 'en', 'ko', 'ja', 'zh']), pick(['en', 'ja'])].filter((x, q, a) => a.indexOf(x) === q).join(','), age: Math.floor(rnd() * 200000) });
+        ccFakes.push({ uid: `demo-cc-${k}`, pv: k % 3 !== 1, cc, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), q: pick(QS), m: pick(MS), i: picks.join(','), l: [pick(['id', 'en', 'ko', 'ja', 'zh']), pick(['en', 'ja'])].filter((x, q, a) => a.indexOf(x) === q).join(','), age: Math.floor(rnd() * 200000) });
       }
     }
   }
@@ -196,13 +197,14 @@ export function createDemoBackend({ count = 24 } = {}) {
 
     onAuth(cb) {
       authCbs.add(cb);
-      queueMicrotask(() => cb(load('demo.signedIn') ? user ?? (user = { uid: 'demo-me', name: '', anonymous: true, phone: load('demo.phone', '') }) : null));
+      queueMicrotask(() => cb(load('demo.signedIn') ? user ?? (user = { uid: 'demo-me', name: '', anonymous: !/[?&]member=1/.test(location.search), phone: load('demo.phone', '') }) : null));
       return () => authCbs.delete(cb);
     },
     async signInGoogle() { return this.signInGuest(); },
     async signInGuest() {
       remove('demo.account');
-      user = { uid: 'demo-me', name: '', anonymous: true, phone: load('demo.phone', '') };
+      // 데모 전용: ?member=1 이면 게스트 로그인도 '회원' 으로 취급(자동 테스트가 대화 기능을 쓸 수 있게)
+      user = { uid: 'demo-me', name: '', anonymous: !/[?&]member=1/.test(location.search), phone: load('demo.phone', '') };
       save('demo.signedIn', true);
       authCbs.forEach((f) => f(user));
     },
@@ -342,7 +344,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       return ccFakes
         .filter((f) => cc === 'ALL' || f.cc === cc)
         .slice(0, limit)
-        .map((f) => ({ uid: f.uid, cc: f.cc, gd: f.gd, t: now - f.age, n: f.n, e: f.e, b: f.b, q: f.q, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) }));
+        .map((f) => ({ uid: f.uid, cc: f.cc, gd: f.gd, t: now - f.age, n: f.n, e: f.e, b: f.b, q: f.q, m: f.m, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) }));
     },
     async queryNearby(lat, lng, radius) {
       ensureFakes(lat, lng);
@@ -356,7 +358,7 @@ export function createDemoBackend({ count = 24 } = {}) {
         const c = (per.get(hit) ?? 0) + 1;
         if (c > GEO.PER_CELL_LIMIT) continue; // 실제 쿼리의 limitToFirst 와 동일한 상한
         per.set(hit, c);
-        out.push({ uid: f.uid, g: f.g, gd: f.gd, t: Date.now() - Math.floor(rnd() * 120000), n: f.n, e: f.e, b: f.b, q: f.q, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) });
+        out.push({ uid: f.uid, g: f.g, gd: f.gd, t: Date.now() - Math.floor(rnd() * 120000), n: f.n, e: f.e, b: f.b, q: f.q, m: f.m, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) });
       }
       return out;
     },
@@ -493,6 +495,8 @@ export function createDemoBackend({ count = 24 } = {}) {
       get fakePeerStates() { return [...fakePeers.entries()].map(([id, v]) => [id, v.state]); },
       addFriend(uid, n, e = 'f01') { friends.set(uid, { n, e, t: Date.now() }); emitFriends(); },
       setCheckin(uid, t) { checkins.set(uid, t); },
+      /** 상대가 대화방에 메시지를 보낸다(데모 전용) */
+      say(chatId, x) { const w = chats.get(chatId)?.w; pushMessage(chatId, { id: `m${++seq}`, u: w || 'demo-x', x, t: Date.now() }); },
       incomingAlert(a) { alertsIn.push({ id: `al${++seq}`, t: Date.now(), ...a }); emitAlerts(); },
       get sentAlerts() { return sentAlerts; },
       incomingWave(uid, n, e = 'm01') { if (!waves.some((w) => w.from === uid)) { waves.push({ from: uid, n, e, t: Date.now() }); emitWaves(); } },

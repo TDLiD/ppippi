@@ -9,6 +9,10 @@ import { confirmSheet, openSheet } from '../sheet.js';
 import { REPORT_REASONS } from '../../config/constants.js';
 import { t, getLang } from '../../i18n/index.js';
 import { setAvatar, avatarText, avatarEl } from '../avatar.js';
+import { scan, needsSendConfirm } from '../../services/msgguard.js';
+import { parseM } from '../../services/plan.js';
+import { INTEREST_BY_ID } from '../../config/constants.js';
+import { interestLabel } from '../../i18n/index.js';
 
 const LOCALES = { ko: 'ko-KR', en: 'en-US', id: 'id-ID', ja: 'ja-JP', zh: 'zh-CN' };
 const dayKey = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
@@ -48,7 +52,22 @@ export function mount(root, { id }) {
   const send = h('button', { class: 'btn btn-primary', type: 'submit', text: t('chat.send') });
   const meetBtn = h('button', { class: 'icon-btn meet-btn', type: 'button', 'aria-label': t('meet.btn'), title: t('meet.btn'), dataset: { act: 'meet' }, text: '📅' });
   const form = h('form', { class: 'composer' }, meetBtn, input, send);
-  const ice = h('div', { class: 'icebreakers', 'aria-label': t('ice.title') }, [1, 2, 3, 4].map((n) => h('button', { type: 'button', text: t(`ice.${n}`), onclick: () => { input.value = t(`ice.${n}`); input.focus(); } })));
+  // v4.0.0: 공통 관심사·목적이 있으면 그것을 소재로 한 첫 마디를 앞에 추천한다(정해진 4개는 뒤에 그대로)
+  const iceTexts = () => {
+    const c = chatOf(); const s = store.get(); const out = [];
+    const other = c && !c.g ? [...s.nearby, ...s.countryUsers, ...s.friends, ...s.dailyPool].find((u) => u.uid === c.w) : null;
+    if (other) {
+      const mine = new Set(String(s.profile?.i || '').split(',').filter(Boolean));
+      const common = String(other.i || '').split(',').filter((x) => mine.has(x) && INTEREST_BY_ID[x]);
+      if (common[0]) out.push(t('ice.common', { x: interestLabel(common[0], INTEREST_BY_ID[common[0]].label) }));
+      const mg = new Set(parseM(s.profile?.m).goals); const og = parseM(other.m).goals.find((g) => mg.has(g));
+      if (og) out.push(t('ice.goal', { x: t(`goal.${og}`) }));
+    }
+    return [...out, ...[1, 2, 3, 4].map((n) => t(`ice.${n}`))].slice(0, 4);
+  };
+  const ice = h('div', { class: 'icebreakers', 'aria-label': t('ice.title') });
+  const paintIce = () => ice.replaceChildren(...iceTexts().map((x) => h('button', { type: 'button', text: x, onclick: () => { input.value = x; input.focus(); } })));
+  paintIce();
   const notice = h('p', { class: 'chat-notice', text: t('chat.notice') });
 
   root.append(
@@ -92,6 +111,10 @@ export function mount(root, { id }) {
           ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : h('div', { class: 'bubble', text: m.x }))
           : (m.k === 'meet' ? meetCard(m) : h('div', { class: 'bubble', text: m.x })),
         h('span', { class: 'time', text: formatClock(m.t) })));
+      const risk = m.u !== meUid && m.k !== 'meet' ? scan(m.x) : '';
+      if (risk) frag.append(h('div', { class: 'msg-warn', role: 'note', dataset: { risk } },
+        h('span', { text: `⚠️ ${t(`mg.in.${risk}`)}` }),
+        !chatOf()?.g && h('button', { type: 'button', class: 'btn btn-soft btn-sm', dataset: { act: 'mg-report' }, text: t('common.report'), onclick: () => actions.report(chatOf().w, risk === 'abuse' ? 'harass' : 'scam', 'chat') })));
     }
     ice.hidden = true;
     queue = [];
@@ -131,6 +154,9 @@ export function mount(root, { id }) {
     e.preventDefault();
     const text = input.value.trim();
     if (!text) return;
+    if (actions.guestGate('chat')) return;
+    const risk = scan(text);
+    if (needsSendConfirm(risk) && !(await confirmSheet({ title: t('mg.out.title'), message: t(`mg.out.${risk}`), confirmLabel: t('mg.out.send') }))) { input.focus(); return; }
     input.value = '';
     await deliver(text);
     input.focus();

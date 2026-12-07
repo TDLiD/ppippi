@@ -7,7 +7,7 @@ def check(n,ok,d=''):
 with sync_playwright() as pw:
     b=pw.chromium.launch(); ctx=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation"],locale="ko-KR")
     p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
-    p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
+    p.goto("http://localhost:5173/?demo=1&member=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","안전"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar",state="visible")
     p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#safety-link"); p.click("#safety-link"); p.wait_for_selector("#sf-trusted")
     check("친구가 없으면 안내", p.is_visible("#sf-nofriends"))

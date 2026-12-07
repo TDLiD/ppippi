@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
     p = ctx.new_page(); errs = []
     p.on("pageerror", lambda e: errs.append(str(e)))
-    p.goto(BASE + "?demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
+    p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "테스터"); p.click("[data-gd=m]")
     p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible")
     # PC 레이아웃
@@ -63,7 +63,7 @@ with sync_playwright() as pw:
     check("로그아웃: 공유 철회 + 위치 삭제 호출", "clearShares" in log and "removeLocation" in log, str(log))
     check("로그아웃: 클라이언트 위치/목록 상태 정리", p.evaluate("(() => { const s = window.__ppippi.store.get(); return s.me === null && s.nearby.length === 0 && s.phase === 'signedOut'; })()"))
     # 서비스워커 오프라인
-    p2 = ctx.new_page(); p2.goto(BASE); p2.wait_for_function("navigator.serviceWorker.controller !== null || navigator.serviceWorker.ready.then(() => true)", timeout=8000)
+    p2 = ctx.new_page(); p2.goto(BASE + "?member=1"); p2.wait_for_function("navigator.serviceWorker.controller !== null || navigator.serviceWorker.ready.then(() => true)", timeout=8000)
     p2.reload(); p2.wait_for_function("!!navigator.serviceWorker.controller", timeout=8000)
     ctx.set_offline(True)
     p2.reload(); p2.wait_for_selector(".topbar", timeout=8000)

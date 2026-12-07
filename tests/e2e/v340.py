@@ -15,7 +15,7 @@ def route(r):
     elif any(h in u for h in ("openstreetmap", "gstatic", "unpkg")): r.abort()
     else: r.continue_()
 def start(p, name):
-    p.goto(BASE + "?demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
+    p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", name); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible")
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"], headless=True)

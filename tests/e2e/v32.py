@@ -14,7 +14,7 @@ def new_page(b, w, h, **kw):
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"], headless=True)
     ctx, p = new_page(b, 1280, 800)
-    p.goto(BASE + "?demo=1"); p.wait_for_selector("#agree")
+    p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree")
     check("시작 화면: Google·게스트·로그인·회원가입 4개 버튼", all(p.locator(s).count() for s in ("text=Google로 계속하기", "text=게스트로 시작하기", "#go-login", "#go-signup")))
     check("동의 전: Google/게스트/회원가입 비활성, 로그인은 가능", p.is_disabled("text=게스트로 시작하기") and p.is_disabled("#go-signup") and p.is_enabled("#go-login"))
     p.check("#agree"); check("동의 후 활성화", p.is_enabled("text=게스트로 시작하기") and p.is_enabled("#go-signup"))
@@ -72,7 +72,7 @@ with sync_playwright() as pw:
     cases = [("phone 세로", 390, 844, "phone"), ("phone 가로(폭 844 → 레일)", 844, 390, "tablet"), ("tablet 세로", 820, 1180, "tablet"), ("tablet 가로", 1180, 820, "desktop"), ("desktop", 1440, 900, "desktop")]
     for name, w, h, layout in cases:
         ctx, p = new_page(b, w, h)
-        p.goto(BASE + "?demo=1"); p.wait_for_selector("#agree"); p.check("#agree"); p.click("text=게스트로 시작하기")
+        p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree"); p.click("text=게스트로 시작하기")
         p.wait_for_selector("#pf-name"); p.fill("#pf-name", "T"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible")
         got = p.evaluate("document.documentElement.dataset.layout")
         tb = p.eval_on_selector("#tabbar", "e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }")
@@ -90,7 +90,7 @@ with sync_playwright() as pw:
         ctx.close()
     # 터치 기기 감지
     ctx, p = new_page(b, 390, 844, has_touch=True, is_mobile=True)
-    p.goto(BASE + "?demo=1"); p.wait_for_selector("#agree")
+    p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree")
     check("터치 기기 감지(data-input=touch)", p.evaluate("document.documentElement.dataset.input") == "touch")
     ctx.close()
     b.close()

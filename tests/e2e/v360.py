@@ -1,7 +1,7 @@
 # v3.17.0 — 랜딩 3D 지구본: 두 이미지 사이 배치, 캔버스가 실제로 그려지는지, 드래그로 회전하는지, 언어별 문구, 정리(unmount)
 import sys
 from playwright.sync_api import sync_playwright
-BASE = 'http://localhost:5173/?demo=1'
+BASE = 'http://localhost:5173/?demo=1&member=1'
 fails = []
 def check(name, ok, info=''):
     print(('PASS ' if ok else 'FAIL ') + name, info)
@@ -12,7 +12,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 1280, 'height': 900})
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto(BASE + '#/welcome'); pg.wait_for_selector('.globe-fig canvas', timeout=8000); pg.wait_for_timeout(800)
+    pg.goto(BASE + '?member=1#/welcome'); pg.wait_for_selector('.globe-fig canvas', timeout=8000); pg.wait_for_timeout(800)
     order = pg.evaluate("""() => { const w=document.querySelector('.page.welcome'); const kids=[...w.children].map(e=>e.className.split(' ')[0]); return kids; }""")
     check('DOM 순서: 열A → 로그인 → 열B → 홍보 갤러리', order == ['wl', 'panel', 'wl', 'promo'], str(order))
     pos = pg.evaluate("""() => { const y=(s)=>document.querySelector(s).getBoundingClientRect().top; return [0, y('.globe-fig'), y('.promo')]; }""")
@@ -47,29 +47,29 @@ with sync_playwright() as p:
     check('다른 화면으로 이동해도 오류 없음', not errs, str(errs[:3]))
     # 모바일: 한 칼럼, 지구본이 화면 폭 안
     m = b.new_page(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
-    m.goto(BASE + '#/welcome'); m.wait_for_selector('.globe-fig canvas', timeout=8000)
+    m.goto(BASE + '?member=1#/welcome'); m.wait_for_selector('.globe-fig canvas', timeout=8000)
     bb = m.query_selector('.globe-fig').bounding_box()
     check('모바일: 지구본 카드가 화면 폭 안', bb['x'] >= 0 and bb['x'] + bb['width'] <= 391 and bb['height'] >= 230, str(bb))
     sw = m.evaluate("() => document.documentElement.scrollWidth")
     check('모바일: 가로 스크롤 없음', sw <= 391, str(sw))
     # 모션 줄이기: 루프 없이 한 장
     r = b.new_context(viewport={'width': 800, 'height': 900}, reduced_motion='reduce').new_page()
-    r.goto(BASE + '#/welcome'); r.wait_for_selector('.globe-fig canvas', timeout=8000); r.wait_for_timeout(300)
+    r.goto(BASE + '?member=1#/welcome'); r.wait_for_selector('.globe-fig canvas', timeout=8000); r.wait_for_timeout(300)
     s1 = r.evaluate("() => document.querySelector('.globe-canvas').toDataURL()"); r.wait_for_timeout(900)
     s2 = r.evaluate("() => document.querySelector('.globe-canvas').toDataURL()")
     check('모션 줄이기: 정지 화면', s1 == s2)
     # 반응형: PC 는 한 화면(스크롤 없음), 태블릿/모바일은 가로 넘침 없음
     for w, hh in [(1920, 1080), (1680, 1050), (1440, 900), (1366, 768), (1280, 720), (1024, 768)]:
-        d = b.new_page(viewport={'width': w, 'height': hh}); d.goto(BASE + '#/welcome'); d.wait_for_selector('.globe-fig canvas'); d.wait_for_timeout(400)
+        d = b.new_page(viewport={'width': w, 'height': hh}); d.goto(BASE + '?member=1#/welcome'); d.wait_for_selector('.globe-fig canvas'); d.wait_for_timeout(400)
         m = d.evaluate("() => { const v=document.querySelector('.view'); const imgs=['.globe-fig','.promo','.panel'].map(s=>{const r=document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)];}); return {sh:v.scrollHeight, ch:v.clientHeight, imgs}; }")
         check(f'PC {w}x{hh}: 스크롤 없이 한 화면', m['sh'] <= m['ch'] + 1, str(m))
         d.click('#go-signup') if False else None
         d.close()
-    d = b.new_page(viewport={'width': 1366, 'height': 768}); d.goto(BASE + '#/welcome'); d.wait_for_selector('#agree'); d.check('#agree'); d.click('#go-signup'); d.wait_for_selector('#su-email'); d.wait_for_timeout(200)
+    d = b.new_page(viewport={'width': 1366, 'height': 768}); d.goto(BASE + '?member=1#/welcome'); d.wait_for_selector('#agree'); d.check('#agree'); d.click('#go-signup'); d.wait_for_selector('#su-email'); d.wait_for_timeout(200)
     m = d.evaluate("() => { const v=document.querySelector('.view'); const p=document.querySelector('.panel').getBoundingClientRect(); return {sh:v.scrollHeight, ch:v.clientHeight, top:p.top, bottom:p.bottom}; }")
     check('PC 1366x768 회원가입 모드: 페이지 스크롤 없음(패널 내부 스크롤)', m['sh'] <= m['ch'] + 1 and m['bottom'] <= 768, str(m))
     for w, hh, name in [(820, 1180, '태블릿 세로'), (1180, 820, '태블릿 가로'), (390, 844, '폰 세로'), (844, 390, '폰 가로'), (360, 640, '작은 폰')]:
-        d = b.new_page(viewport={'width': w, 'height': hh}); d.goto(BASE + '#/welcome'); d.wait_for_selector('.page.welcome'); d.wait_for_timeout(300)
+        d = b.new_page(viewport={'width': w, 'height': hh}); d.goto(BASE + '?member=1#/welcome'); d.wait_for_selector('.page.welcome'); d.wait_for_timeout(300)
         sw = d.evaluate("() => document.querySelector('.view').scrollWidth - document.querySelector('.view').clientWidth")
         pn = d.query_selector('.panel').bounding_box()
         check(f'{name} {w}x{hh}: 가로 넘침 없음 + 로그인 패널이 화면 폭 안', sw <= 1 and pn['x'] >= 0 and pn['x'] + pn['width'] <= w + 1, f'{sw} {pn}')

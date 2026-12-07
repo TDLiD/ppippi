@@ -41,7 +41,7 @@ test('정보가 전혀 없으면 점수 0, 신뢰도 0 → UI 에서 숨김', ()
 });
 
 test('언어: 공통 언어가 있으면 이유에 나오고 점수 1', () => {
-  const r = compatibility({ l: 'id,en' }, { l: 'en,ko' }, ctx);
+  const r = compatibility({ l: 'id,en', cc: 'ID' }, { l: 'en,ko', cc: 'ID' }, ctx);
   assert.equal(r.parts.language, 1);
   assert.ok(r.reasons.some((x) => x.k === 'language'));
   assert.equal(compatibility({ l: 'id' }, { l: 'ko' }, ctx).parts.language, 0);

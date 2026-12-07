@@ -17,7 +17,7 @@ export function hash32(str) {
 }
 /** 카드에서 화면 표시에 필요한 필드만 스냅샷(상대가 범위를 벗어나도 오늘 목록은 유지) */
 export function snapshot(u) {
-  return { uid: u.uid, n: u.n, e: u.e, gd: u.gd || '', b: u.b || '', q: u.q || '', i: u.i || '', cc: u.cc || '', pv: u.pv === true, sc: u.compat?.confidence ? Math.round(u.compat.score) : 0 };
+  return { uid: u.uid, n: u.n, e: u.e, gd: u.gd || '', b: u.b || '', q: u.q || '', m: u.m || '', i: u.i || '', cc: u.cc || '', pv: u.pv === true, sc: u.compat?.confidence ? Math.round(u.compat.score) : 0 };
 }
 /** 순수 함수: 후보에서 오늘의 n명 선택 */
 export function choose(candidates, key, n = DAILY.COUNT, excluded = new Set()) {

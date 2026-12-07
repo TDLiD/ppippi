@@ -1,6 +1,6 @@
 import sys
 from playwright.sync_api import sync_playwright
-BASE='http://localhost:5173/?demo=1'; fails=[]
+BASE='http://localhost:5173/?demo=1&member=1'; fails=[]
 def check(n,ok,d=''):
     print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
     if not ok: fails.append(n)

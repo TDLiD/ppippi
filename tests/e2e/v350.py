@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', { get: () => false });")  # 팝업은 자동화 브라우저에서 꺼지므로 실사용처럼 보이게 함
     ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
     p = ctx.new_page(); errs = []; p.on("pageerror", lambda e: errs.append(str(e)))
-    p.goto(BASE + "?demo=1"); p.wait_for_selector("#agree")
+    p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree")
     # 1) 메인 화면
     p.wait_for_selector(".pcard[data-id=hero] img"); p.wait_for_timeout(600)
     ok_hero = p.evaluate("(() => { const i = document.querySelector('.pcard[data-id=hero] img'); return i.complete && i.naturalWidth > 0; })()")

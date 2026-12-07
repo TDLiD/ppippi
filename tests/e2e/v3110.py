@@ -1,6 +1,6 @@
 import sys, base64
 from playwright.sync_api import sync_playwright
-BASE='http://localhost:5173/?demo=1'; fails=[]
+BASE='http://localhost:5173/?demo=1&member=1'; fails=[]
 PNG=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
 def check(n,ok,d=''):
     print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
@@ -12,7 +12,7 @@ with sync_playwright() as p:
     c.route('**/assets/avatars/m01.webp', lambda r: r.fulfill(status=200, content_type='image/png', body=PNG))
     c.route('**/assets/avatars/m02.png', lambda r: r.fulfill(status=200, content_type='image/png', body=PNG))
     pg=c.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto(BASE); pg.wait_for_selector('#agree'); pg.check('#agree'); pg.click('text=게스트로 시작하기'); pg.wait_for_selector('#pf-name'); pg.wait_for_timeout(1500)
+    pg.goto(BASE + "?member=1"); pg.wait_for_selector('#agree'); pg.check('#agree'); pg.click('text=게스트로 시작하기'); pg.wait_for_selector('#pf-name'); pg.wait_for_timeout(1500)
     pg.click('.av-list [role=tab]:has-text("남성"), .av-list .seg:has-text("남성")'); pg.wait_for_timeout(1500)
     r=pg.evaluate("()=>['m01','m02','m03'].map(c=>{const i=document.querySelector('.av-pick[data-code='+c+'] img');return i.currentSrc||i.src})")
     check('m01: webp 가 있으면 그 이미지를 사용', r[0].endswith('assets/avatars/m01.webp'), str([x[:60] for x in r]))

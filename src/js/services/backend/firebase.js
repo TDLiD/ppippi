@@ -249,7 +249,7 @@ export async function createFirebaseBackend() {
       if (typeof photo === 'string') { await D.set(ref(`photos/${uid}`), { d: photo, t: ts() }); D.set(ref(`photoQueue/${uid}`), { t: ts() }).catch(() => {}); } // 운영자 사진 검수 대기열
       else if (photo === null) await D.remove(ref(`photos/${uid}`));
       // l/s/sx 는 비우면 null → 필드 삭제 (update 의 null = 삭제)
-      const data = { n: p.n, e: p.e, b: p.b, q: p.q || null, i: p.i, gd: p.gd || null, cc: p.cc || null, l: p.l || null, s: p.s || null, sx: p.s ? p.sx : null };
+      const data = { n: p.n, e: p.e, b: p.b, q: p.q || null, m: p.m || null, i: p.i, gd: p.gd || null, cc: p.cc || null, l: p.l || null, s: p.s || null, sx: p.s ? p.sx : null };
       if (isNew) { data.c = ts(); if (p.ag) { data.ag = p.ag; data.a18 = true; } if (p.u) data.u = p.u; } // 동의 시각·만 18세 확인·(이메일 가입) 아이디
       await D.update(ref(`users/${uid}`), data);
     },
@@ -267,7 +267,7 @@ export async function createFirebaseBackend() {
     // ───── 위치(격자) ─────
     async publishLocation(uid, g, card) {
       const r = ref(`locations/${uid}`);
-      await D.set(r, { g, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.l ? { l: card.l } : {}), ...(card.cc ? { cc: card.cc } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
+      await D.set(r, { g, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.m ? { m: card.m } : {}), ...(card.l ? { l: card.l } : {}), ...(card.cc ? { cc: card.cc } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
       await D.onDisconnect(r).remove(); // 연결이 끊기면 서버가 위치를 자동 삭제
     },
     /** 국가별 접속자 게시 — 위치(GPS)와 무관. 연결이 끊기면 서버가 자동 삭제한다 */
@@ -287,7 +287,7 @@ export async function createFirebaseBackend() {
     },
     async publishOnline(uid, cc, card) {
       const r = ref(`online/${uid}`);
-      await D.set(r, { cc, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.l ? { l: card.l } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
+      await D.set(r, { cc, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.m ? { m: card.m } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.l ? { l: card.l } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
       await D.onDisconnect(r).remove();
     },
     async removeOnline(uid) {
@@ -307,6 +307,7 @@ export async function createFirebaseBackend() {
         if (v && typeof v.cc === 'string' && /^[A-Z]{2}$/.test(v.cc)) {
           const card = { uid: c.key, cc: v.cc, t: Number(v.t) || 0, n: v.n, e: v.e, b: v.b || '', i: v.i || '' };
           if (typeof v.q === 'string') card.q = v.q.slice(0, 60);
+          if (typeof v.m === 'string') card.m = v.m.slice(0, 40);
           if (typeof v.l === 'string') card.l = v.l.slice(0, 20);
             if (v.gd === 'm' || v.gd === 'f') card.gd = v.gd;
           if (v.pv === true) card.pv = true;
@@ -339,6 +340,7 @@ export async function createFirebaseBackend() {
           if (v && typeof v.g === 'string') {
             const card = { uid: c.key, g: v.g, t: Number(v.t) || 0, n: v.n, e: v.e, b: v.b, i: v.i };
             if (typeof v.q === 'string') card.q = v.q.slice(0, 60);
+          if (typeof v.m === 'string') card.m = v.m.slice(0, 40);
             if (typeof v.cc === 'string' && /^[A-Z]{2}$/.test(v.cc)) card.cc = v.cc;
             if (typeof v.l === 'string') card.l = v.l.slice(0, 20);
             if (v.gd === 'm' || v.gd === 'f') card.gd = v.gd;

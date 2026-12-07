@@ -1,8 +1,8 @@
-# ppippi 📍 — 위치 기반 친구 만들기 (v3.0.0-alpha.1)
+# ppippi 📍 — 위치 기반 친구 만들기 (v4.0.0)
 
 내 근처에서 새 친구를 만나는 웹앱. **GitHub Pages(정적 호스팅) + Firebase(Auth + Realtime Database)** 만으로 동작하며, 빌드 도구 없이 ES 모듈로 구성돼 있습니다.
 
-> 화면 상단(앱 바)에 **항상 버전이 표시**됩니다 (`v3.0.0-alpha.1`). 버전의 단일 출처는 `src/js/config/version.js` 입니다.
+> 화면 상단(앱 바)에 **항상 버전이 표시**됩니다 (`v4.0.0`). 버전의 단일 출처는 `src/js/config/version.js` 입니다.
 
 ## 바로 체험 (Firebase 설정 없이)
 
@@ -33,7 +33,7 @@ cd C:\Users\user\Desktop\Cursor\Gemini\Result\ppippi
 git init
 git branch -M main
 git add .
-git commit -m "ppippi v2.0.0-alpha.1: friends + location sharing"
+git commit -m "ppippi v4.0.0: matching 2.0, message safety, timed ghost"
 git remote add origin https://github.com/TDLiD/ppippi.git
 git push -u origin main
 ```
@@ -44,7 +44,8 @@ git push -u origin main
 ## 테스트
 
 ```powershell
-npm test                              # 단위 테스트 14개 (geohash/반경 커버리지 속성 테스트, 상태 저장소, 버전 일치, Rules JSON)
+npm test                              # 단위 테스트(120+개): 매칭·친화도·안전·규칙 JSON·버전 일치 등
+python tests/e2e/v400a.py                # v4.0.0 매칭 2.0 (그 외 tests/e2e/*.py 전체)
 python tests/e2e/smoke.py "C:\Program Files\Google\Chrome\Application\chrome.exe"   # E2E (pip install playwright, 서버 실행 중일 것)
 ```
 
@@ -89,3 +90,15 @@ ppippi/
 
 ## v3.1.0-alpha.1
 PC 레이아웃(사이드바), 근처 필터, 채팅 개선, PWA 서비스 워커, 위치 게시/로그아웃/삭제 결함 수정. 상세·미구현 목록: `docs/V3.1.0_RELEASE_NOTES.md`
+
+## 묶음·저장소 위생 (v4.0.0)
+
+```powershell
+bash scripts/pack.sh               # .git / node_modules / 테스트 산출물을 뺀 ../ppippi-<버전>.tar.gz 생성 (.git 이 들어가면 실패)
+node scripts/audit-images.mjs      # 쓰이지 않는 이미지 · 150KB 넘는 비-WebP 이미지 점검
+```
+
+## 문서
+
+- 최신 변경: [`docs/V4.0.0_MATCH2_TRUST.md`](docs/V4.0.0_MATCH2_TRUST.md) · 배포: [`docs/DEPLOY_GUIDE_V3.14-4.0.md`](docs/DEPLOY_GUIDE_V3.14-4.0.md)
+- **검증 상태와 남은 과제(인프라 필요 항목)**: [`docs/LIMITATIONS_AND_ROADMAP_V4.md`](docs/LIMITATIONS_AND_ROADMAP_V4.md)

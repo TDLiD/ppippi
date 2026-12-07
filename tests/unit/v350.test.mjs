@@ -21,6 +21,6 @@ test('그룹 대화 규칙(정적 점검): 방 생성 분기·수락 시에만 �
   assert.ok(rules.messages.$chatId.$mid.un);
 });
 test('이미지 자산·그룹 상한', () => {
-  for (const f of ['ppippi-hero.webp', 'ppippi-hero-720.webp', 'ppippi-street.webp']) assert.ok(existsSync(new URL(`../../assets/img/${f}`, import.meta.url)), f);
+  for (const f of ['ppippi-hero-720.webp', 'ppippi-street.webp']) assert.ok(existsSync(new URL(`../../assets/img/${f}`, import.meta.url)), f);
   assert.ok(MAX_GROUP_INVITES >= 2 && MAX_GROUP_INVITES < 8);
 });

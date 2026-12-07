@@ -29,6 +29,7 @@ export function createPresence({ backend, store }) {
     if (validCountry(profile.cc)) card.cc = profile.cc;
     if (profile.gd === 'm' || profile.gd === 'f') card.gd = profile.gd;
     if (profile.q) card.q = profile.q;
+    if (profile.m) card.m = profile.m;
     if (profile.l) card.l = profile.l;
     if (profile.pv === true) card.pv = true; // 전화 인증 배지(규칙이 auth.token.phone_number 로 검증)
     if (profile.s && typeof profile.sx === 'number' && profile.sx > Date.now()) { card.s = profile.s; card.sx = profile.sx; } // 만료된 상태는 올리지 않음
