@@ -10,6 +10,8 @@ with sync_playwright() as pw:
     p.goto("http://localhost:5173/?demo=1&member=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","추천"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar",state="visible")
     p.click("#tabbar a[data-tab=nearby]"); p.wait_for_selector("#daily-panel:not([hidden])",timeout=10000)
+    try: p.wait_for_function("document.querySelectorAll('.daily-card').length>=5",timeout=8000)
+    except Exception: pass
     n=p.locator(".daily-card").count()
     check("오늘의 추천 5명", n==5, str(n))
     uids=p.eval_on_selector_all(".daily-card","els=>els.map(e=>e.dataset.uid)")

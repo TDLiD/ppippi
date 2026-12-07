@@ -27,8 +27,8 @@
   z-index: 5;
 }
 .app { grid-template-rows: calc(var(--top-h) + env(safe-area-inset-top)) minmax(0, 1fr) auto; }
-.brand { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
-.brand-mark { display: block; height: 30px; width: auto; border-radius: 9px; object-fit: cover; box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 4px 14px -4px rgb(255 61 127 / 60%); }
+.brand { display: flex; align-items: center; gap: 4px; font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
+.brand-mark { display: block; height: 44px; width: auto; max-height: calc(var(--top-h) - 4px); object-fit: contain; filter: drop-shadow(0 2px 8px rgb(255 61 127 / 40%)); } /* 투명 배경 로고(삐삐+안테나) */
 .brand-name { color: var(--brand); }
 .version {
   font-size: 12px; font-weight: 700; color: var(--muted);
@@ -182,7 +182,7 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 }
 /* 아주 작은 폰(≤380px): 버전 표시는 유지하고 로고 글자를 숨긴다 */
 @media (max-width: 460px) {
-  .brand-name { display: none; }
+  .brand-mark { height: 34px; }
   .topbar { gap: 6px; padding: 0 10px; }
   .version { font-size: 11px; padding: 2px 6px; }
 }

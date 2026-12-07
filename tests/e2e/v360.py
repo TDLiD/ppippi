@@ -18,10 +18,11 @@ with sync_playwright() as p:
     pos = pg.evaluate("""() => { const y=(s)=>document.querySelector(s).getBoundingClientRect().top; return [0, y('.globe-fig'), y('.promo')]; }""")
     check('화면 위치: 지구본 < 홍보 갤러리', pos[1] < pos[2], str(pos))
     # 캔버스에 픽셀이 그려졌는가(투명 아님) + 핀 색(분홍) 존재
+    pg.evaluate("() => document.querySelector('.globe-fig')._globe._seek(0.3)")  # v4.0.0: 연출 시작 직후(한반도 정면)
     stat = pg.evaluate("""() => { const c=document.querySelector('.globe-canvas'); const x=c.getContext('2d'); const d=x.getImageData(0,0,c.width,c.height).data; let on=0, pink=0; for(let i=0;i<d.length;i+=16){ if(d[i+3]>20) on++; if(d[i]>220 && d[i+1]<130 && d[i+2]>80 && d[i+3]>200) pink++; } return {w:c.width,h:c.height,on,pink}; }""")
     check('캔버스 크기 > 0', stat['w'] > 100 and stat['h'] > 100, str(stat))
     check('캔버스에 지구본이 그려짐', stat['on'] > 2000, str(stat))
-    check('핀(분홍 머리)이 보임', stat['pink'] > 20, str(stat))
+    check('서울 신호(분홍 핀 머리)가 보임', stat['pink'] > 3, str(stat))  # v4.0.0: 시작 시 한반도가 정면, 서울 핀만 표시
     # 시간이 지나면 그림이 바뀐다(자동 회전/펄스)
     h1 = pg.evaluate("() => document.querySelector('.globe-canvas').toDataURL().length + ':' + document.querySelector('.globe-canvas').toDataURL().slice(5000,5200)")
     pg.wait_for_timeout(1200)
@@ -41,7 +42,7 @@ with sync_playwright() as p:
     # 언어 전환: 한국어 문구
     pg.click('.lang-switch button[data-lang=ko]'); pg.wait_for_selector('#agree'); pg.wait_for_timeout(300)
     t = pg.inner_text('.globe-fig strong')
-    check('한국어 제목', ('70' in t and '80' in t), t)
+    check('한국어 제목', ('전국' in t), t)
     # 라우트를 바꾸면 캔버스/루프 정리(오류 없음)
     pg.evaluate("() => { location.hash = '#/privacy'; }"); pg.wait_for_timeout(500)
     check('다른 화면으로 이동해도 오류 없음', not errs, str(errs[:3]))

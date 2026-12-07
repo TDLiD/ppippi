@@ -52,7 +52,7 @@ body:has(.page.welcome)::before {
   .welcome .wl .hero { flex: none; padding: 0; align-items: flex-start; text-align: left; }
   .welcome .wl .features { display: flex; flex-direction: column; flex: none; gap: 8px; }
   /* 지구본은 정사각형으로 소개·로그인 카드와 같은 높이대에 두고, 네온 글귀는 그 위 자기 자리를 갖는다(상단바에 가리지 않음) */
-  .welcome .wl .globe-fig { flex: none; align-self: center; width: min(100%, calc(100vh - 400px)); min-width: 220px; aspect-ratio: 1 / 1; margin: 0; }
+  .welcome .wl .globe-fig { flex: none; align-self: center; width: min(100%, calc(100vh - 170px - var(--ch))); min-width: 220px; aspect-ratio: 1 / 1; margin: 0; }
   .welcome .wl-b { justify-content: center; }
   .welcome .globe-canvas { inset: 3.2vh 0 0; height: calc(100% - 3.2vh); }
   .neon { top: 0; }
@@ -117,7 +117,8 @@ body:has(.page.welcome)::before {
 .page.welcome { overflow-x: clip; }
 
 /* ───────── v3.24.0 홍보 카드 궤도(지구본처럼 도는 갤러리: 타원 궤도 + 원근) ───────── */
-.promo { isolation: isolate; --cw: clamp(150px, 14.5vw, 214px); --ch: calc(var(--cw) * 0.6); position: relative; min-width: 0; }
+.page.welcome, .promo { --cw: clamp(150px, 14.5vw, 214px); --ch: min(calc(var(--cw) * 1.2), 28vh); } /* v4.0.0: 카드 세로 2배(낮은 화면은 화면 높이 28%까지) */
+.promo { isolation: isolate; position: relative; min-width: 0; }
 .ring-stage { position: relative; height: calc(var(--ch) + 22px); overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; }
 .ring-stage.grab { cursor: grabbing; }
 .ring-stage::after { /* 바닥에 비치는 금빛 궤도 */ content: ''; position: absolute; left: 6%; right: 6%; bottom: 2px; height: 18px; border-radius: 50%; pointer-events: none; z-index: 200;
@@ -133,7 +134,8 @@ body:has(.page.welcome)::before {
 .pcard figcaption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; flex-direction: column; gap: 1px; padding: 22px 11px 8px; color: #fff; line-height: 1.25; background: linear-gradient(180deg, transparent, rgb(8 5 28 / 90%)); text-shadow: 0 1px 6px rgb(0 0 0 / 70%); }
 .pcard figcaption strong { font-size: clamp(11.5px, 0.9vw + 4px, 14px); font-weight: 900; color: #fff3cf; }
 .pcard figcaption small { font-size: clamp(10px, 0.7vw + 3px, 12px); color: rgb(255 255 255 / 82%); }
-@media (max-width: 639px) { .promo { --cw: clamp(140px, 44vw, 200px); } }
+@media (max-width: 999px) { .page.welcome, .promo { --ch: calc(var(--cw) * 1.2); } }
+@media (max-width: 639px) { .page.welcome, .promo { --cw: clamp(140px, 44vw, 200px); } }
 @media (prefers-reduced-motion: reduce) { /* 돌리지 않고 가로로 넘겨 보는 목록 */
   .ring-stage { height: auto; overflow-x: auto; scroll-snap-type: x proximity; cursor: auto; }
   .ring-stage::after { display: none; }

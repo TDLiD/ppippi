@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector("#agree")
     check("📍 핀 제거, 로고 이미지 표시", "📍" not in p.inner_text(".brand") and p.evaluate("(()=>{const i=document.querySelector('.brand img.brand-mark');return !!i&&i.complete&&i.naturalWidth>0})()"))
     check("로고 옆에 ppippi 브랜드명", "ppippi" in p.inner_text(".brand"))
-    b1=p.locator(".brand").bounding_box(); check("로고 높이 28~34px", 28<=p.locator(".brand img").bounding_box()['height']<=34, str(b1))
+    b1=p.locator(".brand").bounding_box(); check("로고 높이 28~34px", 40<=p.locator(".brand img").bounding_box()['height']<=48, str(b1))
     p.check("#agree"); p.click("#go-signup"); p.wait_for_selector("#su-email")
     p.fill("#su-email","bad"); p.click("#su-email-check"); p.wait_for_timeout(300)
     check("잘못된 이메일 안내", "올바른" in p.inner_text(".page"))

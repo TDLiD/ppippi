@@ -67,7 +67,7 @@ with sync_playwright() as pw:
     p2.reload(); p2.wait_for_function("!!navigator.serviceWorker.controller", timeout=8000)
     ctx.set_offline(True)
     p2.reload(); p2.wait_for_selector(".topbar", timeout=8000)
-    check("PWA: 오프라인에서도 앱 셸 로드", p2.is_visible(".brand-name"))
+    check("PWA: 오프라인에서도 앱 셸 로드", p2.is_visible(".brand-mark"))
     ctx.set_offline(False)
     check("페이지 오류 없음", not errs, "; ".join(errs[:2]))
     b.close()
