@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     p.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errs.append(f"console: {m.text}"))
     p.goto(BASE + "?demo=80#/nearby")
     p.wait_for_selector(".person", timeout=10000)
-    check("버전 표시", p.inner_text("#app-version") == "v3.9.0", p.inner_text("#app-version"))
+    check("버전 표시", p.inner_text("#app-version") == "v3.9.1", p.inner_text("#app-version"))
     n = p.locator(".person").count()
     scores = p.locator(".person .pill-score").count()
     check("카드에 호환 점수 표시(정보 있는 사용자)", scores > 0, f"{scores}/{n}")

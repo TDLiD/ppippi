@@ -1,4 +1,4 @@
-# v3.9.0 — 프리미엄 디자인 레이어: 스타일 적용, 3D 틸트(마우스), 모션 줄이기, 화면 넘침 없음, 로그인 후 각 화면 오류 없음
+# v3.9.1 — 프리미엄 디자인 레이어: 스타일 적용, 3D 틸트(마우스), 모션 줄이기, 화면 넘침 없음, 로그인 후 각 화면 오류 없음
 import sys
 from playwright.sync_api import sync_playwright
 BASE = 'http://localhost:5173/?demo=1'

@@ -139,3 +139,4 @@ body:has(.page.welcome)::before {
   .welcome .auth-panel { padding: 18px; border-radius: 22px; }
   .prop.vinyl { right: 2%; } .prop.tape { left: 0; }
 }
+.page.welcome { overflow-x: clip; }

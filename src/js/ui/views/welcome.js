@@ -26,14 +26,6 @@ export function mount(root) {
         h('button', { class: 'btn btn-primary', type: 'button', text: t('common.retry'), onclick: () => location.reload() }),
       ),
     );
-  } else if (s.phase === 'needProfile') {
-    wrap.append(
-      h('div', { class: 'panel' },
-        h('h2', { text: t('wel.createProfile') }),
-        h('p', { class: 'muted', text: t('wel.profileHint') }),
-        createProfileForm({ initial: { n: s.user?.name || '' }, submitLabel: t('wel.start'), onSubmit: (p) => actions.saveProfile(p) }),
-      ),
-    );
   } else {
     // 시작 화면: 모드 = home(Google/게스트/로그인/회원가입 선택) | login | signup | reset
     const panel = h('div', { class: 'panel auth-panel' });
@@ -196,7 +188,16 @@ export function mount(root) {
       panel.replaceChildren(...body.filter(Boolean));
       if (mode !== 'home') panel.querySelector('input')?.focus({ preventScroll: true });
     }
-    go('home');
+    if (s.phase === 'needProfile') {
+      // 로그인은 되었지만 프로필이 없는 경우: 메인 화면(지구본 등)은 그대로 두고 패널만 프로필 만들기로 바꾼다.
+      panel.dataset.mode = 'profile';
+      panel.replaceChildren(
+        h('h2', { text: t('wel.createProfile') }),
+        h('p', { class: 'muted', text: t('wel.profileHint') }),
+        createProfileForm({ initial: { n: s.user?.name || '' }, submitLabel: t('wel.start'), onSubmit: (p) => actions.saveProfile(p) }),
+        h('button', { class: 'link-btn', type: 'button', text: t('prof.signOut'), onclick: () => actions.signOut() }),
+      );
+    } else go('home');
   }
   root.append(wrap);
   return { unmount() { globe?.destroy(); globe = null; } };
