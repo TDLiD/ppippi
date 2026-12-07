@@ -29,37 +29,32 @@ body:has(.page.welcome)::before {
 }
 @keyframes dust { from { opacity: 0.35; transform: translateY(0); } to { opacity: 0.95; transform: translateY(-6px); } }
 
-/* ───────── 레이아웃: 모바일 1열 → 태블릿 2열 → PC 3열(한 화면) ───────── */
+/* ───────── 레이아웃: 모바일 1열 → 태블릿 2열 → PC 3열 + 하단 회전 갤러리(한 화면) ───────── */
 .welcome .wl { display: contents; }
-.page.welcome { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'globe' 'panel' 'himg' 'feat' 'street'; gap: 16px; align-content: start; }
+.page.welcome { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'globe' 'panel' 'feat' 'promo'; gap: 18px; align-content: start; }
 .page.welcome .hero { grid-area: hero; padding: 6px 2px 0; }
 .page.welcome .globe-fig { grid-area: globe; }
 .page.welcome .panel { grid-area: panel; }
-.page.welcome .hero-img { grid-area: himg; }
 .page.welcome .features { grid-area: feat; }
-.page.welcome .street-img { grid-area: street; }
+.page.welcome .promo { grid-area: promo; }
 @media (min-width: 640px) {
-  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(300px, 0.85fr); grid-template-areas: 'hero panel' 'globe panel' 'himg street' 'feat feat'; column-gap: 24px; row-gap: 18px; align-items: start; }
-  .page.welcome .panel { position: sticky; top: 12px; }
-  .page.welcome .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .page.welcome .hero-img, .page.welcome .street-img { align-self: stretch; min-height: 0; min-width: 0; max-width: 100%; }
-  .page.welcome .street-img img, .page.welcome .hero-img img { width: 100%; height: 100%; object-fit: cover; }
+  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(300px, 0.85fr); grid-template-areas: 'hero panel' 'globe panel' 'feat panel' 'promo promo'; column-gap: 24px; row-gap: 18px; align-items: start; }
+  .page.welcome .features { display: flex; flex-direction: column; }
 }
-@media (min-width: 1000px) and (min-height: 600px) {
-  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(330px, 400px); grid-template-areas: 'a b p'; grid-template-rows: minmax(0, 1fr); column-gap: 30px; align-items: stretch; align-content: stretch;
-    max-width: 1400px; height: 100%; padding: 14px 28px; box-sizing: border-box; overflow: hidden; }
-  .welcome .wl { display: flex; flex-direction: column; justify-content: center; gap: 12px; min-height: 0; }
+@media (min-width: 1000px) and (min-height: 640px) {
+  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(330px, 390px); grid-template-areas: 'a b p' 'm m m'; grid-template-rows: minmax(0, 1fr) auto; column-gap: 32px; row-gap: 6px; align-items: stretch; align-content: stretch;
+    max-width: 1480px; height: 100%; padding: 12px 28px 8px; box-sizing: border-box; overflow: hidden; }
+  .welcome .wl { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; }
   .welcome .wl-a { grid-area: a; }
   .welcome .wl-b { grid-area: b; }
+  .page.welcome .promo { grid-area: m; }
   .page.welcome .panel { grid-area: p; align-self: center; position: static; max-height: 100%; overflow-y: auto; }
   .welcome .wl .hero { flex: none; padding: 0; align-items: flex-start; text-align: left; }
-  .welcome .wl .features { display: flex; flex: none; gap: 8px; }
-  .welcome .wl .hero-img { flex: 0 1 auto; min-height: 96px; aspect-ratio: 1280 / 853; align-self: stretch; min-width: 0; }
-  .welcome .wl .globe-fig { flex: 1 1 0; min-height: 260px; margin: 0 -44px; z-index: 1; }
-  .welcome .wl .street-img { margin-top: 4px; flex: 0 1 auto; min-height: 84px; aspect-ratio: 3.3 / 1; align-self: stretch; z-index: 2; }
+  .welcome .wl .features { display: flex; flex-direction: column; flex: none; gap: 8px; }
+  .welcome .wl .globe-fig { flex: 1 1 0; min-height: 220px; width: 100%; aspect-ratio: auto; margin: 0; }
 }
-@media (min-width: 1700px) and (min-height: 800px) { .page.welcome { max-width: 1660px; } }
-@media (max-height: 480px) and (orientation: landscape) { .welcome .hero-img, .welcome .street-img, .welcome .globe-fig .prop { display: none; } }
+@media (min-width: 1700px) and (min-height: 800px) { .page.welcome { max-width: 1700px; } }
+@media (max-height: 480px) and (orientation: landscape) { .welcome .promo { display: none; } }
 
 /* ───────── 소개 문구 ───────── */
 .welcome .hero { display: flex; flex-direction: column; gap: 10px; }
@@ -84,20 +79,6 @@ body:has(.page.welcome)::before {
 .welcome .features strong { font-size: 13.5px; }
 .welcome .features small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
 
-/* ───────── 이미지 프레임: 금테 + 입체 그림자 ───────── */
-.welcome .hero-img, .welcome .street-img { position: relative; margin: 0; border-radius: 20px; overflow: hidden; box-shadow: var(--frame); background: #0c0a20; }
-.welcome .hero-img img, .welcome .street-img img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 1s var(--ease); }
-.welcome .hero-img:hover img, .welcome .street-img:hover img { transform: scale(1.05); }
-.welcome .hero-img::before, .welcome .street-img::before { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1.5px; pointer-events: none;
-  background: linear-gradient(135deg, #fff3cf, #c99a3b 30%, rgb(255 255 255 / 8%) 55%, #f2cd78 80%, #8d6119); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-.welcome .hero-img { aspect-ratio: 1280 / 853; }
-.welcome .street-img { aspect-ratio: 16 / 7; }
-.welcome .street-img figcaption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 26px 14px 10px; color: #fff; font-weight: 800; font-size: clamp(11.5px, 1.5vh, 13.5px); line-height: 1.35; background: linear-gradient(180deg, transparent, rgb(8 5 28 / 88%)); text-shadow: 0 1px 6px rgb(0 0 0 / 70%); }
-.float-chip { position: absolute; z-index: 4; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800; color: #fff3d0; background: rgb(14 10 36 / 62%); border: 1px solid rgb(240 201 107 / 45%); -webkit-backdrop-filter: blur(12px) saturate(1.5); backdrop-filter: blur(12px) saturate(1.5); box-shadow: 0 12px 24px -10px rgb(0 0 0 / 65%); animation: floaty 6s ease-in-out infinite; pointer-events: none; }
-.float-chip.c1 { top: 10px; left: 10px; }
-.float-chip.c2 { top: 14%; right: 10px; animation-delay: -2.5s; }
-@keyframes floaty { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
-
 /* ───────── 중앙 3D 지구본 무대 ───────── */
 .welcome .globe-fig { position: relative; margin: 0; overflow: visible; background: none; box-shadow: none; border: 0; aspect-ratio: 1 / 1; min-width: 0; transform-style: preserve-3d; }
 .welcome .globe-fig::before, .welcome .globe-fig::after { display: none !important; }
@@ -112,15 +93,6 @@ body:has(.page.welcome)::before {
   text-shadow: 0 0 4px #fff, 0 0 10px #ff5fa0, 0 0 22px #ff2d7f, 0 0 42px #ff2d7f; animation: flicker 5.5s infinite; }
 .neon i { font-style: normal; color: #d9f3ff; text-shadow: 0 0 4px #fff, 0 0 10px #5fd0ff, 0 0 24px #2bb5ff, 0 0 44px #2bb5ff; font-size: 0.8em; }
 @keyframes flicker { 0%, 18%, 22%, 62%, 66%, 100% { opacity: 1; } 20%, 64% { opacity: 0.62; } 21%, 65% { opacity: 0.9; } }
-/* 레트로 소품(LP, 카세트) */
-.prop { position: absolute; z-index: 3; pointer-events: none; display: block; filter: drop-shadow(0 18px 18px rgb(0 0 0 / 60%)); }
-.prop svg { display: block; width: 100%; height: 100%; }
-.prop.vinyl { width: clamp(56px, 9vh, 96px); aspect-ratio: 1; top: 9%; right: 7%; transform: translateZ(70px); }
-.prop.vinyl svg { animation: spin 7s linear infinite; }
-.prop.tape { width: clamp(70px, 12vh, 124px); aspect-ratio: 120 / 76; bottom: 17%; left: 5%; transform: translateZ(60px) rotate(-12deg); animation: floaty 7s ease-in-out infinite; }
-.prop.tape .reel { transform-box: fill-box; transform-origin: center; animation: spin 3.2s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
 /* ───────── 로그인 카드: 금테 유리 ───────── */
 .welcome .auth-panel { position: relative; border-radius: 26px; padding: 22px; gap: 14px; background: linear-gradient(180deg, rgb(26 22 62 / 82%), rgb(14 12 36 / 78%)); -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6); border: 0; box-shadow: var(--frame), inset 0 1px 0 rgb(255 255 255 / 10%); }
 .welcome .auth-panel::before { content: ''; position: absolute; inset: 0; height: auto; border-radius: inherit; padding: 1.5px; pointer-events: none; opacity: 1;
@@ -131,12 +103,36 @@ body:has(.page.welcome)::before {
 
 /* ───────── 모션 줄이기 / 작은 화면 ───────── */
 @media (prefers-reduced-motion: reduce) {
-  .welcome .hero h1, .neon, .float-chip, .prop, .prop svg, .prop .reel, .eyebrow .dot, .page.welcome::after { animation: none !important; }
+  .welcome .hero h1, .neon, .eyebrow .dot, .page.welcome::after, .pcard::after { animation: none !important; }
 }
 @media (max-width: 639px) {
   .welcome .hero h1 { font-size: clamp(28px, 8.4vw, 36px); }
-  .welcome .globe-fig { margin: 0 -10px; aspect-ratio: 1 / 1.02; }
+  .welcome .globe-fig { margin: 0 -10px; aspect-ratio: 1 / 1; max-height: 78vw; }
   .welcome .auth-panel { padding: 18px; border-radius: 22px; }
-  .prop.vinyl { right: 2%; } .prop.tape { left: 0; }
 }
 .page.welcome { overflow-x: clip; }
+
+/* ───────── v3.24.0 홍보 카드 궤도(지구본처럼 도는 갤러리: 타원 궤도 + 원근) ───────── */
+.promo { isolation: isolate; --cw: clamp(150px, 14.5vw, 214px); --ch: calc(var(--cw) * 0.6); position: relative; min-width: 0; }
+.ring-stage { position: relative; height: calc(var(--ch) + 22px); overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; }
+.ring-stage.grab { cursor: grabbing; }
+.ring-stage::after { /* 바닥에 비치는 금빛 궤도 */ content: ''; position: absolute; left: 6%; right: 6%; bottom: 2px; height: 18px; border-radius: 50%; pointer-events: none; z-index: 200;
+  background: radial-gradient(closest-side, rgb(240 201 107 / 34%), rgb(255 61 127 / 10%) 60%, transparent); filter: blur(5px); }
+.ring { position: absolute; inset: 0; }
+.pcard { position: absolute; left: 50%; top: 4px; width: var(--cw); height: var(--ch); margin: 0 0 0 calc(var(--cw) / -2); border-radius: 15px; overflow: hidden; background: #0c0a20; will-change: transform, opacity;
+  box-shadow: 0 20px 30px -16px rgb(0 0 0 / 85%), 0 0 36px -20px rgb(240 190 90 / 70%); }
+.pcard::before { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: linear-gradient(135deg, #fff3cf, #c99a3b 30%, rgb(255 255 255 / 8%) 55%, #f2cd78 80%, #8d6119); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.pcard::after { /* 지나가는 빛줄기 */ content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 20%) 50%, transparent 62%); background-size: 260% 100%; animation: sheen 5.5s ease-in-out infinite; animation-delay: calc(var(--i) * -0.7s); }
+@keyframes sheen { 0% { background-position: 130% 0; } 60%, 100% { background-position: -130% 0; } }
+.pcard img, .pcard-art, .pcard-art svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.pcard figcaption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; flex-direction: column; gap: 1px; padding: 22px 11px 8px; color: #fff; line-height: 1.25; background: linear-gradient(180deg, transparent, rgb(8 5 28 / 90%)); text-shadow: 0 1px 6px rgb(0 0 0 / 70%); }
+.pcard figcaption strong { font-size: clamp(11.5px, 0.9vw + 4px, 14px); font-weight: 900; color: #fff3cf; }
+.pcard figcaption small { font-size: clamp(10px, 0.7vw + 3px, 12px); color: rgb(255 255 255 / 82%); }
+@media (max-width: 639px) { .promo { --cw: clamp(140px, 44vw, 200px); } }
+@media (prefers-reduced-motion: reduce) { /* 돌리지 않고 가로로 넘겨 보는 목록 */
+  .ring-stage { height: auto; overflow-x: auto; scroll-snap-type: x proximity; cursor: auto; }
+  .ring-stage::after { display: none; }
+  .ring { position: static; display: flex; gap: 12px; width: max-content; padding: 4px 2px 8px; }
+  .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; scroll-snap-align: start; }
+}

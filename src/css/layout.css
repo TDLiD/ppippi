@@ -196,3 +196,16 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   input, select, textarea { font-size: 16px; }
   .tabbar a { min-height: 48px; }
 }
+
+/* v3.24.0 상단 '내 정보' 칩 */
+.me-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 46vw; padding: 3px 12px 3px 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text); text-decoration: none; transition: border-color .2s, transform .2s, box-shadow .2s; min-width: 0; }
+.me-chip[hidden] { display: none; }
+.me-chip:hover { border-color: var(--brand); transform: translateY(-1px); box-shadow: 0 6px 16px -8px rgb(255 61 127 / 55%); }
+.me-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.me-chip .avatar { flex: none; width: 30px; height: 30px; }
+.me-chip .me-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.me-chip strong { font-size: 13px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-chip small { font-size: 10.5px; font-weight: 700; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-chip[data-kind='guest'] small { color: #c9852a; }
+.me-chip[data-kind='member'] small { color: var(--brand-strong, var(--brand)); }
+@media (max-width: 480px) { .me-chip .me-txt small { display: none; } .me-chip { padding-right: 10px; } .me-chip strong { max-width: 72px; } }

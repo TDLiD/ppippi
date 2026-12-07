@@ -12,6 +12,7 @@ import { initCallUi } from './ui/call-ui.js';
 import { initAlertsUi } from './ui/alerts-ui.js';
 import { initEffects } from './ui/effects.js';
 import { $ } from './utils/dom.js';
+import { avatarEl } from './ui/avatar.js';
 import { t, getLang, setLang } from './i18n/index.js';
 import { load } from './utils/storage.js';
 import { initInstall } from './services/install.js';
@@ -135,6 +136,28 @@ function paintChrome(s) {
 store.subscribe(['phase', 'waves', 'friendRequests', 'online', 'backendKind'], paintChrome);
 paintChrome(store.get());
 store.subscribe(['phase'], () => router.refresh());
+
+// 3-1) 상단 '내 정보' 칩: 내 프로필 사진 + 이름 + 게스트/로그인 구분. 누르면 내 정보 탭으로 이동
+const meChip = $('#me-chip');
+let meSig = '';
+function paintMe(s) {
+  const on = s.phase === 'ready' && s.user && s.profile;
+  meChip.hidden = !on;
+  if (!on) { meSig = ''; return; }
+  const guest = Boolean(s.user.anonymous);
+  const role = guest ? t('me.guest') : (s.account?.id ? `${t('me.member')} · ${s.account.id}` : t('me.member'));
+  const sig = [s.profile.e, s.profile.n, role, getLang(), s.user.uid].join('|');
+  if (sig === meSig) return; meSig = sig;
+  meChip.dataset.kind = guest ? 'guest' : 'member';
+  meChip.title = t('me.go'); meChip.setAttribute('aria-label', `${t('me.go')}: ${s.profile.n} (${role})`);
+  const txt = document.createElement('span'); txt.className = 'me-txt';
+  const nm = document.createElement('strong'); nm.className = 'person-name'; nm.textContent = s.profile.n;
+  const rl = document.createElement('small'); rl.textContent = role;
+  txt.append(nm, rl);
+  meChip.replaceChildren(avatarEl(s.profile.e, 'avatar sm', s.user.uid), txt);
+}
+store.subscribe(['phase', 'user', 'profile', 'account'], paintMe);
+paintMe(store.get());
 
 // 4) 전역 오류 → 토스트(폭주 방지) + 콘솔
 let lastErrAt = 0;

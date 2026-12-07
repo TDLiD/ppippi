@@ -2,7 +2,7 @@
 // - 마우스 등 정밀 포인터에서만 동작(터치 기기·모션 줄이기 설정에서는 꺼짐).
 // - 이벤트 위임 1세트로 처리해 뷰마다 코드를 넣을 필요가 없다. 대상: FX_SELECTOR.
 // - 자동화 브라우저(navigator.webdriver)에서는 클릭 테스트를 방해하지 않도록 꺼진다(window.__ppippiFx = true 로 강제 켜기).
-export const FX_SELECTOR = '.hero-img, .globe-fig, .street-img, .card.person, [data-tilt]';
+export const FX_SELECTOR = '.globe-fig, .card.person, [data-tilt]';
 const MAX_DEG = { big: 5, card: 3.2 };
 
 export function initEffects() {
@@ -20,7 +20,7 @@ export function initEffects() {
     const r = cur.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const px = (ev.clientX - r.left) / r.width, py = (ev.clientY - r.top) / r.height;
-    const max = cur.matches('.hero-img, .globe-fig, .street-img, .page-hero') ? MAX_DEG.big : MAX_DEG.card;
+    const max = cur.matches('.globe-fig, .page-hero') ? MAX_DEG.big : MAX_DEG.card;
     cur.style.setProperty('--ry', `${((px - 0.5) * 2 * max).toFixed(2)}deg`);
     cur.style.setProperty('--rx', `${((0.5 - py) * 2 * max).toFixed(2)}deg`);
     cur.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);

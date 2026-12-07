@@ -10,8 +10,8 @@ with sync_playwright() as p:
     for lang, kw in [('ko', '70'), ('en', "70s")]:
         c = b.new_context(viewport={'width': 1440, 'height': 900}, locale=lang); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(BASE + '#/welcome'); pg.wait_for_selector('.globe-canvas'); pg.click(f'.lang-switch button[data-lang={lang}]'); pg.wait_for_timeout(500)
-        h = pg.inner_text('.page.welcome h1'); eras = pg.locator('.eras li').count(); neon = pg.locator('.neon').count(); props = pg.locator('.prop').count()
-        check(f'{lang}: 70·80 문구/연대 칩/네온/소품', kw in pg.inner_text('.page.welcome') and eras == 3 and neon == 1 and props == 2, f'{h} {eras} {neon} {props}')
+        h = pg.inner_text('.page.welcome h1'); eras = pg.locator('.eras li').count(); neon = pg.locator('.neon').count(); props = pg.locator('.pcard').count()
+        check(f'{lang}: 70·80 문구/연대 칩/네온/소품', kw in pg.inner_text('.page.welcome') and eras == 3 and neon == 1 and props == 8, f'{h} {eras} {neon} {props}')
         a = pg.evaluate("() => { const c=document.querySelector('.globe-canvas'); const g=c.getContext('2d'); return [...g.getImageData(0,0,c.width,c.height).data].filter((v,i)=>i%4==3&&v>0).length; }")
         pg.wait_for_timeout(700)
         s1 = pg.evaluate("() => document.querySelector('.globe-canvas').toDataURL().length"); pg.wait_for_timeout(500)

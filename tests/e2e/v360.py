@@ -14,9 +14,9 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(BASE + '#/welcome'); pg.wait_for_selector('.globe-fig canvas', timeout=8000); pg.wait_for_timeout(800)
     order = pg.evaluate("""() => { const w=document.querySelector('.page.welcome'); const kids=[...w.children].map(e=>e.className.split(' ')[0]); return kids; }""")
-    check('DOM 순서: 열A → 로그인 → 열B', order == ['wl', 'panel', 'wl'], str(order))
-    pos = pg.evaluate("""() => { const y=(s)=>document.querySelector(s).getBoundingClientRect().top; return [y('.hero-img'), y('.globe-fig'), y('.street-img')]; }""")
-    check('화면 위치: 지구본 < 거리 이미지(같은 열)', pos[1] < pos[2], str(pos))
+    check('DOM 순서: 열A → 로그인 → 열B → 홍보 갤러리', order == ['wl', 'panel', 'wl', 'promo'], str(order))
+    pos = pg.evaluate("""() => { const y=(s)=>document.querySelector(s).getBoundingClientRect().top; return [0, y('.globe-fig'), y('.promo')]; }""")
+    check('화면 위치: 지구본 < 홍보 갤러리', pos[1] < pos[2], str(pos))
     # 캔버스에 픽셀이 그려졌는가(투명 아님) + 핀 색(분홍) 존재
     stat = pg.evaluate("""() => { const c=document.querySelector('.globe-canvas'); const x=c.getContext('2d'); const d=x.getImageData(0,0,c.width,c.height).data; let on=0, pink=0; for(let i=0;i<d.length;i+=16){ if(d[i+3]>20) on++; if(d[i]>220 && d[i+1]<130 && d[i+2]>80 && d[i+3]>200) pink++; } return {w:c.width,h:c.height,on,pink}; }""")
     check('캔버스 크기 > 0', stat['w'] > 100 and stat['h'] > 100, str(stat))
@@ -61,7 +61,7 @@ with sync_playwright() as p:
     # 반응형: PC 는 한 화면(스크롤 없음), 태블릿/모바일은 가로 넘침 없음
     for w, hh in [(1920, 1080), (1680, 1050), (1440, 900), (1366, 768), (1280, 720), (1024, 768)]:
         d = b.new_page(viewport={'width': w, 'height': hh}); d.goto(BASE + '#/welcome'); d.wait_for_selector('.globe-fig canvas'); d.wait_for_timeout(400)
-        m = d.evaluate("() => { const v=document.querySelector('.view'); const imgs=['.hero-img','.globe-fig','.street-img','.panel'].map(s=>{const r=document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)];}); return {sh:v.scrollHeight, ch:v.clientHeight, imgs}; }")
+        m = d.evaluate("() => { const v=document.querySelector('.view'); const imgs=['.globe-fig','.promo','.panel'].map(s=>{const r=document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)];}); return {sh:v.scrollHeight, ch:v.clientHeight, imgs}; }")
         check(f'PC {w}x{hh}: 스크롤 없이 한 화면', m['sh'] <= m['ch'] + 1, str(m))
         d.click('#go-signup') if False else None
         d.close()

@@ -10,12 +10,12 @@
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/icon.svg">
   <link rel="preload" as="image" href="assets/img/ppippi-hero-720.webp" type="image/webp" media="(max-width: 899px)">
-  <link rel="stylesheet" href="src/css/tokens.css?v=3.23.0">
-  <link rel="stylesheet" href="src/css/layout.css?v=3.23.0">
-  <link rel="stylesheet" href="src/css/components.css?v=3.23.0">
-  <link rel="stylesheet" href="src/css/premium.css?v=3.23.0">
-  <link rel="stylesheet" href="src/css/tabs.css?v=3.23.0">
-  <link rel="stylesheet" href="src/css/landing.css?v=3.23.0">
+  <link rel="stylesheet" href="src/css/tokens.css?v=3.24.0">
+  <link rel="stylesheet" href="src/css/layout.css?v=3.24.0">
+  <link rel="stylesheet" href="src/css/components.css?v=3.24.0">
+  <link rel="stylesheet" href="src/css/premium.css?v=3.24.0">
+  <link rel="stylesheet" href="src/css/tabs.css?v=3.24.0">
+  <link rel="stylesheet" href="src/css/landing.css?v=3.24.0">
 </head>
 <body>
   <div id="app" class="app">
@@ -26,9 +26,10 @@
         <span class="brand-name">ppippi</span>
       </a>
       <!-- 정적 표기(JS 실패 시에도 보임). main.js 가 version.js 값으로 덮어쓰며, 단위 테스트가 두 값의 일치를 검사 -->
-      <span id="app-version" class="version" title="ppippi v3.23.0">v3.23.0</span>
+      <span id="app-version" class="version" title="ppippi v3.24.0">v3.24.0</span>
       <span id="mode-pill" class="pill pill-demo" hidden>DEMO</span>
       <span class="spacer"></span>
+      <a id="me-chip" class="me-chip" href="#/profile" hidden></a>
       <div id="lang-switch" class="lang-switch" role="group" aria-label="Language"></div>
       <span id="net-status" class="net" data-state="on" title="온라인"></span>
     </header>
@@ -48,6 +49,6 @@
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <noscript><p style="padding:24px">ppippi needs JavaScript. · ppippi 는 JavaScript 가 필요해요. · ppippi memerlukan JavaScript.</p></noscript>
-  <script type="module" src="src/js/main.js?v=3.23.0"></script>
+  <script type="module" src="src/js/main.js?v=3.24.0"></script>
 </body>
 </html>
