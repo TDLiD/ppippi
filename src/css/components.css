@@ -285,20 +285,10 @@
 .gate .btn + .btn { margin-top: 8px; }
 .composer .btn { flex: none; white-space: nowrap; }
 
-/* ───── v3.5.0: 메인 화면 이미지 장식 ───── */
-.welcome .hero-img { margin: 0 -2px; width: calc(100% + 4px); border-radius: 22px; overflow: hidden; position: relative; box-shadow: 0 14px 40px rgb(90 40 160 / 28%); background: #1a1040; aspect-ratio: 1280 / 853; }
-.welcome .hero-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.welcome .hero-img::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 70%, rgb(0 0 0 / 14%)); pointer-events: none; }
-.welcome .hero h1 { font-size: 22px; margin-top: 10px; }
-.welcome .street-img { margin: 6px 0 0; border-radius: 22px; overflow: hidden; position: relative; box-shadow: 0 10px 30px rgb(255 90 140 / 22%); }
-.welcome .street-img img { display: block; width: 100%; height: auto; }
-.welcome .street-img figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 16px 12px; color: #fff; font-weight: 800; font-size: 14.5px; text-shadow: 0 1px 6px rgb(0 0 0 / 55%); background: linear-gradient(180deg, transparent, rgb(10 6 30 / 72%)); }
-.welcome .auth-panel { box-shadow: 0 10px 30px rgb(0 0 0 / 8%); }
 .pill-cty { background: var(--brand-soft, #ffe3de); color: var(--brand-ink, #b4281f); font-weight: 700; }
 .cty-chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 2px; scrollbar-width: none; }
 .cty-chips .chip { flex: none; white-space: nowrap; }
 .cty-chips .chip[aria-checked='true'] { background: var(--brand); color: #fff; border-color: var(--brand); }
-@media (max-height: 480px) and (orientation: landscape) { .welcome .hero-img, .welcome .street-img { display: none; } }
 
 /* ───── v3.5.0: 그룹 대화 / 알림 팝업 ───── */
 .bwrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -318,17 +308,7 @@
 .pop.req { border: 2px solid var(--brand); }
 .pop .x { border: 0; background: none; font-size: 18px; color: var(--muted); cursor: pointer; }
 
-/* v3.6.0 — 랜딩: 3D 지구본 카드 + 배경 글로우 + 로그인 패널 */
-.welcome .globe-fig { margin: 10px 0 4px; position: relative; border-radius: 22px; overflow: hidden; aspect-ratio: 16 / 11; min-height: 260px;
-  background: radial-gradient(120% 90% at 50% 45%, #241a6b 0%, #120c3f 55%, #080521 100%); box-shadow: 0 14px 40px rgb(120 70 255 / 30%), inset 0 0 0 1px rgb(255 255 255 / 8%); }
-.welcome .globe-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
-.welcome .globe-canvas.grab { cursor: grabbing; }
-.welcome .globe-fig figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 18px 14px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; color: #fff; background: linear-gradient(180deg, transparent, rgb(8 5 33 / 80%)); }
-.welcome .globe-fig figcaption strong { font-size: 15px; font-weight: 800; text-shadow: 0 1px 6px rgb(0 0 0 / 55%); }
-.welcome .globe-fig figcaption small { color: rgb(255 255 255 / 78%); font-size: 12.5px; }
-.page.welcome { position: relative; isolation: isolate; }
-.page.welcome::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(60% 50% at 12% 8%, rgb(255 80 130 / 14%), transparent 70%), radial-gradient(55% 55% at 92% 30%, rgb(110 80 255 / 18%), transparent 70%), radial-gradient(50% 45% at 40% 100%, rgb(60 190 255 / 10%), transparent 70%); }
-.welcome .auth-panel { border-color: color-mix(in srgb, var(--line) 80%, #ff5a8c); box-shadow: 0 18px 50px rgb(90 40 160 / 18%); }
-@media (max-height: 480px) and (orientation: landscape) { .welcome .globe-fig { display: none; } }
-@media (prefers-reduced-motion: reduce) { .welcome .globe-canvas { cursor: default; } }
+/* 로그인 전(하단/좌측 내비가 숨겨진 상태)에는 좌측 내비 칸을 비우지 않고 본문이 전체 폭을 쓴다 */
+@media (min-width: 700px) {
+  .app:has(> .tabbar[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'top' 'main'; }
+}

@@ -7,6 +7,7 @@ import { createProfileForm } from '../components/profile-form.js';
 import { confirmSheet } from '../sheet.js';
 import { t, LANGS, getLang, setLang } from '../../i18n/index.js';
 import { load, save } from '../../utils/storage.js';
+import { pageHero } from '../components/page-hero.js';
 
 export function mount(root) {
   const s = store.get();
@@ -35,7 +36,8 @@ export function mount(root) {
   const acct = s.user?.anonymous ? t('prof.guest') : s.user?.name || t('prof.loggedIn');
 
   root.append(
-    h('section', { class: 'page' },
+    h('section', { class: 'page page-profile' },
+      pageHero('profile'),
       h('div', { class: 'panel' },
         h('h2', { text: t('prof.myProfile') }),
         createProfileForm({ initial: s.profile ?? {}, submitLabel: t('common.save'), onSubmit: (p) => actions.saveProfile(p) }),

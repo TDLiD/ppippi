@@ -6,6 +6,7 @@ import { formatAgo } from '../../utils/geo.js';
 import { rafOnce } from '../../utils/throttle.js';
 import { t } from '../../i18n/index.js';
 import { setAvatar } from '../avatar.js';
+import { pageHero } from '../components/page-hero.js';
 
 export function mount(root) {
   let tab = 'waves';
@@ -20,7 +21,8 @@ export function mount(root) {
   const chatEmpty = h('div', { class: 'empty', text: t('inbox.chatEmpty') });
 
   root.append(
-    h('section', { class: 'page' },
+    h('section', { class: 'page page-inbox' },
+      pageHero('inbox'),
       h('div', { class: 'toolbar' }, h('div', { class: 'segmented', role: 'tablist' }, tabWaves, tabChats)),
       waveList, waveEmpty, chatList, chatEmpty,
     ),

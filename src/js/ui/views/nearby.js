@@ -12,6 +12,7 @@ import { createPersonCard, updatePersonCard } from '../components/person-card.js
 import { confirmSheet, openSheet } from '../sheet.js';
 import { toast } from '../toast.js';
 import { avatarText } from '../avatar.js';
+import { pageHero } from '../components/page-hero.js';
 
 export function mount(root) {
   const cache = new Map();
@@ -73,7 +74,8 @@ export function mount(root) {
 
   const radioBar = h('div', { class: 'toolbar radiobar' }, h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': t('nb.radius') }, chips));
   root.append(
-    h('section', { class: 'page' },
+    h('section', { class: 'page page-nearby' },
+      pageHero('nearby'),
       h('div', { class: 'toolbar scopebar' }, scopeBar),
       radioBar,
       countryBar,

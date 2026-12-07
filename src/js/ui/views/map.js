@@ -26,7 +26,7 @@ export async function mount(root) {
   const holder = h('section', { class: 'page page-map' });
   const mapEl = h('div', { class: 'map', role: 'application', 'aria-label': t('map.label') });
   const hint = h('div', { class: 'map-hint', text: t('map.loading') });
-  holder.append(mapEl, hint);
+  holder.append(mapEl, hint, h('div', { class: 'map-titlechip', 'aria-hidden': 'true' }, h('span', { class: 'mb-dot' }), h('strong', { text: t('hero.map.t') }), h('small', { text: t('hero.map.s') })));
   root.append(holder);
 
   let dead = false;

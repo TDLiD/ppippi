@@ -7,6 +7,10 @@ import { t } from '../../i18n/index.js';
 import { createGlobe } from '../components/globe.js';
 import { validId, validEmail, passwordChecks } from '../../utils/validate.js';
 
+// 레트로 소품(원본 벡터): LP 판 / 카세트 테이프
+const VINYL_SVG = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="vg" cx="35%" cy="30%"><stop offset="0" stop-color="#3a3556"/><stop offset="1" stop-color="#0b0918"/></radialGradient><linearGradient id="vl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="0.5" stop-color="#ff8fb3"/><stop offset="1" stop-color="#ff3d7f"/></linearGradient></defs><circle cx="50" cy="50" r="48" fill="url(#vg)" stroke="#d8b25a" stroke-width="1"/><g fill="none" stroke="#fff" stroke-opacity=".12"><circle cx="50" cy="50" r="42"/><circle cx="50" cy="50" r="36"/><circle cx="50" cy="50" r="30"/><circle cx="50" cy="50" r="24"/></g><path d="M50 2a48 48 0 0 1 34 14L50 50z" fill="#fff" opacity=".07"/><circle cx="50" cy="50" r="15" fill="url(#vl)"/><circle cx="50" cy="50" r="2.4" fill="#0b0918"/></svg>';
+const TAPE_SVG = '<svg viewBox="0 0 120 76" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2550"/><stop offset="1" stop-color="#120e2b"/></linearGradient><linearGradient id="tl" x1="0" x2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#ff8fb3"/></linearGradient></defs><rect x="2" y="2" width="116" height="72" rx="8" fill="url(#tg)" stroke="#d8b25a" stroke-width="1.4"/><rect x="12" y="9" width="96" height="30" rx="4" fill="url(#tl)"/><rect x="12" y="9" width="96" height="6" rx="3" fill="#fff" opacity=".35"/><path d="M22 28h40" stroke="#7a2548" stroke-width="2" stroke-linecap="round" opacity=".7"/><rect x="30" y="44" width="60" height="24" rx="12" fill="#0b0918" stroke="#d8b25a" stroke-opacity=".6"/><g class="reel"><circle cx="46" cy="56" r="8" fill="#e9e3ff" opacity=".9"/><circle cx="46" cy="56" r="3" fill="#0b0918"/></g><g class="reel"><circle cx="74" cy="56" r="8" fill="#e9e3ff" opacity=".9"/><circle cx="74" cy="56" r="3" fill="#0b0918"/></g></svg>';
+
 export function mount(root) {
   const s = store.get();
   let globe = null;
@@ -33,12 +37,17 @@ export function mount(root) {
   } else {
     // 시작 화면: 모드 = home(Google/게스트/로그인/회원가입 선택) | login | signup | reset
     const panel = h('div', { class: 'panel auth-panel' });
-    // 메인 화면 장식: 히어로 이미지(브랜드/기능 소개) → 로그인 패널 → 기능 안내 → 거리 이미지
+    // 메인 화면(70·80 세대 콘셉트): 소개 문구 → 기능 안내 → 레트로 히어로 이미지 | 중앙 3D 지구본 + 거리 이미지 | 로그인 패널
     const heroBlock = h('div', { class: 'hero' },
-      h('figure', { class: 'hero-img' },
-        h('img', { src: 'assets/img/ppippi-hero.webp', srcset: 'assets/img/ppippi-hero-720.webp 720w, assets/img/ppippi-hero.webp 1280w', sizes: '(min-width: 900px) 560px, 100vw', width: '1280', height: '853', alt: t('wel.imgAlt'), decoding: 'async', fetchpriority: 'high' })),
+      h('span', { class: 'eyebrow' }, h('i', { class: 'dot', 'aria-hidden': 'true' }), t('wel.eyebrow')),
       h('h1', { text: t('wel.h1') }),
-      h('p', { class: 'lead', text: t('wel.lead') }));
+      h('p', { class: 'lead', text: t('wel.lead') }),
+      h('ul', { class: 'eras', 'aria-hidden': 'true' },
+        h('li', { text: '📼 ' + t('wel.era1') }), h('li', { text: '📟 ' + t('wel.era2') }), h('li', { text: '🪩 ' + t('wel.era3') })));
+    const heroImg = h('figure', { class: 'hero-img' },
+      h('img', { src: 'assets/img/ppippi-hero.webp', srcset: 'assets/img/ppippi-hero-720.webp 720w, assets/img/ppippi-hero.webp 1280w', sizes: '(min-width: 900px) 460px, 100vw', width: '1280', height: '853', alt: t('wel.imgAlt'), decoding: 'async', fetchpriority: 'high' }),
+      h('span', { class: 'float-chip c1', 'aria-hidden': 'true', text: '📍 ' + t('wel.chip1') }),
+      h('span', { class: 'float-chip c2', 'aria-hidden': 'true', text: '💬 ' + t('wel.chip2') }));
     const features = h('ul', { class: 'features' },
       h('li', null, h('span', { 'aria-hidden': 'true', text: '🔒' }), h('div', null, h('strong', { text: t('wel.f1t') }), h('small', { text: t('wel.f1d') }))),
       h('li', null, h('span', { 'aria-hidden': 'true', text: '👻' }), h('div', null, h('strong', { text: t('wel.f2t') }), h('small', { text: t('wel.f2d') }))),
@@ -46,10 +55,13 @@ export function mount(root) {
     const street = h('figure', { class: 'street-img' },
       h('img', { src: 'assets/img/ppippi-street.webp', width: '1200', height: '655', alt: t('wel.streetAlt'), loading: 'lazy', decoding: 'async' }),
       h('figcaption', { text: t('wel.streetCap') }));
-    // 두 이미지 사이: 글로벌 위치기반 친구만들기를 나타내는 3D 지구본(핀 + 연결선)
+    // 중앙: 회전하는 3D 지구본(나라마다 깜빡이는 핀) + 네온 간판 + 레트로 소품(LP 판, 카세트 — 직접 그린 SVG)
     const globeFig = h('figure', { class: 'globe-fig', role: 'img', 'aria-label': t('wel.globeAlt') },
+      h('div', { class: 'neon', 'aria-hidden': 'true' }, h('span', { text: "'70s" }), h('i', { text: '♥' }), h('span', { text: "'80s" })),
       h('figcaption', null, h('strong', { text: t('wel.globeTitle') }), h('small', { text: t('wel.globeSub') })));
-    wrap.append(heroBlock, panel, features, globeFig, street);
+    for (const [cls, svg] of [['vinyl', VINYL_SVG], ['tape', TAPE_SVG]]) { const e = h('span', { class: 'prop ' + cls, 'aria-hidden': 'true' }); e.innerHTML = svg; globeFig.append(e); }
+    // 열 래퍼(.wl): 모바일/태블릿에서는 display: contents 로 사라지고 grid-area 로 배치, PC 에서는 3열(소개 | 지구본 | 로그인)
+    wrap.append(h('div', { class: 'wl wl-a' }, heroBlock, features, heroImg), panel, h('div', { class: 'wl wl-b' }, globeFig, street));
     globe = createGlobe(globeFig);
 
     const field = (id, label, attrs = {}) => {

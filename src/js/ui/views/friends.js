@@ -8,11 +8,14 @@ import { freshness } from '../../utils/freshness.js';
 import { haversine, formatDistance, formatAgo, formatClock } from '../../utils/geo.js';
 import { openSheet, confirmSheet } from '../sheet.js';
 import { avatarEl } from '../avatar.js';
+import { pageHero } from '../components/page-hero.js';
 
 const DURATIONS = [['15m', 'share.d15m'], ['1h', 'share.d1h'], ['8h', 'share.d8h'], ['until', 'share.until']];
 
 export function mount(root) {
-  const page = h('section', { class: 'page', id: 'friends-page' });
+  const page = h('section', { class: 'page page-friends', id: 'friends-page' });
+  const hero = pageHero('friends');
+  const settle = setTimeout(() => page.classList.add('settled'), 900); // 첫 등장 애니메이션만 재생(상태가 바뀔 때마다 다시 깜빡이지 않게)
   root.append(page);
   let searchState = null; // { user?, error? }
   let searchValue = '';
@@ -135,12 +138,12 @@ export function mount(root) {
     const active = document.activeElement;
     const keepId = active && page.contains(active) ? active.id : '';
     const caret = keepId && 'selectionStart' in active ? active.selectionStart : null;
-    page.replaceChildren(...[shareCard(), listCard(), requestsCard(), searchCard(), nameCard()].filter(Boolean));
+    page.replaceChildren(...[hero, shareCard(), listCard(), requestsCard(), searchCard(), nameCard()].filter(Boolean));
     if (keepId) { const el = page.querySelector(`#${keepId}`); if (el) { el.focus(); if (caret != null) try { el.setSelectionRange(caret, caret); } catch { /* 일부 입력 타입 */ } } }
   }
   const render = rafOnce(renderNow);
   const unsub = store.subscribe(['friends', 'friendRequests', 'outgoingReq', 'friendShares', 'share', 'me', 'profile'], render);
   renderNow();
   const tick = setInterval(render, 30 * 1000); // 신선도 문구 갱신
-  return { unmount() { unsub(); clearInterval(tick); } };
+  return { unmount() { unsub(); clearInterval(tick); clearTimeout(settle); } };
 }

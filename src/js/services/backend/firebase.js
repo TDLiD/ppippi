@@ -32,7 +32,7 @@ export async function createFirebaseBackend() {
   const cbs = new Set();
   let authBusy = false;
   const mapUser = (u) => (u ? { uid: u.uid, name: u.displayName || '', anonymous: u.isAnonymous, email: u.email || '' } : null);
-  const firstAuth = new Promise((res) => { let first = true; A.onAuthStateChanged(auth, (u) => { if (first) { first = false; res(); return; } if (!authBusy) cbs.forEach((cb) => cb(mapUser(u))); }); });
+  const firstAuth = new Promise((res) => { let first = true; A.onAuthStateChanged(auth, (u) => { if (first) { first = false; res(); return; } if (!authBusy && (u?.uid || null) === (auth.currentUser?.uid || null)) cbs.forEach((cb) => cb(mapUser(u))); }); }); // 비동기로 늦게 도착하는 중간 상태(임시 익명 세션 등)는 현재 사용자와 다르면 버린다
   const emitAuth = () => cbs.forEach((cb) => cb(mapUser(auth.currentUser)));
   async function withBusy(fn) { authBusy = true; try { return await fn(); } finally { authBusy = false; } }
   // 읽기 전용 조회(중복 확인/아이디→이메일)를 위한 임시 익명 세션. 만든 경우에만 작업 후 정리한다.
@@ -88,21 +88,21 @@ export async function createFirebaseBackend() {
     /** idOrEmail: '@' 가 있으면 이메일, 없으면 아이디(→ 이메일 조회) */
     async signInWithId(idOrEmail, password) {
       const raw = String(idOrEmail).trim();
-      let leftover = null;
       await withBusy(async () => {
         let email = raw;
-        let temp = false;
         if (!raw.includes('@')) {
-          temp = await ensureSession();
-          const s = await D.get(ref(`loginIds/${raw.toLowerCase()}`));
-          if (!s.exists()) { await releaseTemp(temp); throw authError('auth/invalid-credential'); } // 존재 여부를 구분해 알려주지 않는다(계정 열거 방지)
+          // 아이디 → 이메일 조회에는 읽기 권한이 필요해 임시 익명 세션을 쓴다. 조회가 끝나면 **로그인 전에** 먼저 정리한다.
+          // (v3.8.0 수정) 예전에는 로그인 후에 deleteUser(익명) 를 호출했는데, Firebase SDK 의 deleteUser 는 대상이
+          //  현재 사용자가 아니어도 auth.signOut() 을 수행해 방금 로그인한 계정까지 로그아웃되어 로그인 화면으로 튕겼다.
+          const temp = await ensureSession();
+          let s;
+          try { s = await D.get(ref(`loginIds/${raw.toLowerCase()}`)); } catch (e) { await releaseTemp(temp); throw e; }
+          await releaseTemp(temp);
+          if (!s.exists()) throw authError('auth/invalid-credential'); // 존재 여부를 구분해 알려주지 않는다(계정 열거 방지)
           email = s.val().e;
         }
-        if (temp) leftover = auth.currentUser;
-        try { await A.signInWithEmailAndPassword(auth, email, password); }
-        catch (e) { await releaseTemp(temp); leftover = null; throw e; }
+        await A.signInWithEmailAndPassword(auth, email, password);
       });
-      if (leftover) A.deleteUser(leftover).catch(() => {}); // 로그인 성공 후 임시 익명 계정 정리(best-effort)
       emitAuth();
     },
     async sendPasswordReset(idOrEmail) {

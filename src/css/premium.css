@@ -1,0 +1,145 @@
+/* ppippi v3.7 — 프리미엄 디자인 레이어 (tokens → layout → components → premium 순으로 로드)
+   유리(glass) 질감 · 겹겹의 그림자 · 그라데이션 · 3D 깊이 · 은은한 오로라 배경.
+   색/그림자 값은 tokens.css 의 변수를 쓰므로 라이트/다크 모두 자동으로 맞는다. */
+
+/* ───────── 배경: 오로라 + 포인터 스포트라이트 ───────── */
+body { background: var(--bg); position: relative; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(520px 420px at var(--px, 82%) var(--py, 12%), rgb(255 61 127 / 11%), transparent 70%),
+    radial-gradient(640px 520px at 8% 4%, rgb(255 107 90 / 12%), transparent 70%),
+    radial-gradient(700px 600px at 96% 70%, rgb(124 92 255 / 11%), transparent 70%),
+    radial-gradient(600px 480px at 30% 105%, rgb(43 181 255 / 9%), transparent 70%);
+}
+.app, .topbar, .view, .tabbar { position: relative; z-index: 1; }
+.app { background: transparent; }
+.view { background: transparent !important; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent; }
+::selection { background: color-mix(in srgb, var(--brand-2) 28%, transparent); }
+
+/* ───────── 상단바 / 내비: 유리 ───────── */
+.topbar {
+  background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+  border-bottom: 1px solid var(--glass-line); box-shadow: 0 1px 0 var(--line), 0 8px 24px -16px rgb(0 0 0 / 25%);
+}
+.brand-mark { filter: drop-shadow(0 3px 5px rgb(255 61 127 / 45%)); transform-origin: 50% 90%; animation: sway 4.5s ease-in-out infinite; }
+@keyframes sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+.brand-name { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: -0.04em; }
+.version { background: color-mix(in srgb, var(--surface-2) 80%, transparent); border-color: var(--glass-line); font-weight: 800; }
+.lang-switch { background: color-mix(in srgb, var(--surface-2) 85%, transparent); box-shadow: inset 0 1px 2px rgb(0 0 0 / 8%); }
+.lang-switch button { transition: background 0.2s var(--ease), color 0.2s; }
+.lang-switch button[aria-pressed='true'] { background: var(--grad); box-shadow: 0 4px 10px -3px rgb(255 61 127 / 55%), inset 0 1px 0 rgb(255 255 255 / 35%); }
+
+.tabbar { background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); border-color: var(--glass-line); }
+.tabbar a { transition: color 0.2s, background 0.25s var(--ease), transform 0.25s var(--ease); }
+.tabbar .ti { transition: transform 0.3s var(--ease), filter 0.3s; }
+.tabbar a[aria-current='page'] { color: var(--brand-strong); }
+.tabbar a[aria-current='page'] .ti { transform: translateY(-2px) scale(1.12); filter: drop-shadow(0 5px 6px rgb(255 61 127 / 45%)); }
+.tabbar a[aria-current='page']::before { width: 34px; background: var(--grad); box-shadow: 0 2px 10px rgb(255 61 127 / 60%); }
+.badge { background: var(--grad); box-shadow: 0 3px 8px -2px rgb(255 61 127 / 60%); }
+@media (min-width: 700px) {
+  .tabbar a { border: 1px solid transparent; }
+  .tabbar a:hover { background: color-mix(in srgb, var(--surface-2) 80%, transparent); transform: translateX(2px); }
+  .tabbar a[aria-current='page'] { background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 14%, transparent), color-mix(in srgb, var(--brand-2) 8%, transparent)); border-color: color-mix(in srgb, var(--brand-2) 22%, transparent); box-shadow: 0 8px 22px -12px rgb(255 61 127 / 55%); }
+}
+
+/* ───────── 버튼 ───────── */
+.btn { border-radius: 14px; letter-spacing: -0.01em; transition: transform 0.2s var(--ease), box-shadow 0.25s var(--ease), background 0.2s, opacity 0.15s, filter 0.2s; }
+.btn-primary { background: var(--grad); box-shadow: 0 8px 20px -8px rgb(255 61 127 / 65%), inset 0 1px 0 rgb(255 255 255 / 38%), inset 0 -2px 0 rgb(0 0 0 / 10%); text-shadow: 0 1px 1px rgb(0 0 0 / 18%); }
+.btn-primary:hover:not(:disabled) { background: var(--grad); filter: brightness(1.06) saturate(1.08); transform: translateY(-2px); box-shadow: 0 14px 28px -10px rgb(255 61 127 / 75%), inset 0 1px 0 rgb(255 255 255 / 42%), inset 0 -2px 0 rgb(0 0 0 / 10%); }
+.btn:active:not(:disabled) { transform: translateY(0) scale(0.975); }
+.btn-soft { background: color-mix(in srgb, var(--brand) 11%, var(--surface)); border: 1px solid color-mix(in srgb, var(--brand) 22%, transparent); }
+.btn-soft:hover:not(:disabled) { background: color-mix(in srgb, var(--brand) 18%, var(--surface)); transform: translateY(-1px); }
+.btn-outline { background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(0 0 0 / 5%); }
+.btn-outline:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 18px -10px rgb(255 61 127 / 45%); }
+.btn:disabled { filter: saturate(0.6); }
+.icon-btn { transition: background 0.2s, transform 0.2s var(--ease); }
+.icon-btn:hover { transform: scale(1.08); }
+
+/* ───────── 카드 / 패널: 깊이감 ───────── */
+.panel, .card {
+  border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, #fff 5%, var(--surface)), var(--surface));
+  box-shadow: var(--shadow); position: relative;
+}
+.card { transition: box-shadow 0.3s var(--ease), border-color 0.3s, transform 0.3s var(--ease); }
+@media (hover: hover) and (pointer: fine) {
+  .card.person:hover, .card.row.link:hover { box-shadow: var(--shadow-lg); border-color: color-mix(in srgb, var(--brand-2) 30%, var(--line)); transform: translateY(-3px); }
+}
+.panel::before, .card::before { /* 상단 빛 반사 라인 */
+  content: ''; position: absolute; inset: 0 0 auto 0; height: 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 55%), transparent); opacity: 0.55;
+}
+.avatar { background: radial-gradient(circle at 30% 24%, #fff 0%, color-mix(in srgb, var(--brand) 18%, #fff) 48%, color-mix(in srgb, var(--brand-2) 28%, #fff) 100%); box-shadow: 0 8px 16px -6px rgb(255 61 127 / 45%), inset 0 -3px 6px rgb(0 0 0 / 10%), inset 0 2px 3px rgb(255 255 255 / 80%); }
+:root[data-theme='dark'] .avatar { background: radial-gradient(circle at 30% 24%, #3a3f66 0%, #242848 55%, #1a1d36 100%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .avatar { background: radial-gradient(circle at 30% 24%, #3a3f66 0%, #242848 55%, #1a1d36 100%); } }
+.avatar.avatar-3d { background: transparent; }
+.person-name { letter-spacing: -0.02em; font-weight: 800; }
+.dist { background: color-mix(in srgb, var(--accent) 14%, transparent); padding: 1px 8px; border-radius: 999px; }
+.tag { background: color-mix(in srgb, var(--surface-2) 90%, transparent); border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.pill-score { background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 18%, transparent), color-mix(in srgb, var(--brand-2) 12%, transparent)); }
+.chip { background: color-mix(in srgb, var(--surface) 80%, transparent); transition: transform 0.2s var(--ease), background 0.2s, border-color 0.2s, box-shadow 0.2s; }
+.chip:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgb(0 0 0 / 35%); }
+.chip[aria-pressed='true'] { background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 18%, var(--surface)), color-mix(in srgb, var(--brand-2) 12%, var(--surface))); box-shadow: 0 6px 16px -8px rgb(255 61 127 / 55%); }
+.segmented { background: color-mix(in srgb, var(--surface-2) 85%, transparent); box-shadow: inset 0 1px 3px rgb(0 0 0 / 8%); }
+.seg { transition: background 0.25s var(--ease), color 0.2s, box-shadow 0.25s; }
+.seg[aria-checked='true'], .seg[aria-selected='true'] { box-shadow: 0 4px 12px -4px rgb(0 0 0 / 30%), inset 0 1px 0 rgb(255 255 255 / 50%); }
+h1, h2 { letter-spacing: -0.03em; }
+.page > h1, .page > h2:first-child { font-weight: 800; }
+
+/* ───────── 입력 ───────── */
+.input, .select { background: color-mix(in srgb, var(--surface-2) 70%, var(--surface)); border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: 14px; box-shadow: inset 0 1px 2px rgb(0 0 0 / 6%); transition: box-shadow 0.25s var(--ease), border-color 0.2s, background 0.2s; }
+.input:hover, .select:hover { border-color: color-mix(in srgb, var(--brand-2) 28%, var(--line)); }
+.input:focus, .select:focus { outline: none; border-color: color-mix(in srgb, var(--brand-2) 70%, transparent); background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-2) 20%, transparent), 0 8px 20px -12px rgb(255 61 127 / 50%); }
+.switch:checked { background: var(--grad); }
+.field label, .label { letter-spacing: 0.01em; }
+
+/* ───────── 채팅 ───────── */
+.chat-head { background: var(--glass); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); border-bottom-color: var(--glass-line); }
+.msgs { background: radial-gradient(520px 300px at 85% 0%, rgb(255 61 127 / 5%), transparent 70%), radial-gradient(520px 340px at 0% 100%, rgb(124 92 255 / 6%), transparent 70%); }
+.bubble { border-radius: 20px; box-shadow: 0 2px 6px -2px rgb(0 0 0 / 14%); animation: pop 0.35s var(--ease) both; }
+@keyframes pop { from { transform: translateY(8px) scale(0.96); opacity: 0; } }
+.msg.mine .bubble { background: var(--grad); box-shadow: 0 8px 18px -8px rgb(255 61 127 / 65%), inset 0 1px 0 rgb(255 255 255 / 30%); border-bottom-right-radius: 7px; }
+.msg.theirs .bubble { background: color-mix(in srgb, var(--surface) 88%, transparent); border-bottom-left-radius: 7px; }
+.composer { background: var(--glass); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); border-top-color: var(--glass-line); }
+.composer .input { border-radius: 999px; padding-left: 16px; }
+.icebreakers { background: transparent; }
+.icebreakers button { background: color-mix(in srgb, var(--surface) 85%, transparent); transition: transform 0.2s var(--ease), box-shadow 0.2s; }
+.icebreakers button:hover { transform: translateY(-2px); box-shadow: 0 8px 16px -10px rgb(255 61 127 / 55%); }
+.date-sep { background: color-mix(in srgb, var(--surface-2) 85%, transparent); border: 1px solid var(--glass-line); }
+
+/* ───────── 지도 / 팝업 / 시트 / 토스트 ───────── */
+.map-badge { background: var(--glass); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); border-color: var(--glass-line); box-shadow: var(--shadow-lg); }
+.leaflet-popup-content-wrapper { border-radius: 18px; box-shadow: var(--shadow-lg); }
+.leaflet-popup-tip { box-shadow: none; }
+.leaflet-bar { border: 0 !important; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-lg); }
+.leaflet-bar a { background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--text); border-bottom-color: var(--glass-line); }
+.sheet::backdrop { background: rgb(10 8 24 / 55%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.sheet-body { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); border: 1px solid var(--glass-line); box-shadow: var(--shadow-lg); }
+.toast { background: rgb(22 24 40 / 88%); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgb(255 255 255 / 10%); box-shadow: 0 14px 30px -10px rgb(0 0 0 / 55%); }
+.toast-ok { background: linear-gradient(135deg, #10b981, #059669); }
+.toast-error { background: linear-gradient(135deg, #ef4444, #dc2626); }
+.spinner { border-top-color: var(--brand-2); }
+.skeleton { border-radius: var(--radius); }
+.note { border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.empty-icon, .gate-icon { filter: drop-shadow(0 10px 14px rgb(255 61 127 / 30%)); animation: bob 4s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+/* ───────── 페이지 진입: 순차 페이드업 ───────── */
+.page > *, .page-nearby > * { animation: rise-in 0.55s var(--ease) both; }
+.page > *:nth-child(2) { animation-delay: 0.05s; }
+.page > *:nth-child(3) { animation-delay: 0.1s; }
+.page > *:nth-child(4) { animation-delay: 0.15s; }
+.page > *:nth-child(5) { animation-delay: 0.2s; }
+.page > *:nth-child(n + 6) { animation-delay: 0.25s; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } }
+
+/* ───────── 3D 틸트(effects.js 가 --rx/--ry/--mx/--my 를 설정) ───────── */
+[data-fx] { transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(0); transition: transform 0.18s ease-out, box-shadow 0.3s; will-change: transform; }
+[data-fx='out'] { transition: transform 0.5s var(--ease), box-shadow 0.3s; }
+[data-fx]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3; opacity: var(--glare, 0); transition: opacity 0.3s; background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 26%), transparent 55%); mix-blend-mode: soft-light; }
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark, .float-chip, .empty-icon, .gate-icon, .eyebrow .dot { animation: none !important; }
+  [data-fx] { transform: none !important; }
+}

@@ -2,19 +2,28 @@
 :root {
   --brand: #ff5a4f;
   --brand-strong: #e8433a;
-  --brand-soft: #ffe9e6;
-  --accent: #14b8a6;
-  --bg: #fff8f5;
+  --brand-2: #ff3d7f;
+  --brand-soft: #ffeae6;
+  --accent: #0fb5a3;
+  --violet: #7c5cff;
+  --grad: linear-gradient(135deg, #ff6b5a 0%, #ff3d7f 100%);
+  --grad-cool: linear-gradient(135deg, #7c5cff 0%, #2bb5ff 100%);
+  --bg: #f8f4f1;
   --surface: #ffffff;
-  --surface-2: #fbf1ed;
-  --text: #1f2430;
-  --muted: #6b7280;
-  --line: #f0e2dc;
+  --surface-2: #f4eeea;
+  --text: #1b1e2b;
+  --muted: #666c7e;
+  --line: #ebe1db;
+  --glass: rgb(255 255 255 / 74%);
+  --glass-line: rgb(255 255 255 / 70%);
+  --glow: 0 10px 30px -8px rgb(255 61 127 / 45%);
   --danger: #dc2626;
   --ok: #059669;
-  --radius: 16px;
-  --radius-sm: 10px;
-  --shadow: 0 1px 2px rgb(31 36 48 / 6%), 0 4px 14px rgb(31 36 48 / 6%);
+  --radius: 20px;
+  --radius-sm: 12px;
+  --shadow: 0 1px 1px rgb(31 36 48 / 4%), 0 2px 4px rgb(31 36 48 / 4%), 0 12px 28px -10px rgb(31 36 48 / 14%);
+  --shadow-lg: 0 2px 4px rgb(31 36 48 / 5%), 0 24px 56px -18px rgb(80 40 90 / 28%);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --top-h: 52px;
   --tab-h: 62px;
   --max-w: 720px;
@@ -25,25 +34,31 @@
 /* 화면 모드: 기본은 시스템 설정, 내 정보에서 라이트/다크 강제 가능 (html[data-theme]) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --brand-soft: #3b1f1d;
-    --bg: #14151a;
-    --surface: #1d1f27;
-    --surface-2: #252833;
-    --text: #f2f3f7;
-    --muted: #9aa1b2;
-    --line: #2b2e3a;
-    --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 14px rgb(0 0 0 / 30%);
+    --brand-soft: #3a1e2a;
+    --bg: #0b0c15;
+    --surface: #141626;
+    --surface-2: #1b1e33;
+    --text: #f3f4fb;
+    --muted: #9ba1bd;
+    --line: #262a44;
+    --glass: rgb(20 22 38 / 72%);
+    --glass-line: rgb(255 255 255 / 9%);
+    --shadow: 0 1px 1px rgb(0 0 0 / 30%), 0 2px 4px rgb(0 0 0 / 22%), 0 14px 30px -10px rgb(0 0 0 / 55%);
+    --shadow-lg: 0 2px 4px rgb(0 0 0 / 30%), 0 28px 60px -18px rgb(0 0 0 / 70%);
   }
 }
 :root[data-theme="dark"] {
-    --brand-soft: #3b1f1d;
-    --bg: #14151a;
-    --surface: #1d1f27;
-    --surface-2: #252833;
-    --text: #f2f3f7;
-    --muted: #9aa1b2;
-    --line: #2b2e3a;
-    --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 14px rgb(0 0 0 / 30%);
+    --brand-soft: #3a1e2a;
+    --bg: #0b0c15;
+    --surface: #141626;
+    --surface-2: #1b1e33;
+    --text: #f3f4fb;
+    --muted: #9ba1bd;
+    --line: #262a44;
+    --glass: rgb(20 22 38 / 72%);
+    --glass-line: rgb(255 255 255 / 9%);
+    --shadow: 0 1px 1px rgb(0 0 0 / 30%), 0 2px 4px rgb(0 0 0 / 22%), 0 14px 30px -10px rgb(0 0 0 / 55%);
+    --shadow-lg: 0 2px 4px rgb(0 0 0 / 30%), 0 28px 60px -18px rgb(0 0 0 / 70%);
   color-scheme: dark;
 }
 :root[data-theme="light"] { color-scheme: light; }

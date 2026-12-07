@@ -1,0 +1,141 @@
+/* ppippi v3.8 — 시작 화면(랜딩): 70·80 세대 · 럭셔리 골드 × 네온 · 3D
+   로그인 전 화면은 라이트/다크 설정과 상관없이 항상 어두운 "무대" 위에 금빛 포인트로 꾸민다.
+   구성: [소개·기능·레트로 이미지] [중앙 3D 지구본 + 거리 이미지] [로그인 카드]  (PC 는 한 화면, 모바일은 지구본이 소개 바로 아래) */
+
+/* ───────── 어두운 무대 + 금빛 토큰 ───────── */
+.app:has(.page.welcome) {
+  color-scheme: dark; color: var(--text);
+  --bg: #07060f; --surface: #12112a; --surface-2: #1b1940; --text: #f7f1e4; --muted: #b9b3cc; --line: #2d2953;
+  --glass: rgb(16 14 38 / 68%); --glass-line: rgb(255 226 170 / 16%);
+  --gold: linear-gradient(135deg, #fff3cf 0%, #f2cd78 38%, #c99a3b 68%, #8d6119 100%);
+  --gold-text: #f5d58a; --gold-line: rgb(240 201 107 / 55%);
+  --frame: 0 34px 70px -26px rgb(0 0 0 / 85%), 0 0 70px -28px rgb(240 190 90 / 55%);
+}
+body:has(.page.welcome) { background: #07060f; }
+body:has(.page.welcome)::before {
+  background:
+    radial-gradient(46% 52% at 50% 46%, rgb(255 190 90 / 13%), transparent 70%),
+    radial-gradient(40% 46% at 8% 12%, rgb(255 61 127 / 15%), transparent 70%),
+    radial-gradient(44% 50% at 96% 78%, rgb(110 80 255 / 17%), transparent 70%),
+    radial-gradient(520px 420px at var(--px, 50%) var(--py, 40%), rgb(255 214 140 / 8%), transparent 70%);
+}
+.page.welcome { position: relative; isolation: isolate; word-break: keep-all; }
+.page.welcome::after { /* 반짝이는 금빛 먼지 */
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.8; animation: dust 7s ease-in-out infinite alternate;
+  background:
+    radial-gradient(1.6px 1.6px at 7% 22%, #ffe7a8 50%, transparent), radial-gradient(1.2px 1.2px at 15% 74%, #fff 50%, transparent), radial-gradient(1.8px 1.8px at 28% 12%, #ffd98a 50%, transparent),
+    radial-gradient(1.2px 1.2px at 36% 88%, #ffe7a8 50%, transparent), radial-gradient(1.5px 1.5px at 61% 8%, #fff 50%, transparent), radial-gradient(1.8px 1.8px at 72% 92%, #ffd98a 50%, transparent),
+    radial-gradient(1.2px 1.2px at 84% 18%, #ffe7a8 50%, transparent), radial-gradient(1.6px 1.6px at 93% 52%, #fff 50%, transparent), radial-gradient(1.3px 1.3px at 47% 30%, #ffd98a 50%, transparent), radial-gradient(1.3px 1.3px at 4% 56%, #fff 50%, transparent);
+}
+@keyframes dust { from { opacity: 0.35; transform: translateY(0); } to { opacity: 0.95; transform: translateY(-6px); } }
+
+/* ───────── 레이아웃: 모바일 1열 → 태블릿 2열 → PC 3열(한 화면) ───────── */
+.welcome .wl { display: contents; }
+.page.welcome { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'globe' 'panel' 'himg' 'feat' 'street'; gap: 16px; align-content: start; }
+.page.welcome .hero { grid-area: hero; padding: 6px 2px 0; }
+.page.welcome .globe-fig { grid-area: globe; }
+.page.welcome .panel { grid-area: panel; }
+.page.welcome .hero-img { grid-area: himg; }
+.page.welcome .features { grid-area: feat; }
+.page.welcome .street-img { grid-area: street; }
+@media (min-width: 640px) {
+  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(300px, 0.85fr); grid-template-areas: 'hero panel' 'globe panel' 'himg street' 'feat feat'; column-gap: 24px; row-gap: 18px; align-items: start; }
+  .page.welcome .panel { position: sticky; top: 12px; }
+  .page.welcome .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .page.welcome .hero-img, .page.welcome .street-img { align-self: stretch; min-height: 0; min-width: 0; max-width: 100%; }
+  .page.welcome .street-img img, .page.welcome .hero-img img { width: 100%; height: 100%; object-fit: cover; }
+}
+@media (min-width: 1000px) and (min-height: 600px) {
+  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(330px, 400px); grid-template-areas: 'a b p'; grid-template-rows: minmax(0, 1fr); column-gap: 30px; align-items: stretch; align-content: stretch;
+    max-width: 1400px; height: 100%; padding: 14px 28px; box-sizing: border-box; overflow: hidden; }
+  .welcome .wl { display: flex; flex-direction: column; justify-content: center; gap: 12px; min-height: 0; }
+  .welcome .wl-a { grid-area: a; }
+  .welcome .wl-b { grid-area: b; }
+  .page.welcome .panel { grid-area: p; align-self: center; position: static; max-height: 100%; overflow-y: auto; }
+  .welcome .wl .hero { flex: none; padding: 0; align-items: flex-start; text-align: left; }
+  .welcome .wl .features { display: flex; flex: none; gap: 8px; }
+  .welcome .wl .hero-img { flex: 0 1 auto; min-height: 96px; aspect-ratio: 1280 / 853; align-self: stretch; min-width: 0; }
+  .welcome .wl .globe-fig { flex: 1 1 0; min-height: 260px; margin: 0 -44px; z-index: 1; }
+  .welcome .wl .street-img { margin-top: 4px; flex: 0 1 auto; min-height: 84px; aspect-ratio: 3.3 / 1; align-self: stretch; z-index: 2; }
+}
+@media (min-width: 1700px) and (min-height: 800px) { .page.welcome { max-width: 1660px; } }
+@media (max-height: 480px) and (orientation: landscape) { .welcome .hero-img, .welcome .street-img, .welcome .globe-fig .prop { display: none; } }
+
+/* ───────── 소개 문구 ───────── */
+.welcome .hero { display: flex; flex-direction: column; gap: 10px; }
+.eyebrow { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; color: var(--gold-text); padding: 6px 13px; border-radius: 999px; background: linear-gradient(180deg, rgb(240 201 107 / 14%), rgb(240 201 107 / 5%)); border: 1px solid var(--gold-line); box-shadow: 0 8px 22px -12px rgb(240 190 90 / 70%), inset 0 1px 0 rgb(255 255 255 / 12%); }
+.eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); animation: ping 2.4s infinite; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgb(240 201 107 / 70%); } 70%, 100% { box-shadow: 0 0 0 9px rgb(240 201 107 / 0%); } }
+.welcome .hero h1 { margin: 0; font-size: clamp(27px, 4.1vh + 6px, 46px); line-height: 1.12; font-weight: 900; letter-spacing: -0.04em; text-wrap: balance;
+  background: linear-gradient(100deg, #fff6dc 0%, #f6d27e 30%, #fffaf0 48%, #e3ae4c 66%, #fff1c9 100%); background-size: 240% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 7s linear infinite;
+  filter: drop-shadow(0 6px 18px rgb(240 170 60 / 28%)); }
+@keyframes shine { to { background-position: -240% center; } }
+.welcome .lead { margin: 0; max-width: none; color: var(--muted); font-size: clamp(13px, 1.75vh + 1px, 16px); line-height: 1.55; text-wrap: pretty; }
+.eras { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 7px; }
+.eras li { font-size: 12px; font-weight: 800; padding: 5px 11px; border-radius: 999px; color: #ffe8b4; background: rgb(255 255 255 / 5%); border: 1px solid rgb(240 201 107 / 28%); }
+.eras li:nth-child(2) { color: #ffc4dc; border-color: rgb(255 120 170 / 35%); }
+.eras li:nth-child(3) { color: #c9e6ff; border-color: rgb(110 190 255 / 35%); }
+
+/* ───────── 기능 안내: 유리 타일 ───────── */
+.welcome .features { gap: 8px; list-style: none; margin: 0; padding: 0; }
+.welcome .features li { display: flex; gap: 11px; align-items: center; padding: 9px 12px; border-radius: 16px; background: linear-gradient(180deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 2.5%)); border: 1px solid rgb(240 201 107 / 16%); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%); transition: transform 0.3s var(--ease), border-color 0.3s, box-shadow 0.3s; }
+.welcome .features li:hover { transform: translateX(4px) translateZ(0); border-color: var(--gold-line); box-shadow: 0 16px 30px -18px rgb(240 190 90 / 55%); }
+.welcome .features li > span { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; font-size: 18px; background: linear-gradient(135deg, rgb(240 201 107 / 24%), rgb(255 61 127 / 14%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 6px 12px -6px rgb(240 190 90 / 50%); }
+.welcome .features strong { font-size: 13.5px; }
+.welcome .features small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+
+/* ───────── 이미지 프레임: 금테 + 입체 그림자 ───────── */
+.welcome .hero-img, .welcome .street-img { position: relative; margin: 0; border-radius: 20px; overflow: hidden; box-shadow: var(--frame); background: #0c0a20; }
+.welcome .hero-img img, .welcome .street-img img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 1s var(--ease); }
+.welcome .hero-img:hover img, .welcome .street-img:hover img { transform: scale(1.05); }
+.welcome .hero-img::before, .welcome .street-img::before { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: linear-gradient(135deg, #fff3cf, #c99a3b 30%, rgb(255 255 255 / 8%) 55%, #f2cd78 80%, #8d6119); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.welcome .hero-img { aspect-ratio: 1280 / 853; }
+.welcome .street-img { aspect-ratio: 16 / 7; }
+.welcome .street-img figcaption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 26px 14px 10px; color: #fff; font-weight: 800; font-size: clamp(11.5px, 1.5vh, 13.5px); line-height: 1.35; background: linear-gradient(180deg, transparent, rgb(8 5 28 / 88%)); text-shadow: 0 1px 6px rgb(0 0 0 / 70%); }
+.float-chip { position: absolute; z-index: 4; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800; color: #fff3d0; background: rgb(14 10 36 / 62%); border: 1px solid rgb(240 201 107 / 45%); -webkit-backdrop-filter: blur(12px) saturate(1.5); backdrop-filter: blur(12px) saturate(1.5); box-shadow: 0 12px 24px -10px rgb(0 0 0 / 65%); animation: floaty 6s ease-in-out infinite; pointer-events: none; }
+.float-chip.c1 { top: 10px; left: 10px; }
+.float-chip.c2 { top: 14%; right: 10px; animation-delay: -2.5s; }
+@keyframes floaty { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+
+/* ───────── 중앙 3D 지구본 무대 ───────── */
+.welcome .globe-fig { position: relative; margin: 0; overflow: visible; background: none; box-shadow: none; border: 0; aspect-ratio: 1 / 1; min-width: 0; transform-style: preserve-3d; }
+.welcome .globe-fig::before, .welcome .globe-fig::after { display: none !important; }
+.welcome .globe-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; filter: drop-shadow(0 30px 40px rgb(0 0 0 / 55%)); }
+.welcome .globe-canvas.grab { cursor: grabbing; }
+.welcome .globe-fig figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 12px 2px; display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center; pointer-events: none; transform: translateZ(30px); }
+.welcome .globe-fig figcaption strong { font-size: clamp(14px, 2.1vh, 18px); font-weight: 900; letter-spacing: -0.02em; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 8px rgb(0 0 0 / 70%)); }
+.welcome .globe-fig figcaption small { color: rgb(255 255 255 / 76%); font-size: clamp(11px, 1.55vh, 13px); text-shadow: 0 1px 8px rgb(0 0 0 / 80%); }
+/* 네온 간판 */
+.neon { position: absolute; z-index: 3; top: 1%; left: 50%; display: flex; align-items: center; gap: 0.35em; transform: translateX(-50%) translateZ(50px); pointer-events: none; white-space: nowrap;
+  font: italic 900 clamp(20px, 3.6vh, 34px)/1 'Segoe Script', 'Brush Script MT', 'Apple Chancery', 'Snell Roundhand', cursive; color: #ffe9f1;
+  text-shadow: 0 0 4px #fff, 0 0 10px #ff5fa0, 0 0 22px #ff2d7f, 0 0 42px #ff2d7f; animation: flicker 5.5s infinite; }
+.neon i { font-style: normal; color: #d9f3ff; text-shadow: 0 0 4px #fff, 0 0 10px #5fd0ff, 0 0 24px #2bb5ff, 0 0 44px #2bb5ff; font-size: 0.8em; }
+@keyframes flicker { 0%, 18%, 22%, 62%, 66%, 100% { opacity: 1; } 20%, 64% { opacity: 0.62; } 21%, 65% { opacity: 0.9; } }
+/* 레트로 소품(LP, 카세트) */
+.prop { position: absolute; z-index: 3; pointer-events: none; display: block; filter: drop-shadow(0 18px 18px rgb(0 0 0 / 60%)); }
+.prop svg { display: block; width: 100%; height: 100%; }
+.prop.vinyl { width: clamp(56px, 9vh, 96px); aspect-ratio: 1; top: 9%; right: 7%; transform: translateZ(70px); }
+.prop.vinyl svg { animation: spin 7s linear infinite; }
+.prop.tape { width: clamp(70px, 12vh, 124px); aspect-ratio: 120 / 76; bottom: 17%; left: 5%; transform: translateZ(60px) rotate(-12deg); animation: floaty 7s ease-in-out infinite; }
+.prop.tape .reel { transform-box: fill-box; transform-origin: center; animation: spin 3.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ───────── 로그인 카드: 금테 유리 ───────── */
+.welcome .auth-panel { position: relative; border-radius: 26px; padding: 22px; gap: 14px; background: linear-gradient(180deg, rgb(26 22 62 / 82%), rgb(14 12 36 / 78%)); -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6); border: 0; box-shadow: var(--frame), inset 0 1px 0 rgb(255 255 255 / 10%); }
+.welcome .auth-panel::before { content: ''; position: absolute; inset: 0; height: auto; border-radius: inherit; padding: 1.5px; pointer-events: none; opacity: 1;
+  background: linear-gradient(140deg, #fff3cf, #c99a3b 22%, rgb(255 61 127 / 35%) 48%, rgb(110 80 255 / 30%) 68%, #f2cd78 88%, #8d6119); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.welcome .auth-panel h2 { font-size: 22px; font-weight: 900; }
+.welcome .auth-panel .btn-primary { padding: 14px 18px; font-size: 15.5px; }
+.welcome .auth-panel .btn-outline { border-color: rgb(240 201 107 / 28%); }
+
+/* ───────── 모션 줄이기 / 작은 화면 ───────── */
+@media (prefers-reduced-motion: reduce) {
+  .welcome .hero h1, .neon, .float-chip, .prop, .prop svg, .prop .reel, .eyebrow .dot, .page.welcome::after { animation: none !important; }
+}
+@media (max-width: 639px) {
+  .welcome .hero h1 { font-size: clamp(28px, 8.4vw, 36px); }
+  .welcome .globe-fig { margin: 0 -10px; aspect-ratio: 1 / 1.02; }
+  .welcome .auth-panel { padding: 18px; border-radius: 22px; }
+  .prop.vinyl { right: 2%; } .prop.tape { left: 0; }
+}

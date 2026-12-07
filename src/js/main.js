@@ -7,6 +7,7 @@ import { routes } from './routes.js';
 import { startApp } from './core/app.js';
 import { toast } from './ui/toast.js';
 import { initNotify } from './ui/notify.js';
+import { initEffects } from './ui/effects.js';
 import { $ } from './utils/dom.js';
 import { t, getLang, setLang } from './i18n/index.js';
 import { load } from './utils/storage.js';
@@ -141,6 +142,7 @@ addEventListener('unhandledrejection', onGlobalError);
 
 // 5) 시작
 initNotify();
+initEffects();
 router.start();
 startApp();
 
