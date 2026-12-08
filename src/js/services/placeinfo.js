@@ -108,13 +108,18 @@ export const fetchAir = (lat, lng, force) => cached('air', ck(lat, lng), force, 
 });
 export const fetchRates = (force) => cached('fx', 'usd', force, async () => {
   const j = await getJson('https://open.er-api.com/v6/latest/USD');
-  if (j?.result !== 'success' || !j.rates) throw new Error('bad fx'); return { rates: j.rates, t: Date.now() };
+  if (j?.result !== 'success' || !j.rates) throw new Error('bad fx'); return { rates: j.rates, t: Date.now(), asOf: Number(j.time_last_update_unix) * 1000 || Date.now() };
 });
-export const fetchNews = (geo, force) => cached('news', `${geo.cityEn}|${geo.cc}`, force, async () => {
-  const ctry = countryName(geo.cc, 'en').toLowerCase().replace(/[^a-z]/g, '');
+const NEWS_LANG = { ID: 'indonesian', KR: 'korean', JP: 'japanese', TH: 'thai', VN: 'vietnamese', CN: 'chinese', TW: 'chinese', FR: 'french', DE: 'german', ES: 'spanish', IT: 'italian', BR: 'portuguese', PT: 'portuguese', RU: 'russian' };
+/** mode 'local' = 그 나라 언론(가능하면 현지어) · 'ko' = 한국어 기사 중 그 나라 관련(한국어 화면에서 해외일 때) */
+export const fetchNews = (geo, force, mode = 'local') => cached('news', `${geo.cityEn}|${geo.cc}|${mode}`, force, async () => {
   const run = async (query) => parseNews(await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(query)}&mode=artlist&format=json&maxrecords=12&sort=datedesc&timespan=2d`));
-  let list = geo.cityEn && ctry ? await run(`"${geo.cityEn}" sourcecountry:${ctry}`).catch(() => []) : [];
-  if (list.length < 2 && ctry) list = await run(`sourcecountry:${ctry}`).catch(() => []);
+  if (mode === 'ko') {
+    const list = await run(`"${countryName(geo.cc, 'ko')}" sourcelang:korean`); if (!list.length) throw new Error('no news'); return { list, scope: 'ko' };
+  }
+  const ctry = countryName(geo.cc, 'en').toLowerCase().replace(/[^a-z]/g, ''); const sl = NEWS_LANG[geo.cc] ? ` sourcelang:${NEWS_LANG[geo.cc]}` : '';
+  let list = geo.cityEn && ctry ? await run(`"${geo.cityEn}" sourcecountry:${ctry}${sl}`).catch(() => []) : [];
+  if (list.length < 2 && ctry) list = await run(`sourcecountry:${ctry}${sl}`).catch(() => []);
   if (!list.length) throw new Error('no news');
   return { list, scope: geo.cityEn && list.length ? 'city' : 'country' };
 });

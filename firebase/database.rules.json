@@ -883,6 +883,23 @@
         ".validate": "newData.isNumber() || newData.val() === now"
       }
     },
+    "serverConfig": { ".read": false, ".write": false },
+    "newsCache": {
+      ".read": "auth != null",
+      ".write": false,
+      "$cc": { ".validate": "$cc.matches(/^[A-Z]{2}$/)" }
+    },
+    "fxRef": {
+      ".read": "auth != null",
+      "$pair": {
+        ".write": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists()",
+        ".validate": "$pair.matches(/^[A-Z]{3}_[A-Z]{3}$/) && newData.hasChildren(['v', 'd'])",
+        "v": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 1000000" },
+        "d": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },
+        "u": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000" },
+        "$other": { ".validate": false }
+      }
+    },
     "ipLog": {
       ".indexOn": ["h"],
       ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists()",

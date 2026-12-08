@@ -23,6 +23,13 @@ exports.deleteAccount = onCall({ enforceAppCheck: false /* App Check 설정 후 
   return { ok: true };
 });
 
+// v5.2.19: 30분마다 네이버 뉴스 검색으로 대상 국가(기본 인도네시아)의 최신 뉴스 10건을 newsCache/{cc} 에 저장. 키는 serverConfig/naver(클라이언트 접근 불가)에서 읽는다. 키가 없으면 아무것도 하지 않는다.
+const { createNews } = require('./lib/news-core');
+exports.refreshNews = onSchedule({ schedule: 'every 30 minutes', region: 'asia-southeast1' }, async () => {
+  const out = await createNews({ db, log: (m) => console.warn('[news]', m) }).refreshAll({ minAgeMs: 10 * 60 * 1000 });
+  console.log('[news]', JSON.stringify(out));
+});
+
 // 5분마다: 30분 이상 갱신 없는 발견용 위치와 만료된 정밀 공유 노드를 삭제(클라이언트 onDisconnect 가 실패한 경우의 안전망)
 exports.expireLocations = onSchedule({ schedule: "every 5 minutes", region: "asia-southeast1" }, async () => {
   const cutoff = Date.now() - 30 * 60 * 1000;

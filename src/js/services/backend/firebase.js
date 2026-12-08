@@ -306,18 +306,25 @@ export async function createFirebaseBackend() {
       try {
         const cu = auth.currentUser; // 로그인 방식: 관리자 화면의 '정식/게스트' 분류에 쓴다(익명=게스트)
         const prov = !cu || cu.isAnonymous ? 'anonymous' : (cu.providerData || []).some((x) => x.providerId === 'google.com') ? 'google' : (cu.providerData || []).some((x) => x.providerId === 'password') ? 'password' : 'other';
+        // 규칙이 아직 'p' 필드를 모르는 옛 버전이면 PERMISSION_DENIED → p 없이 한 번 더 기록한다(관리자 화면의 국가·IP 표시는 유지, 로그인 방식 분류만 빠짐)
+        const put = async (rec) => { try { await D.set(ref(`ipLog/${uid}`), rec); } catch (e) { if (!/PERMISSION_DENIED/i.test(String(e?.code || e?.message)) || !('p' in rec)) throw e; const { p: _p, ...rest } = rec; await D.set(ref(`ipLog/${uid}`), rest); } };
         const last = load('netSent', null);
         const fresh = last && last.uid === uid && last.p === prov && Date.now() - (last.t || 0) < (last.fail ? 30 * 60 * 1000 : 6 * 3600 * 1000);
         if (fresh) return;
         const n = await fetchNet();
         if (!n) { // 조회 실패: 이 기기에서 성공 기록이 없으면 'ZZ' 진단 기록을 남겨 관리자가 '쓰기는 되지만 조회가 막힘'을 구분하게 한다
           console.warn('[ppippi] IP 국가 조회 실패(광고 차단기/네트워크/비공개 릴레이 확인)');
-          if (!last || last.uid !== uid || last.fail) { await D.set(ref(`ipLog/${uid}`), { h: await ipGroupHash(`unknown:${uid}`), cc: 'ZZ', t: ts(), p: prov }); save('netSent', { uid, p: prov, t: Date.now(), fail: true }); }
+          if (!last || last.uid !== uid || last.fail) { await put({ h: await ipGroupHash(`unknown:${uid}`), cc: 'ZZ', t: ts(), p: prov }); save('netSent', { uid, p: prov, t: Date.now(), fail: true }); }
           return;
         }
-        await D.set(ref(`ipLog/${uid}`), { h: await ipGroupHash(n.ip), cc: n.cc, t: ts(), p: prov });
+        await put({ h: await ipGroupHash(n.ip), cc: n.cc, t: ts(), p: prov });
         save('netSent', { uid, p: prov, t: Date.now() });
       } catch (e) { console.warn('[ppippi] 접속 국가 기록 실패:', e?.code || e?.message || e); /* 규칙 미배포(PERMISSION_DENIED)·오프라인 등: 앱 동작에는 영향 없음 */ }
+    },
+    /** 내 위치 카드용 서버 데이터: 네이버 뉴스 캐시(newsCache/{cc}, Cloud Function 이 채움)와 관리자가 넣은 매매기준율(fxRef/{현지통화_내통화}). 없으면 null */
+    async placeData(cc, pair) {
+      const [n, f] = await Promise.all([/^[A-Z]{2}$/.test(cc || '') ? D.get(ref(`newsCache/${cc}`)).catch(() => null) : null, /^[A-Z]{3}_[A-Z]{3}$/.test(pair || '') ? D.get(ref(`fxRef/${pair}`)).catch(() => null) : null]);
+      return { news: n?.val() || null, fx: f?.val() || null };
     },
     async publishOnline(uid, cc, card) {
       const r = ref(`online/${uid}`);

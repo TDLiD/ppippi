@@ -1,4 +1,4 @@
-# v5.2.17 — 대시보드 프레임 균형 + 내 위치 정보 카드(외부 API 는 모의 응답: 실서비스 응답/가용성은 샌드박스에서 검증 불가)
+# v5.2.20 — 대시보드 프레임 균형 + 내 위치 정보 카드(외부 API 는 모의 응답: 실서비스 응답/가용성은 샌드박스에서 검증 불가)
 import json, sys
 from playwright.sync_api import sync_playwright
 ok = True
@@ -24,6 +24,18 @@ with sync_playwright() as p:
         card = pg.locator('#place-card'); chk(f'{name}: 내 위치 카드 존재', card.count() == 1)
         txt = card.inner_text() if card.count() else ''
         chk(f'{name}: 도시·날씨·환율·뉴스 표시', 'Jakarta' in txt and '31°' in txt and 'IDR' in txt and 'Berita' in txt, txt.replace('\n', ' | ')[:160])
+        chk(f'{name}: 오늘 환율 = 100 IDR 당 KRW(시장환율 대체값 8.75)', '오늘 환율 · 100 IDR' in txt and '8.75 KRW' in txt, '')
+        chk(f'{name}: 한국어 뉴스 탭 표시', pg.locator('#place-card .pl-tab').count() == 2)
+        if name == 'desktop':
+            pg.evaluate("""async () => { const { actions } = await import('/src/js/core/actions.js'); const d = new Date().toISOString().slice(0, 10);
+              actions.placeData = async () => ({ fx: { v: 7.15, d, u: 100 }, news: { t: Date.now(), list: Array.from({ length: 10 }, (_, i) => ({ t: `인도네시아 뉴스 ${i + 1} <b>x</b>`, u: `https://news.test/${i}`, s: 'news.test', p: Date.now() - i * 600000 })) } });
+              document.querySelector('#place-card .pl-refresh').click(); }"""); pg.wait_for_timeout(1500)
+            t2 = pg.locator('#place-card').inner_text()
+            chk('관리자 매매기준율 우선: 100 IDR = 7.15 KRW + 출처 문구', '7.15 KRW' in t2 and '매매기준율' in t2, t2[t2.find('환율'):][:90].replace('\n', ' | '))
+            chk('네이버 뉴스 10건 + 탭 기본 한국어', pg.locator('#place-card .pl-news-list li').count() == 10 and '네이버 뉴스' in t2 and pg.evaluate("document.querySelector('#place-card .pl-tab.on')?.textContent") == '한국어 뉴스')
+            chk('네이버 제목 텍스트로만(태그 미해석)', pg.evaluate("!document.querySelector('#place-card .pl-news-list b')"))
+            pg.evaluate("document.querySelectorAll('#place-card .pl-tab')[0].click()"); pg.wait_for_timeout(800)
+            chk('현지 언론 탭으로 전환(GDELT)', 'Berita' in pg.locator('#place-card').inner_text())
         chk(f'{name}: 뉴스 제목은 텍스트로만(태그 미해석)', pg.evaluate("!document.querySelector('#place-card .pl-news-list b')"))
         chk(f'{name}: 뉴스 링크 noopener', pg.evaluate("[...document.querySelectorAll('#place-card .pl-news-list a')].every(a=>/noopener/.test(a.rel)&&a.target==='_blank')"))
         sent = [u for u in reqs if 'open-meteo' in u or 'bigdatacloud' in u]
@@ -41,11 +53,16 @@ with sync_playwright() as p:
     ctx = b.new_context(locale='ko-KR', viewport={'width': 1280, 'height': 900}, permissions=['geolocation'], geolocation={'latitude': 37.5665, 'longitude': 126.978}); mock(ctx, news_ok=False)
     pg = ctx.new_page(); enter(pg, 'http://localhost:5173/?member=1&demo=60')
     t = pg.locator('#place-card').inner_text()
-    chk('뉴스 실패해도 날씨·환율 유지 + 안내 문구', '31°' in t and 'IDR' in t and '표시할 정보가 없어요' in t, t.replace('\n', ' | ')[:140])
+    chk('뉴스 실패해도 날씨·환율 유지 + 안내 문구', '31°' in t and 'IDR' in t and '불러오지 못했어요' in t, t.replace('\n', ' | ')[:140])
     ctx.close()
     # 위치 꺼짐: 외부 요청 없음
     ctx = b.new_context(locale='ko-KR', viewport={'width': 1280, 'height': 900}, permissions=[]); mock(ctx); pg = ctx.new_page(); reqs = []; pg.on('request', lambda r: reqs.append(r.url))
     enter(pg, 'http://localhost:5173/?member=1&demo=60')
     chk('위치 꺼짐: 안내만 표시하고 외부 요청 없음', not any(k in u for u in reqs for k in ('open-meteo', 'bigdatacloud', 'er-api', 'gdelt')), str([u for u in reqs if 'meteo' in u][:1]))
+    # iOS(코어 수 4 로 보고) 는 lite 로 오판하지 않는다 / 안드로이드 4코어는 그대로 lite
+    for ua, want in [('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1', False), ('Mozilla/5.0 (Linux; Android 13; Pixel) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', True)]:
+        c2 = b.new_context(user_agent=ua, viewport={'width': 390, 'height': 844}); c2.add_init_script("Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>4})")
+        g = c2.new_page(); g.goto('http://localhost:5173/?member=1&demo=60'); g.wait_for_timeout(800)
+        chk(('iOS' if 'iPhone' in ua else 'Android 4코어') + f": lite {'아님' if not want else '적용'}", g.evaluate("document.documentElement.classList.contains('lite')") == want); c2.close()
     b.close()
 sys.exit(0 if ok else 1)

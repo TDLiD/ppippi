@@ -5,6 +5,7 @@ import { t, getLang } from '../../i18n/index.js';
 import { actions } from '../../core/actions.js';
 import { fetchGeo, fetchWeather, fetchAir, fetchRates, fetchNews, wmoInfo, aqiLevel, CC_CUR, LANG_CUR, fxPairs, fxRate, pickUnit, localTime, countryName } from '../../services/placeinfo.js';
 
+const nf2 = (v) => new Intl.NumberFormat(getLang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
 const nf = (v, lang) => new Intl.NumberFormat(lang, { maximumFractionDigits: v >= 100 ? 0 : v >= 1 ? 2 : 4 }).format(v);
 
 export function createPlaceInfo() {
@@ -30,20 +31,45 @@ export function createPlaceInfo() {
     wx.replaceChildren(h('div', { class: 'pl-wx-main' }, h('span', { class: 'pl-wx-ico', 'aria-hidden': 'true', text: i.ico }), h('strong', { class: 'pl-temp', text: `${Math.round(w.temp)}°` }), h('span', { class: 'pl-wx-desc', text: t(`pl.w.${i.k}`) }),
       lv && h('span', { class: `pl-aqi aq-${lv}`, title: `US AQI ${a.aqi}`, text: `${t('pl.air')} ${a.aqi} · ${t(`pl.aq.${lv}`)}` })), h('div', { class: 'pl-facts' }, facts.map((f) => h('span', { text: f }))));
   }
-  function paintFx(cc, rates) {
+  /** fxRef: 관리자가 RTDB(fxRef/IDR_KRW)에 넣어 둔 은행 매매기준율 {v,d,u}. 5일 이내면 이것을 '오늘 환율'로 쓰고, 없거나 오래되면 시장 환율로 계산한다. */
+  const freshRef = (r) => r && Number(r.v) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.d || '') && Date.now() - Date.parse(`${r.d}T00:00:00+09:00`) < 5 * 86400000;
+  function paintFx(cc, rates, asOf, ref) {
     const local = CC_CUR[cc]; if (!local) { fx.replaceChildren(); return; }
     const home = LANG_CUR[lang] || 'USD';
-    const rows = fxPairs(local, home).map((from) => {
-      const r = fxRate(rates, from, local); if (r == null) return null;
-      const u = pickUnit(r);
-      return h('div', { class: 'pl-fx-row' }, h('span', { text: `${nf(u, lang)} ${from}` }), h('b', { text: `${nf(r * u, lang)} ${local}` }));
-    }).filter(Boolean);
-    fx.replaceChildren(...(rows.length ? sect(`💱 ${t('pl.fx')}`, ...rows, h('small', { class: 'muted', text: t('pl.fxNote') })) : []));
+    const rows = [];
+    if (home !== local) { // 내 통화 기준 '오늘 환율'(현지 통화 → 내 통화): 100 IDR = 7.15 KRW
+      const off = freshRef(ref); const r = off ? Number(ref.v) / (Number(ref.u) || 100) : fxRate(rates, local, home);
+      if (r != null) {
+        const u = off ? (Number(ref.u) || 100) : pickUnit(r); const inv = r > 0 ? 1 / r : null;
+        rows.push(h('div', { class: 'pl-fx-row main' }, h('span', { text: `${t('pl.fxToday')} · ${nf(u, lang)} ${local}` }), h('b', { text: `${nf2(r * u)} ${home}` }), inv != null && h('small', { class: 'muted', text: t('pl.fxInv', { to: home, from: local, v: nf2(inv) }) })));
+      }
+    }
+    for (const from of fxPairs(local, home).filter((f) => f !== home)) {
+      const r = fxRate(rates, from, local); if (r == null) continue; const u = pickUnit(r);
+      rows.push(h('div', { class: 'pl-fx-row' }, h('span', { text: `${nf(u, lang)} ${from}` }), h('b', { text: `${nf(r * u, lang)} ${local}` })));
+    }
+    const d = asOf ? new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric' }).format(asOf) : '';
+    const note = freshRef(ref) && home !== local ? t('pl.fxOfficial', { d: ref.d.replace(/-/g, '.') }) : d ? t('pl.fxAsOf', { d }) : t('pl.fxNote');
+    fx.replaceChildren(...(rows.length ? sect(`💱 ${t('pl.fx')}`, ...rows, h('small', { class: 'muted', text: note })) : []));
   }
+  let newsMode = ''; let naver = null;
+  function loadNews(g, force) {
+    const my = seq; const abroadKo = lang === 'ko' && g.cc && g.cc !== 'KR';
+    if (!newsMode) newsMode = abroadKo ? 'ko' : 'local'; // 한국어 화면 + 해외: 네이버(한국어) 뉴스를 먼저
+    const fail = () => { if (!dead && my === seq) news.replaceChildren(...sect(`📰 ${t('pl.news')}`, newsTabs(g), msg(t('pl.unavail')))); };
+    if (newsMode === 'ko' && naver) { // 서버(Cloud Function)가 30분마다 채우는 네이버 뉴스 캐시 — 최대 10건
+      paintNews(g, { scope: 'naver', list: naver.list.map((x) => ({ title: x.t, url: x.u, domain: [x.s, x.p ? ago(x.p) : ''].filter(Boolean).join(' · ') })) }); return;
+    }
+    fetchNews(g, force, newsMode).then((n) => { if (!dead && my === seq) paintNews(g, n); }).catch(fail);
+  }
+  const ago = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`; };
+  const newsTabs = (g) => (lang === 'ko' && g.cc && g.cc !== 'KR'
+    ? h('div', { class: 'pl-tabs', role: 'tablist' }, [['local', 'pl.tabLocal'], ['ko', 'pl.tabKo']].map(([m, k]) => h('button', { class: `pl-tab${newsMode === m ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(newsMode === m), text: t(k), onclick: () => { if (newsMode !== m) { newsMode = m; loadNews(g, false); } } })))
+    : '');
   function paintNews(geo, n) {
     const place = n.scope === 'city' ? geo.city : countryName(geo.cc, lang);
-    news.replaceChildren(...sect(`📰 ${t('pl.news')}`, h('small', { class: 'muted', text: `${t(n.scope === 'city' ? 'pl.newsCity' : 'pl.newsCountry', { place })} · ${t('pl.newsLang')}` }),
-      h('ul', { class: 'pl-news-list' }, n.list.map((x) => h('li', {}, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer nofollow', text: x.title }), h('small', { class: 'muted', text: x.domain }))))));
+    news.replaceChildren(...sect(`📰 ${t('pl.news')}`, newsTabs(geo), h('small', { class: 'muted', text: n.scope === 'naver' ? t('pl.newsNaver', { place: countryName(geo.cc, lang), n: n.list.length }) : n.scope === 'ko' ? t('pl.newsKo', { place }) : `${t(n.scope === 'city' ? 'pl.newsCity' : 'pl.newsCountry', { place })} · ${t('pl.newsLang')}` }),
+      h('ul', { class: `pl-news-list${n.list.length > 5 ? ' long' : ''}` }, n.list.map((x) => h('li', {}, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer nofollow', text: x.title }), h('small', { class: 'muted', text: x.domain }))))));
   }
   const tickClock = () => { const s = tz ? localTime(tz, lang) : ''; setText(clock, s ? `🕒 ${s}` : ''); };
 
@@ -52,8 +78,9 @@ export function createPlaceInfo() {
     wx.replaceChildren(msg(t('pl.loading'))); fx.replaceChildren(); news.replaceChildren(); where.textContent = ''; tz = ''; tickClock();
     const geoP = fetchGeo(lat, lng, lang, force); const wxP = fetchWeather(lat, lng, force); const airP = fetchAir(lat, lng, force).catch(() => null); const fxP = fetchRates(force); fxP.catch(() => {}); // 지명 조회가 실패해도 이 약속의 거절이 '처리되지 않은 오류'로 남지 않게 한다
     geoP.then((g) => { if (!live()) return; where.textContent = [g.city, countryName(g.cc, lang)].filter(Boolean).join(' · ');
-      fxP.then((r) => { if (live()) paintFx(g.cc, r.rates); }).catch(() => {});
-      fetchNews(g, force).then((n) => { if (live()) paintNews(g, n); }).catch(() => { if (live()) news.replaceChildren(...sect(`📰 ${t('pl.news')}`, msg(t('pl.none')))); });
+      const pd = Promise.resolve(actions.placeData?.(g.cc, `${CC_CUR[g.cc] || 'XXX'}_${LANG_CUR[lang] || 'USD'}`)).catch(() => null).then((x) => x || {}); // 네이버 뉴스 캐시·매매기준율(RTDB). 실패/없음이면 공개 API 로 대체
+      fxP.then((r) => pd.then((p) => { if (live()) paintFx(g.cc, r.rates, r.asOf, p.fx); })).catch(() => {});
+      pd.then((p) => { naver = p.news && Array.isArray(p.news.list) && p.news.list.length ? p.news : null; if (live()) loadNews(g, force); });
     }).catch(() => { if (live()) where.textContent = ''; });
     try { const [w, a] = await Promise.all([wxP, airP]); if (!live()) return; tz = w.tz; paintWx(w, a); tickClock(); } catch { if (live()) wx.replaceChildren(failed()); }
   }

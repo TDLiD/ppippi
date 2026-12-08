@@ -14,6 +14,8 @@
     "provision-admin:dry": "node scripts/provision-admin.js --dry-run",
     "erase-member": "node scripts/erase-member.js",
     "purge-guests": "node scripts/purge-guests.js",
+    "set-naver-keys": "node scripts/set-naver-keys.js",
+    "refresh-news": "node scripts/refresh-news.js",
     "admin-server": "node scripts/admin-server.js",
     "set-admin-password": "node scripts/set-admin-password.js",
     "sync-core": "node scripts/sync-core.js"

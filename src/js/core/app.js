@@ -482,6 +482,7 @@ export async function startApp() {
       const n = await actions.safetyNotify('fine', {});
       toast(t(n ? 'ck.done' : 'ck.doneSolo', { n }), 'ok'); return true;
     },
+    placeData: (cc, pair) => backend.placeData?.(cc, pair) ?? null,
     alertClear: (id) => backend.alertClear?.(store.get().user.uid, id),
     // ───── v3.19.0 동네 모임 ─────
     /** 내 주변 + 내가 연 모임. 각 항목에 my('' | 'req' | 'ok' | 'host'), reqs(주최자: 신청 목록) 부착 */
