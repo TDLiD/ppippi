@@ -32,7 +32,7 @@ def run():
         p.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errs.append(f"console: {m.text}"))
         p.goto(BASE + "?member=1&demo=10#/friends")
         p.wait_for_selector("#share-card", timeout=8000)
-        check("버전 표시(2.0.0-alpha.1)", p.inner_text("#app-version") == "v5.2.0")
+        check("버전 표시(2.0.0-alpha.1)", p.inner_text("#app-version") == "v5.2.1")
         check("탭 6개(대시보드 포함)", p.locator("#tabbar a").count() == 6)
         p.wait_for_function("window.__ppippi.store.get().me && window.__ppippi.store.get().me.source==='gps'", timeout=8000)
 

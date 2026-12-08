@@ -93,3 +93,21 @@ textarea.ax-input{resize:vertical}select.ax-input{width:auto;min-width:0}
 
 .ax-direct{margin:0;padding:6px 14px;font-size:12px;line-height:1.4;background:color-mix(in srgb,#f5a524 16%,transparent);color:inherit;border-bottom:1px solid color-mix(in srgb,#f5a524 40%,transparent)}
 .ax-code{margin:10px 0;padding:10px 12px;border-radius:8px;background:rgba(127,127,127,.15);font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;user-select:all}
+
+/* v5.2.1 반응형 보강 */
+.ax-top{min-width:0}.ax-top .ax-crumbs{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ax-top .sp{flex:0 1 0}
+.ax-lang{min-width:84px;width:auto;max-width:130px}.ax-m-only{display:none}
+.ax-sidewrap{max-height:100vh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+@media (max-width:1200px){.ax-gsearch{display:none}.ax-pn{display:none}.ax-profile{padding:3px}.ax-toapp-t{display:none}}
+@media (max-width:900px){.ax-main{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}.ax-sidewrap{width:min(300px,86vw);padding-bottom:env(safe-area-inset-bottom)}.ax-nav a,.ax-side a,.ax-sidewrap a,.ax-sidewrap button{min-height:44px}}
+@media (max-width:700px){
+  .ax-hide-m{display:none!important}.ax-m-only{display:block}.ax-pop.right .ax-m-only,.ax-pop .ax-m-only{width:100%;text-align:left}
+  .ax-top{gap:6px;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left))}
+  .ax-top .ax-badge{display:none}.ax-icon-btn,.ax-toapp{min-width:40px;min-height:40px}
+  .ax-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ax-toolbar .ax-input[type=search],.ax-toolbar>.ax-input:first-child{grid-column:1/-1;width:100%}.ax-toolbar .ax-input,.ax-toolbar select{width:100%;min-width:0}.ax-toolbar .ax-btn{width:100%}
+  .ax-btn,.ax-input,select.ax-input{min-height:42px}.ax-main h1,.ax-main h2{overflow-wrap:anywhere}
+  .ax-popbox .ax-pop{max-width:calc(100vw - 20px)}
+}
+@media (max-width:340px){.ax-toolbar{grid-template-columns:minmax(0,1fr)}}
+@media (hover:none){.ax-btn:active,.ax-icon-btn:active{transform:scale(.97)}}
+.ax-profile{min-width:40px;min-height:40px}@media (max-width:700px){.ax-crumbs a{display:inline-block;padding:11px 2px}}
