@@ -3,6 +3,7 @@
 // 개인정보: 정확한 좌표는 보내지 않고 소수 둘째 자리(약 1km)로 반올림한 값만 쓴다. 외부 서비스는 요청한 기기의 IP 를 알 수 있다.
 // 어느 하나가 실패해도 다른 항목은 그대로 보인다(항목별 독립). 결과는 항목별 TTL 로 localStorage 에 1건씩 캐시한다.
 import { load, save } from '../utils/storage.js';
+import { NEWS_KEYWORDS } from '../config/news-keywords.js';
 
 export const TTL = { geo: 24 * 3600e3, wx: 20 * 60e3, air: 30 * 60e3, fx: 6 * 3600e3, news: 30 * 60e3 };
 export const roundCoord = (v) => Math.round(Number(v) * 100) / 100;
@@ -65,12 +66,13 @@ export function pickUnit(rate) {
 }
 const safeUrl = (u) => { try { const x = new URL(u); return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : ''; } catch { return ''; } };
 /** GDELT artlist → [{title,url,domain}] (http(s) 링크만, 제목 중복 제거, 최대 n) */
-export function parseNews(j, n = 4) {
+export function parseNews(j, n = 4, keywords = null) {
   const seen = new Set(); const out = [];
   for (const a of (Array.isArray(j?.articles) ? j.articles : [])) {
     const title = String(a?.title || '').replace(/\s+/g, ' ').trim().slice(0, 140); const url = safeUrl(a?.url);
     const key = title.toLowerCase();
     if (!title || !url || seen.has(key)) continue;
+    if (keywords && !keywords.some((w) => key.includes(w.toLowerCase()))) continue; // 제목에 나라·수도 키워드가 있는 기사만
     seen.add(key); out.push({ title, url, domain: String(a?.domain || '').slice(0, 40) });
     if (out.length >= n) break;
   }
@@ -113,9 +115,10 @@ export const fetchRates = (force) => cached('fx', 'usd', force, async () => {
 const NEWS_LANG = { ID: 'indonesian', KR: 'korean', JP: 'japanese', TH: 'thai', VN: 'vietnamese', CN: 'chinese', TW: 'chinese', FR: 'french', DE: 'german', ES: 'spanish', IT: 'italian', BR: 'portuguese', PT: 'portuguese', RU: 'russian' };
 /** mode 'local' = 그 나라 언론(가능하면 현지어) · 'ko' = 한국어 기사 중 그 나라 관련(한국어 화면에서 해외일 때) */
 export const fetchNews = (geo, force, mode = 'local') => cached('news', `${geo.cityEn}|${geo.cc}|${mode}`, force, async () => {
-  const run = async (query) => parseNews(await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(query)}&mode=artlist&format=json&maxrecords=12&sort=datedesc&timespan=2d`));
+  const run = async (query, kw = null) => parseNews(await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(query)}&mode=artlist&format=json&maxrecords=${kw ? 60 : 12}&sort=datedesc&timespan=2d`), kw ? 10 : 4, kw);
   if (mode === 'ko') {
-    const list = await run(`"${countryName(geo.cc, 'ko')}" sourcelang:korean`); if (!list.length) throw new Error('no news'); return { list, scope: 'ko' };
+    const kw = NEWS_KEYWORDS[geo.cc] || [countryName(geo.cc, 'ko')]; // 네이버가 없을 때의 보조 경로도 같은 규칙: 제목에 나라 이름·별칭·수도가 있는 기사만
+    const list = await run(`(${kw.map((w) => `"${w}"`).join(' OR ')}) sourcelang:korean`, kw); if (!list.length) throw new Error('no news'); return { list, scope: 'ko' };
   }
   const ctry = countryName(geo.cc, 'en').toLowerCase().replace(/[^a-z]/g, ''); const sl = NEWS_LANG[geo.cc] ? ` sourcelang:${NEWS_LANG[geo.cc]}` : '';
   let list = geo.cityEn && ctry ? await run(`"${geo.cityEn}" sourcecountry:${ctry}${sl}`).catch(() => []) : [];

@@ -8,16 +8,19 @@ const safeUrl = (u) => { try { const x = new URL(u); return x.protocol === 'http
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, '').slice(0, 40); } catch { return ''; } };
 
 /** 네이버 news.json → [{t,d,u,p,s}] (제목 중복 제거, 최대 n개). 태그·엔티티 제거, http(s) 링크만 */
-function parseNaver(j, n = 10) {
+function parseNaver(j, n = 10, keywords = null) {
   const seen = new Set(); const out = [];
   for (const a of (Array.isArray(j?.items) ? j.items : [])) {
     const t = clean(a?.title).slice(0, 120); const u = safeUrl(a?.originallink) || safeUrl(a?.link);
     const k = t.toLowerCase(); if (!t || !u || seen.has(k)) continue;
+    if (keywords && !keywords.some((w) => k.includes(w.toLowerCase()))) continue; // 제목에 나라·수도 키워드가 있는 기사만
     seen.add(k); out.push({ t, d: clean(a?.description).slice(0, 160), u, p: Date.parse(a?.pubDate || '') || 0, s: host(u) });
     if (out.length >= n) break;
   }
   return out;
 }
+const KW = require('./news-keywords');
+const keywordsOf = (cc) => (KW[cc] && KW[cc].length ? KW[cc] : [countryKo(cc)].filter(Boolean));
 const countryKo = (cc) => { try { return new Intl.DisplayNames(['ko'], { type: 'region' }).of(cc) || ''; } catch { return ''; } };
 
 function createNews({ db, fetchFn = globalThis.fetch, now = () => Date.now(), log = () => {} }) {
@@ -32,14 +35,19 @@ function createNews({ db, fetchFn = globalThis.fetch, now = () => Date.now(), lo
     const cur = (await db.ref(`newsCache/${cc}`).get()).val();
     if (cur && now() - (cur.t || 0) < minAgeMs) return { ok: true, cached: true, n: cur.list?.length || 0 };
     const k = await keys(); if (!k) return { ok: false, why: 'no-keys' };
-    const q = countryKo(cc); if (!q) return { ok: false, why: 'no-name' };
-    let j;
-    try {
-      const r = await fetchFn(`https://openapi.naver.com/v1/search/news.json?query=${encodeURIComponent(q)}&display=30&sort=date`, { headers: { 'X-Naver-Client-Id': k.id, 'X-Naver-Client-Secret': k.sec } });
-      if (!r.ok) { log(`naver ${r.status}`); return { ok: false, why: `http-${r.status}` }; }
-      j = await r.json();
-    } catch (e) { log(`naver error ${e?.message || e}`); return { ok: false, why: 'network' }; }
-    const list = parseNaver(j, 10); if (!list.length) return { ok: false, why: 'empty' };
+    const kws = keywordsOf(cc); if (!kws.length) return { ok: false, why: 'no-name' };
+    // 키워드(나라 이름·별칭·수도)마다 최신순 검색 → 제목에 키워드가 든 기사만 모아 중복 제거·최신순 정렬 → 10건
+    const items = []; let okAny = false;
+    for (const w of kws) {
+      try {
+        const r = await fetchFn(`https://openapi.naver.com/v1/search/news.json?query=${encodeURIComponent(w)}&display=30&sort=date`, { headers: { 'X-Naver-Client-Id': k.id, 'X-Naver-Client-Secret': k.sec } });
+        if (!r.ok) { log(`naver ${r.status}`); if (r.status === 401 || r.status === 403 || r.status === 429) return { ok: false, why: `http-${r.status}` }; continue; }
+        items.push(...((await r.json())?.items || [])); okAny = true;
+      } catch (e) { log(`naver error ${e?.message || e}`); }
+    }
+    if (!okAny) return { ok: false, why: 'network' };
+    const list = parseNaver({ items }, 40, kws).sort((a, b) => b.p - a.p).slice(0, 10); if (!list.length) return { ok: false, why: 'empty' };
+    const q = kws.join(',');
     await db.ref(`newsCache/${cc}`).set({ t: now(), q, list });
     return { ok: true, n: list.length };
   }
@@ -50,4 +58,4 @@ function createNews({ db, fetchFn = globalThis.fetch, now = () => Date.now(), lo
   }
   return { refresh, refreshAll, keys };
 }
-module.exports = { createNews, parseNaver, clean, countryKo };
+module.exports = { createNews, parseNaver, clean, countryKo, keywordsOf };

@@ -42,9 +42,9 @@ test('fetchNews: 도시 결과가 적으면 국가 단위로 대체 · 비면 �
   await assert.rejects(P.fetchNews({ cityEn: 'X', cc: 'KR' }, true));
 });
 test('fetchNews: 인도네시아는 현지어 기사 우선, 한국어 탭은 한국어 기사 질의', async () => {
-  const qs = []; globalThis.fetch = async (u) => { qs.push(decodeURIComponent(String(u))); return { ok: true, json: async () => ({ articles: [{ title: 'x', url: 'https://a.test/1' }, { title: 'y', url: 'https://a.test/2' }] }) }; };
+  const qs = []; globalThis.fetch = async (u) => { qs.push(decodeURIComponent(String(u))); return { ok: true, json: async () => ({ articles: [{ title: '인니 x', url: 'https://a.test/1' }, { title: '무관 y', url: 'https://a.test/2' }, { title: '자카르타 z', url: 'https://a.test/3' }] }) }; };
   await P.fetchNews({ cityEn: 'Jakarta', cc: 'ID' }, true, 'local'); assert.ok(qs[0].includes('sourcelang:indonesian'));
-  const k = await P.fetchNews({ cityEn: 'Jakarta', cc: 'ID' }, true, 'ko'); assert.equal(k.scope, 'ko'); assert.ok(qs.at(-1).includes('"인도네시아" sourcelang:korean'));
+  const k = await P.fetchNews({ cityEn: 'Jakarta', cc: 'ID' }, true, 'ko'); assert.equal(k.scope, 'ko'); assert.deepEqual(k.list.map((x) => x.title), ['인니 x', '자카르타 z']); // 제목에 키워드 없는 기사 제외 assert.ok(qs.at(-1).includes('("인도네시아" OR "인니" OR "자카르타") sourcelang:korean'));
 });
 test('fetchRates: 기준 시각(asOf) 포함', async () => {
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ result: 'success', rates: { USD: 1, KRW: 1400 }, time_last_update_unix: 1796688000 }) });

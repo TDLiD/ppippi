@@ -6,9 +6,9 @@ const { createNews, parseNaver, clean, countryKo } = require('../../functions/li
 const { run } = require('../../functions/scripts/set-naver-keys.js');
 const root = path.join(__dirname, '../..');
 const items = [{ title: '<b>인도네시아</b> 수도 이전 &quot;속도&quot;', originallink: 'https://news.test/a?x=1', link: 'https://n.naver.com/1', description: '<b>자카르타</b> &amp; 주변', pubDate: 'Tue, 08 Dec 2026 10:00:00 +0900' },
-  { title: '인도네시아 수도 이전 "속도"', originallink: 'https://news.test/dup', link: '' }, { title: 'bad', originallink: 'javascript:alert(1)', link: 'ftp://x' }, { title: '두번째', originallink: '', link: 'https://www.n.test/2' }];
+  { title: '인도네시아 수도 이전 "속도"', originallink: 'https://news.test/dup', link: '' }, { title: 'bad', originallink: 'javascript:alert(1)', link: 'ftp://x' }, { title: '자카르타 두번째', originallink: '', link: 'https://www.n.test/2' }, { title: '무관한 기사', originallink: 'https://x.test/z', link: '' }];
 test('parseNaver: 태그·엔티티 제거, 중복 제거, http(s)만, 원문 링크 우선', () => {
-  const r = parseNaver({ items }); assert.equal(r.length, 2);
+  const r = parseNaver({ items }, 10, ['인도네시아', '인니', '자카르타']); assert.equal(r.length, 2); assert.equal(parseNaver({ items }).length, 3); // 키워드 없으면 필터 없음
   assert.equal(r[0].t, '인도네시아 수도 이전 "속도"'); assert.equal(r[0].d, '자카르타 & 주변'); assert.equal(r[0].u, 'https://news.test/a?x=1'); assert.equal(r[0].s, 'news.test'); assert.ok(r[0].p > 0);
   assert.equal(r[1].u, 'https://www.n.test/2'); assert.equal(r[1].s, 'n.test'); assert.deepEqual(parseNaver(null), []); assert.equal(clean('<i>a</i>  b'), 'a b'); assert.equal(countryKo('ID'), '인도네시아');
 });
@@ -16,9 +16,9 @@ const mk = (db, resp, calls = []) => createNews({ db, now: () => 1e12, fetchFn: 
 test('refresh: 키로 네이버 호출 → newsCache 저장(키는 캐시에 넣지 않음)', async () => {
   const db = mkDb({ serverConfig: { naver: { clientId: 'IDabcdefgh', clientSecret: 'SECret123' } } }); const calls = [];
   const r = await mk(db, { ok: true, json: async () => ({ items }) }, calls).refresh('ID');
-  assert.deepEqual(r, { ok: true, n: 2 }); assert.match(calls[0][0], /query=%EC%9D%B8%EB%8F%84%EB%84%A4%EC%8B%9C%EC%95%84&display=30&sort=date/);
+  assert.deepEqual(r, { ok: true, n: 2 }); assert.equal(calls.length, 3); // 인도네시아·인니·자카르타 각각 검색 assert.match(calls[0][0], /query=%EC%9D%B8%EB%8F%84%EB%84%A4%EC%8B%9C%EC%95%84&display=30&sort=date/); assert.ok(decodeURIComponent(calls[1][0]).includes('query=인니')); assert.ok(decodeURIComponent(calls[2][0]).includes('query=자카르타'));
   assert.equal(calls[0][1].headers['X-Naver-Client-Id'], 'IDabcdefgh');
-  const c = (await db.ref('newsCache/ID').get()).val(); assert.equal(c.list.length, 2); assert.equal(c.q, '인도네시아'); assert.ok(!JSON.stringify(c).includes('SECret123'));
+  const c = (await db.ref('newsCache/ID').get()).val(); assert.equal(c.list.length, 2); assert.equal(c.q, '인도네시아,인니,자카르타'); assert.ok(c.list.every((x) => /인도네시아|인니|자카르타/.test(x.t))); assert.ok(!JSON.stringify(c).includes('SECret123'));
 });
 test('refresh: 키 없음/오류/빈 결과는 캐시를 건드리지 않고, 최근 캐시는 재호출하지 않는다', async () => {
   const db = mkDb({ newsCache: { ID: { t: 1e12 - 1000, list: [{ t: 'old' }] } } }); const calls = [];
@@ -54,4 +54,13 @@ test('refresh-news 스크립트: 캐시 저장 후 종료코드 0, 키 없으면
   const db = mkDb({ serverConfig: { naver: { clientId: 'IDabcdefgh', clientSecret: 'SECret123' } } }); const logs = [];
   assert.equal((await go({ db, fetchFn: async () => ok, log: (m) => logs.push(m) })).code, 0); assert.equal((await db.ref('newsCache/ID/list/0/s').get()).val(), 'news.test'); assert.ok(logs[0].startsWith('ID: 갱신'));
   assert.equal((await go({ db: mkDb({}), fetchFn: async () => ok, log: () => {} })).code, 1);
+});
+
+test('나라별 키워드: 인도네시아=인도네시아·인니·자카르타, 한국=대한민국·한국·서울 · 앱/서버 사본 동일 · 미등록 국가는 나라 이름', async () => {
+  const { keywordsOf } = require('../../functions/lib/news-core'); const srv = require('../../functions/lib/news-keywords');
+  assert.deepEqual(keywordsOf('ID'), ['인도네시아', '인니', '자카르타']); assert.deepEqual(keywordsOf('KR'), ['대한민국', '한국', '서울']); assert.deepEqual(keywordsOf('BT'), ['부탄']);
+  const { NEWS_KEYWORDS } = await import(path.join(root, 'src/js/config/news-keywords.js')); assert.deepEqual(NEWS_KEYWORDS, srv);
+  const db = mkDb({ serverConfig: { naver: { clientId: 'IDabcdefgh', clientSecret: 'SECret123' } } });
+  const r = await createNews({ db, now: () => 1e12, fetchFn: async (u) => ({ ok: true, json: async () => ({ items: [{ title: '서울 날씨', originallink: 'https://a.test/1', pubDate: 'Tue, 08 Dec 2026 10:00:00 +0900' }, { title: '부산 소식', originallink: 'https://a.test/2' }, { title: '한국 경제', originallink: 'https://a.test/3', pubDate: 'Tue, 08 Dec 2026 11:00:00 +0900' }] }) }) }).refresh('KR');
+  assert.equal(r.n, 2); const l = (await db.ref('newsCache/KR/list').get()).val(); assert.deepEqual(l.map((x) => x.t), ['한국 경제', '서울 날씨']); // 최신순, 무관한 제목 제외
 });

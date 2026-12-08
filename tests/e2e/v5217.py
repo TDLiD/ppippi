@@ -1,4 +1,4 @@
-# v5.2.20 — 대시보드 프레임 균형 + 내 위치 정보 카드(외부 API 는 모의 응답: 실서비스 응답/가용성은 샌드박스에서 검증 불가)
+# v5.2.21 — 대시보드 프레임 균형 + 내 위치 정보 카드(외부 API 는 모의 응답: 실서비스 응답/가용성은 샌드박스에서 검증 불가)
 import json, sys
 from playwright.sync_api import sync_playwright
 ok = True
@@ -10,7 +10,7 @@ def mock(ctx, news_ok=True):
     ctx.route('**/api.open-meteo.com/**', lambda r: r.fulfill(**J({'current': {'temperature_2m': 31.4, 'apparent_temperature': 36, 'relative_humidity_2m': 72, 'weather_code': 2, 'wind_speed_10m': 2.4, 'is_day': 1}, 'daily': {'temperature_2m_max': [33], 'temperature_2m_min': [25], 'precipitation_probability_max': [40]}, 'timezone': 'Asia/Jakarta'})))
     ctx.route('**/air-quality-api.open-meteo.com/**', lambda r: r.fulfill(**J({'current': {'us_aqi': 88}})))
     ctx.route('**/open.er-api.com/**', lambda r: r.fulfill(**J({'result': 'success', 'rates': {'USD': 1, 'KRW': 1400, 'IDR': 16000}})))
-    ctx.route('**/api.gdeltproject.org/**', lambda r: r.fulfill(**J({'articles': [{'title': 'Berita <b>satu</b>', 'url': 'https://news.test/1', 'domain': 'news.test'}, {'title': 'Berita dua', 'url': 'https://news.test/2', 'domain': 'news.test'}]})) if news_ok else r.abort())
+    ctx.route('**/api.gdeltproject.org/**', lambda r: r.fulfill(**J({'articles': [{'title': '인니 <b>소식</b> 하나', 'url': 'https://news.test/0', 'domain': 'news.test'}, {'title': 'Berita <b>satu</b>', 'url': 'https://news.test/1', 'domain': 'news.test'}, {'title': 'Berita dua', 'url': 'https://news.test/2', 'domain': 'news.test'}]})) if news_ok else r.abort())
 def enter(pg, url):
     pg.goto(url); pg.wait_for_selector('#agree'); pg.check('#agree'); pg.click('text=게스트로 시작하기')
     pg.wait_for_selector('#pf-name'); pg.fill('#pf-name', '테스터'); pg.click('[data-gd=m]'); pg.fill('#pf-bio', '안녕하세요')
@@ -23,7 +23,7 @@ with sync_playwright() as p:
         enter(pg, 'http://localhost:5173/?member=1&demo=60')
         card = pg.locator('#place-card'); chk(f'{name}: 내 위치 카드 존재', card.count() == 1)
         txt = card.inner_text() if card.count() else ''
-        chk(f'{name}: 도시·날씨·환율·뉴스 표시', 'Jakarta' in txt and '31°' in txt and 'IDR' in txt and 'Berita' in txt, txt.replace('\n', ' | ')[:160])
+        chk(f'{name}: 도시·날씨·환율·뉴스 표시', 'Jakarta' in txt and '31°' in txt and 'IDR' in txt and '인니' in txt and 'Berita' not in txt, txt.replace('\n', ' | ')[:160])
         chk(f'{name}: 오늘 환율 = 100 IDR 당 KRW(시장환율 대체값 8.75)', '오늘 환율 · 100 IDR' in txt and '8.75 KRW' in txt, '')
         chk(f'{name}: 한국어 뉴스 탭 표시', pg.locator('#place-card .pl-tab').count() == 2)
         if name == 'desktop':
