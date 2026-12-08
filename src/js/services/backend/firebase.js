@@ -306,10 +306,10 @@ export async function createFirebaseBackend() {
       try {
         const last = load('netSent', null);
         if (last && last.uid === uid && Date.now() - (last.t || 0) < 6 * 3600 * 1000) return;
-        const n = await fetchNet(); if (!n) return;
+        const n = await fetchNet(); if (!n) { console.warn('[ppippi] IP 국가 조회 실패(광고 차단기/네트워크 확인)'); return; }
         await D.set(ref(`ipLog/${uid}`), { h: await ipGroupHash(n.ip), cc: n.cc, t: ts() });
         save('netSent', { uid, t: Date.now() });
-      } catch { /* 규칙 미배포·오프라인 등: 무시 */ }
+      } catch (e) { console.warn('[ppippi] 접속 국가 기록 실패:', e?.code || e?.message || e); /* 규칙 미배포(PERMISSION_DENIED)·오프라인 등: 앱 동작에는 영향 없음 */ }
     },
     async publishOnline(uid, cc, card) {
       const r = ref(`online/${uid}`);
