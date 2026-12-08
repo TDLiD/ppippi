@@ -6,6 +6,7 @@ import { firebaseConfig } from '../../config/firebase-config.js';
 import { GEO, LIMITS, PUSH } from '../../config/constants.js';
 import { coverPrefixes } from '../../utils/geohash.js';
 import { pairId } from '../../utils/geo.js';
+import { load } from '../../utils/storage.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 
@@ -16,8 +17,15 @@ export async function createFirebaseBackend() {
     import(`${SDK}firebase-database.js`),
   ]);
   const app = appMod.initializeApp(firebaseConfig);
-  const auth = A.getAuth(app);
+  // v5.2.3: getAuth() 는 시작할 때 팝업/리다이렉트 리졸버를 같이 초기화해 gapi 스크립트·인증 iframe 을 받아 온다(로그인 상태 확인이 그만큼 늦어짐, 모바일에서 수 초).
+  // initializeAuth + 지속성만 지정하고, 리졸버는 팝업 로그인을 실제로 할 때만 넘긴다.
+  const auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence, A.browserSessionPersistence] });
   const db = D.getDatabase(app);
+  D.onValue(D.ref(db, '.info/connected'), () => {}); // 소켓 선연결: 인증 확인과 병렬로 WebSocket 핸드셰이크를 끝내 둔다
+  // 이전 로그인 uid 가 있으면 인증 확인과 병렬로 내 프로필/계정을 미리 읽는다(요청은 SDK 가 인증 토큰이 준비된 뒤 전송 → 사람 계정이 다르면 거절되어 무시)
+  const lastUid = String(load('lastUid', '') || '');
+  const pre = lastUid ? { uid: lastUid, at: Date.now(), profile: D.get(D.ref(db, `users/${lastUid}`)).catch(() => null), account: D.get(D.ref(db, `accounts/${lastUid}`)).catch(() => null) } : null;
+  const takePre = (kind, uid) => { if (!pre || pre.uid !== uid || Date.now() - pre.at > 60000 || !pre[kind]) return null; const p = pre[kind]; pre[kind] = null; return p; };
   const root = D.ref(db);
   const ref = (path) => D.ref(db, path);
   /** 메시지 수신자 uid 목록(나 포함). 그룹은 현재 멤버를 서버에서 읽는다 */
@@ -51,7 +59,7 @@ export async function createFirebaseBackend() {
       firstAuth.then(() => { if (cbs.has(cb) && !authBusy) cb(mapUser(auth.currentUser)); });
       return () => cbs.delete(cb);
     },
-    async signInGoogle() { await A.signInWithPopup(auth, new A.GoogleAuthProvider()); },
+    async signInGoogle() { await A.signInWithPopup(auth, new A.GoogleAuthProvider(), A.browserPopupRedirectResolver); },
     async signInGuest() { await A.signInAnonymously(auth); },
 
     // ───── v3.14.0: 전화 인증(현재 계정에 전화번호를 연결) ─────
@@ -149,13 +157,13 @@ export async function createFirebaseBackend() {
       return { sent: true };
     },
     async getAccount(uid) {
-      const s = await D.get(ref(`accounts/${uid}`));
+      const s = (await takePre('account', uid)) || await D.get(ref(`accounts/${uid}`));
       return s.exists() ? { id: s.val().id, email: s.val().em } : null;
     },
 
     // ───── 프로필 ─────
     async getMyProfile(uid) {
-      const s = await D.get(ref(`users/${uid}`));
+      const s = (await takePre('profile', uid)) || await D.get(ref(`users/${uid}`));
       return s.exists() ? s.val() : null;
     },
     // ───── v3.20.0 안전 알림 (alerts/{수신자}/{id}) ─────

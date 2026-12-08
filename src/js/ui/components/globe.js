@@ -94,7 +94,7 @@ export function createGlobe(container) {
   let theta = KR_LON * D2R, tilt = 14 * D2R, off = 0;
   let velocity = 0, dragging = false, lastX = 0, lastMove = 0;
   let raf = 0, running = false, visible = true, t0 = performance.now(), last = t0;
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('lite');
 
   let dprCap = (navigator.hardwareConcurrency || 4) <= 4 ? 1.5 : 2; // v4.1.0: 저사양 기기는 해상도를 낮춰 부하 감소
   let slow = 0;

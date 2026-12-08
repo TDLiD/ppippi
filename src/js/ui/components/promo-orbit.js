@@ -10,7 +10,7 @@ export function orbitPose(a, rx, ry) {
 }
 
 export function startOrbit(stage, cards, { speed = 0.085 } = {}) { // speed: 초당 라디안(≈74초에 한 바퀴)
-  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) || document.documentElement.classList.contains('lite'); // lite: 저사양/느린 망
   const n = cards.length; let theta = 0; let last = 0; let raf = 0; let paused = false; let drag = null; let alive = true;
   const paint = () => {
     const w = stage.clientWidth; const rx = Math.max(60, w * 0.4); const ry = Math.max(8, stage.clientHeight * 0.1);

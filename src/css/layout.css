@@ -220,3 +220,11 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 @media (max-width: 560px) { .admin-link-t { display: none; } .admin-link { padding: 4px 8px; } }
 @media (max-width: 420px) { .topbar .brand-mark { width: auto; height: 28px; } .topbar { gap: 4px; } .admin-link { padding: 4px 6px; } .lang-switch button { padding: 4px 6px; } }
 @media (max-width: 340px) { .topbar .brand-mark { height: 22px; } .topbar { padding: 0 6px; } .version { font-size: 10px; padding: 1px 4px; } .lang-switch button { padding: 3px 4px; font-size: 10px; } #mode-pill { display: none; } }
+
+/* v5.2.3 부팅 뼈대 화면(캐시 기반 즉시 부팅 중 뷰가 준비되기 전) */
+.boot-skel { display: grid; gap: 12px; padding: 16px; }
+.boot-skel i { display: block; height: 96px; border-radius: 18px; background: linear-gradient(100deg, rgb(255 255 255 / 5%) 20%, rgb(255 255 255 / 12%) 40%, rgb(255 255 255 / 5%) 60%) 0 0 / 200% 100%; animation: skel 1.2s linear infinite; }
+.boot-skel i:first-child { height: 140px; }
+@keyframes skel { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .boot-skel i { animation: none; } }
+html.lite .boot-skel i { animation: none; }

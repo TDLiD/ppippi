@@ -154,3 +154,10 @@ body:has(.page.welcome)::before {
 .conn-note::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: conn-spin 0.8s linear infinite; }
 @keyframes conn-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .conn-note::before { animation: none; } }
+
+/* v5.2.3 lite: prefers-reduced-motion 과 같은 정적 표시(저사양·느린 망) */
+html.lite .welcome .hero h1, html.lite .neon, html.lite .eyebrow .dot, html.lite .page.welcome::after, html.lite .pcard::after { animation: none !important; }
+html.lite .ring-stage { height: auto; overflow-x: auto; scroll-snap-type: x proximity; cursor: auto; }
+html.lite .ring-stage::after { display: none; }
+html.lite .ring { position: static; display: flex; gap: 12px; width: max-content; padding: 4px 2px 8px; }
+html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; scroll-snap-align: start; }

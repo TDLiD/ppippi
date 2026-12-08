@@ -7,7 +7,7 @@ function compile(path) {
   return { re: new RegExp(`^${src}$`), keys };
 }
 
-export function createRouter({ outlet, routes, guard, onChange, defaultPath = '/nearby' }) {
+export function createRouter({ outlet, routes, guard, onChange, defaultPath = '/nearby', beforeMount, skeleton }) {
   const table = routes.map((r) => ({ ...r, ...compile(r.path) }));
   let current = null;
   let token = 0;
@@ -44,6 +44,8 @@ export function createRouter({ outlet, routes, guard, onChange, defaultPath = '/
       return;
     }
     if (tk !== token) return; // 로딩 중 다른 화면으로 이동함
+    const wait = beforeMount?.(route); // v5.2.3: 뷰가 의존하는 동작이 아직 없으면(캐시 기반 즉시 부팅) 준비될 때까지 뼈대 화면을 보여 준다
+    if (wait) { if (skeleton) outlet.replaceChildren(skeleton()); await wait; if (tk !== token) return; outlet.replaceChildren(); }
     const view = await mod.mount(outlet, params);
     if (tk !== token) { view?.unmount?.(); return; }
     current = view;

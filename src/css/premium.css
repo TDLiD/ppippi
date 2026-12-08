@@ -145,3 +145,8 @@ h1, h2 { letter-spacing: -0.03em; }
   .brand-mark, .float-chip, .empty-icon, .gate-icon, .eyebrow .dot { animation: none !important; }
   [data-fx] { transform: none !important; }
 }
+
+/* v5.2.3 lite: 저사양·느린 망·데이터 절약 기기에서는 GPU 부담이 큰 블러/그림자 효과를 끈다 */
+html.lite * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.lite .tabbar, html.lite .sheet-body, html.lite .toast { background: rgb(18 18 36 / 96%); }
+html.lite [data-tilt] { transform: none !important; }

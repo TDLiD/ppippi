@@ -2,7 +2,7 @@
 import { applyDisplay } from './ui/display.js';
 import { VERSION, BUILD_DATE, APP_NAME } from './config/version.js';
 import { store } from './core/state.js';
-import { actions } from './core/actions.js';
+import { actions, whenActionsReady } from './core/actions.js';
 import { createRouter } from './core/router.js';
 import { routes } from './routes.js';
 import { startApp } from './core/app.js';
@@ -106,6 +106,8 @@ function bootMember() {
   const router = createRouter({
     outlet: $('#view'),
     routes,
+    beforeMount: (route) => (!route.public && store.get().optimistic ? whenActionsReady() : null),
+    skeleton: () => { const d = document.createElement('div'); d.className = 'boot-skel'; d.setAttribute('aria-hidden', 'true'); d.innerHTML = '<i></i><i></i><i></i>'; return d; },
     guard(route) {
       const { phase } = store.get();
       if (phase !== 'ready' && !route.public) {

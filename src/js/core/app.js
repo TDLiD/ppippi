@@ -4,7 +4,7 @@
 import { parseM, cleanM } from '../services/plan.js';
 import { loadAff, saveAff, learn, affinityScore, recentlyPassed } from '../services/affinity.js';
 import { store } from './state.js';
-import { actions } from './actions.js';
+import { actions, markActionsReady } from './actions.js';
 import { createBackend } from '../services/backend/index.js';
 import { createNearbyEngine } from '../services/nearby.js';
 import { createCountryEngine } from '../services/country.js';
@@ -89,13 +89,19 @@ export async function startApp() {
   addEventListener('offline', () => store.set({ online: false }));
   store.set({ online: navigator.onLine });
 
+  // v5.2.3: 캐시 기반 즉시 부팅 — 이전 로그인 기록과 저장된 내 프로필이 있으면 Firebase 확인(모바일에서 수 초)을 기다리지 않고 바로 앱 화면을 보여 준다.
+  // 이후 Firebase 가 로그인 상태를 확인하면 실제 세션으로 교체되고, 로그아웃/만료/다른 계정이면 시작 화면으로 돌아간다. 캐시는 로그아웃·삭제 시 지운다.
+  const bc = load('bootCache', null);
+  if (load('authHint', null) === 'in' && bc?.uid && bc.profile && Date.now() - (bc.t || 0) < 30 * 864e5 && !store.get().user) {
+    store.set({ phase: 'ready', user: { uid: bc.uid, name: '', anonymous: bc.anon === true, email: '', phone: '' }, profile: bc.profile, optimistic: true });
+  }
   let backend;
   let ghostTimer = 0;
   try {
     backend = await createBackend();
   } catch (e) {
     console.error('[app] backend init failed', e);
-    store.set({ phase: 'error', early: false, error: t('err.server') });
+    store.set({ phase: 'error', early: false, optimistic: false, error: t('err.server') });
     return;
   }
   store.set({ backendKind: backend.kind });
@@ -123,7 +129,8 @@ export async function startApp() {
   function enter(user, profile) {
     rawChats = [];
     session = { unsubs: [], watcher: null };
-    store.set({ phase: 'ready', profile });
+    store.set({ phase: 'ready', profile, optimistic: false });
+    save('bootCache', { uid: user.uid, profile, anon: user.anonymous === true, t: Date.now() });
     session.unsubs.push(
       backend.onWaves(user.uid, (waves) => store.set({ waves })),
       backend.onChats(user.uid, (chats) => { rawChats = chats; paintChats(); }),
@@ -156,6 +163,8 @@ export async function startApp() {
     presence.start();
     autoLocate();
   }
+
+  store.subscribe(['profile'], () => { const st = store.get(); if (st.phase === 'ready' && !st.optimistic && st.user && st.profile) save('bootCache', { uid: st.user.uid, profile: st.profile, anon: st.user.anonymous === true, t: Date.now() }); });
 
   function syncFriendShares() {
     const uid = store.get().user?.uid;
@@ -228,7 +237,9 @@ export async function startApp() {
     if (session) leave();
     save('authHint', user ? 'in' : 'out');
     if (store.get().early) store.set({ early: false });
-    if (!user) { store.set({ phase: 'signedOut', user: null, profile: null, account: null, isAdmin: false }); return; }
+    if (!user) { remove('bootCache'); remove('lastUid'); store.set({ phase: 'signedOut', user: null, profile: null, account: null, isAdmin: false, optimistic: false }); return; }
+    save('lastUid', user.uid); // 다음 실행 때 Firebase 인증과 병렬로 프로필을 미리 읽는 데 쓴다
+    if (store.get().optimistic && store.get().user?.uid !== user.uid) store.set({ profile: null, user: null }); // 다른 계정이면 캐시 화면 폐기
     store.set({ user });
     if (backend.isAdmin) backend.isAdmin().then((v) => { if (store.get().user?.uid === user.uid) store.set({ isAdmin: v === true }); }).catch(() => {});
     try {
@@ -241,10 +252,10 @@ export async function startApp() {
         try { await backend.removeLocation(user.uid); remove('pendingCleanup'); setTimeout(() => sharing.stop().catch(() => {}), 3000); } catch (e) { console.warn('[cleanup] retry failed', e); } // 친구 목록 로드 후 공유 철회까지 재시도
       }
       if (profile) enter(user, profile);
-      else store.set({ phase: 'needProfile', profile: null });
+      else store.set({ phase: 'needProfile', profile: null, optimistic: false });
     } catch (e) {
       console.error('[app] profile load failed', e);
-      store.set({ phase: 'error', error: t('err.profileLoad') });
+      store.set({ phase: 'error', error: t('err.profileLoad'), optimistic: false });
     }
   });
 
@@ -789,4 +800,5 @@ export async function startApp() {
       return true;
     },
   });
+  markActionsReady();
 }
