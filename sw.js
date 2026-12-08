@@ -15,19 +15,38 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// v4.1.0: 느린 모바일망에서도 빨리 열리도록 요청 종류별 전략
+//  · 이미지/아이콘(assets/): 캐시 우선(바뀔 일이 드묾) + 뒤에서 갱신
+//  · 페이지/JS/CSS: 네트워크 우선이되 일정 시간(느린 망) 안에 못 받으면 캐시로 즉시 표시 → 재방문이 느려지지 않음
+//    (버전이 바뀌면 캐시 이름이 달라 옛 파일이 섞이지 않는다)
+const NET_TIMEOUT = { navigate: 3000, code: 4500 };
+const fromNet = (req, ms) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error('timeout')), ms);
+  fetch(req).then((res) => { clearTimeout(timer); resolve(res); }, (e) => { clearTimeout(timer); reject(e); });
+});
+const store = (req, res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; };
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // 네트워크 우선 → 실패 시 캐시(오프라인). 성공한 응답은 갱신 저장.
+  if (/\/assets\/(img|icons)\//.test(url.pathname)) {
+    e.respondWith(caches.match(req).then((hit) => {
+      const net = fetch(req).then((res) => store(req, res)).catch(() => hit || Response.error());
+      return hit || net;
+    }));
+    return;
+  }
+  const ms = req.mode === 'navigate' ? NET_TIMEOUT.navigate : NET_TIMEOUT.code;
   e.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-        return res;
-      })
-      .catch(async () => (await caches.match(req)) || (req.mode === 'navigate' ? caches.match('index.html') : Response.error())),
+    fromNet(req, ms)
+      .then((res) => store(req, res))
+      .catch(async () => {
+        const hit = (await caches.match(req)) || (req.mode === 'navigate' ? await caches.match('index.html') : null);
+        if (hit) { fetch(req).then((res) => store(req, res)).catch(() => {}); return hit; } // 캐시로 먼저 보여 주고 뒤에서 갱신
+        return fetch(req).catch(() => Response.error());
+      }),
   );
 });
 

@@ -987,4 +987,7 @@ export const zh = {
   "emo.tabText": "颜文字",
   "emo.tabSticker": "贴纸",
   "emo.sticker": "贴纸",
+  "wel.slow": "网络比平时慢，请再稍等一下。",
+  "notice.maint": "正在维护中，请稍后再试。",
+  "notice.update": "需要新版本，请刷新页面。",
 };

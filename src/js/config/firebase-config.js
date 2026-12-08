@@ -15,3 +15,7 @@ export const firebaseConfig = {
 export function isFirebaseConfigured() {
   return Boolean(firebaseConfig.apiKey && firebaseConfig.databaseURL && firebaseConfig.projectId);
 }
+
+// 관리자 센터 서버 주소. Cloud Functions(Blaze 필요) 대신 '내 PC에서 실행하는 관리자 서버'(functions/scripts/admin-server.js)를 쓸 때 지정한다.
+// 빈 문자열이면 Cloud Functions(httpsCallable)를 쓴다. 비밀 값이 아니다(서버는 ID 토큰의 admin 클레임과 서버 명단을 다시 검사한다).
+export const adminApiBase = 'http://127.0.0.1:8787';

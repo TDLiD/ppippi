@@ -292,20 +292,9 @@ export function createDemoBackend({ count = 24 } = {}) {
     onCallInbox(uid, cb) { if (!inboxCbs.has(uid)) inboxCbs.set(uid, new Set()); inboxCbs.get(uid).add(cb); cb([...(inbox.get(uid) ?? new Map()).entries()].map(([chatId, v]) => ({ chatId, ...v }))); return () => inboxCbs.get(uid)?.delete(cb); },
     async callInboxClear(uid, chatId) { inbox.get(uid)?.delete(chatId); emitInbox(uid); },
     async callEnd(chatId, peerUid) { inbox.get(peerUid)?.delete(chatId); emitInbox(peerUid); setTimeout(() => { fakePeers.get(chatId)?.hangup(false); callBus.delete(chatId); }, 300); },
-    // ───── v3.16.0 운영자 (데모: ?admin=1 로 켠다) ─────
-    async isAdmin() { if (new URLSearchParams(location.search).has('admin')) save('demo.admin', true); return load('demo.admin', false) === true; },
-    async adminLoad() {
-      seedAdmin();
-      const mine = reportsLog.map((r, i) => ({ id: `demo-mine-${i}`, by: r.by, target: r.target, why: r.why, t: r.t, c: r.ctx || {}, m: r.msgs || [] }));
-      const photos = [...adm.photos]; if (load('demo.photo') && !adm.reviewedPhotos.has('demo-me')) photos.push({ uid: 'demo-me', t: Date.now() });
-      return { reports: [...mine, ...adm.reports].sort((a, b) => b.t - a.t), moderation: { ...adm.moderation }, reviews: { ...adm.reviews }, photos };
-    },
-    async adminResolveReport(id, status) { adm.reviews[id] = { s: status, t: Date.now() }; },
-    async adminSetModeration(target, state) { if (state === 'clear') delete adm.moderation[target]; else adm.moderation[target] = { state, t: Date.now() }; },
-    async adminPhoto(target, decision) {
-      adm.photos = adm.photos.filter((x) => x.uid !== target); adm.reviewedPhotos.add(target); adm.photoDecisions[target] = decision;
-      if (target === 'demo-me' && decision === 'remove') remove('demo.photo');
-    },
+    // v5.0.0: 회원 앱의 데모에는 관리자 권한이 없다(?admin=1 제거). 관리자 센터는 자체 DEMO 백엔드(ui/admin/demo-api.js)를 쓴다.
+    async isAdmin() { return false; },
+    async getPublicSettings() { return {}; },
     async saveProfile(uid, p, isNew, photo) {
       if (typeof photo === 'string') save('demo.photo', photo); else if (photo === null) remove('demo.photo');
       return this._saveProfile(uid, p);

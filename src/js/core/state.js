@@ -9,6 +9,7 @@ import { DEFAULT_RADIUS_M } from '../config/constants.js';
  */
 export const store = createStore({
   phase: 'boot',
+  early: false, // v4.1.0: 백엔드 준비 전에 시작 화면을 먼저 보여 주는 중(버튼은 잠깐 비활성)
   error: '',
   backendKind: '',
   user: null, // {uid, name, anonymous}

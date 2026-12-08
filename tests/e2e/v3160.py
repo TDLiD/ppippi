@@ -1,50 +1,25 @@
-"""v3.16.0: 운영자 화면(데모 ?admin=1) — 신고 처리, 제한, 사진 검수. 비운영자 차단."""
+"""v3.16.0 → v5.0.0 갱신: 운영 기능은 관리자 센터(v500a/v500b)로 이전·확장됨.
+이 테스트는 '회원 앱에서의 접근 통제'를 확인한다: 일반(데모) 회원은 관리자 패널이 없고, 예전 ?admin=1 플래그는 더 이상 권한을 주지 않으며,
+#/admin 으로 가면 회원 앱이 아니라 별도의 관리자 로그인 화면이 열린다."""
 from playwright.sync_api import sync_playwright
-S="window.__ppippi.store.get()"; fails=[]
+fails=[]
 def check(n,ok,d=''):
     print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
     if not ok: fails.append(n)
 def start(p,url):
     p.goto(url); p.wait_for_selector("#agree"); p.check("#agree")
-    p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","운영"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar",state="visible")
-def tabcount(p,k): return int(p.inner_text(f"[data-tab={k}]").split()[-1])
+    p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","운영"); p.click("[data-gd=m]"); p.click("form button[type=submit]")
 with sync_playwright() as pw:
     b=pw.chromium.launch()
-    # 비운영자
-    c1=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2,"longitude":106.8},permissions=["geolocation"],locale="ko-KR")
-    p=c1.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
-    start(p,"http://localhost:5173/?demo=1&member=1")
-    p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#app-panel"); p.wait_for_timeout(300)
-    check("비운영자: 운영자 패널 숨김", p.is_hidden("#admin-panel"))
-    p.evaluate("location.hash='#/admin'"); p.wait_for_selector("#admin-denied",timeout=3000)
-    check("비운영자: #/admin 접근 시 권한 없음", True)
-    c1.close()
-    # 운영자
-    c2=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2,"longitude":106.8},permissions=["geolocation"],locale="ko-KR")
-    p=c2.new_page(); p.on("pageerror",lambda e:errs.append(str(e)))
-    start(p,"http://localhost:5173/?demo=1&member=1&admin=1")
-    p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#admin-panel:not([hidden])",timeout=4000)
-    check("운영자: 운영자 패널 표시", True)
-    p.click("#admin-link"); p.wait_for_selector(".adm-report",timeout=4000)
-    check("신고 3건 표시", tabcount(p,"reports")==3 and p.locator(".adm-report").count()==3)
-    check("같은 대상 신고자 수 2명 표시", "2" in p.inner_text(".adm-report[data-id=demo-r1] .chip"))
-    check("최근 메시지 컨텍스트 표시", "욕설" in p.inner_text(".adm-report[data-id=demo-r1] .adm-msgs"))
-    p.click(".adm-report[data-id=demo-r2] [data-act=dismiss]"); p.wait_for_function("document.querySelectorAll('.adm-report').length===2")
-    check("무시 처리 → 목록에서 사라짐", tabcount(p,"reports")==2)
-    p.click(".adm-report[data-id=demo-r1] [data-act=suspend]"); p.wait_for_function("document.querySelectorAll('.adm-report').length===1")
-    check("정지 처리 → 신고 사라짐 + 제한 목록 1", tabcount(p,"limited")==1)
-    p.click("[data-tab=limited]"); p.wait_for_selector(".adm-limited")
-    check("제한 목록에 '정지' 표시", "정지" in p.inner_text(".adm-limited .adm-mod"))
-    p.click(".adm-limited [data-act=clear]"); p.wait_for_selector("#admin-empty")
-    check("제한 해제 → 목록 비움", tabcount(p,"limited")==0)
-    p.click("[data-tab=photos]"); p.wait_for_selector(".adm-photo-card")
-    check("사진 검수 대기 2건", p.locator(".adm-photo-card").count()==2)
-    p.wait_for_function("[...document.querySelectorAll('.adm-photo')].every(i=>i.src.startsWith('data:image/jpeg'))",timeout=4000)
-    check("사진이 실제로 표시됨", True)
-    p.click(".adm-photo-card [data-act=photo-ok]"); p.wait_for_function("document.querySelectorAll('.adm-photo-card').length===1")
-    p.click(".adm-photo-card [data-act=photo-rm]"); p.wait_for_selector("#admin-empty")
-    check("승인·삭제 후 대기열 비움", tabcount(p,"photos")==0)
-    check("페이지 오류 없음", not errs, str(errs))
+    for flag in ["", "&admin=1"]:
+        c=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2,"longitude":106.8},permissions=["geolocation"],locale="ko-KR")
+        p=c.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
+        start(p,"http://localhost:5173/?demo=1&member=1"+flag)
+        p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#app-panel"); p.wait_for_timeout(300)
+        check(f"회원 앱: 관리자 패널 숨김 (flag='{flag}')", p.is_hidden("#admin-panel"))
+        p.evaluate("location.hash='#/admin'"); p.wait_for_selector(".ax-login-card",timeout=8000)
+        check(f"#/admin → 별도 관리자 로그인(flag='{flag}')", '#/admin-login' in p.url and p.is_hidden("#tabbar"))
+        check("회원 화면 요소가 관리자 화면에 섞이지 않음", p.locator(".topbar").count()==1 and not p.is_visible(".topbar"))
+        check("JS 오류 없음", not errs, str(errs[:2])); c.close()
     b.close()
-print("ALL PASS" if not fails else f"FAILED {fails}")
-raise SystemExit(1 if fails else 0)
+print("FAILS:",fails); raise SystemExit(1 if fails else 0)

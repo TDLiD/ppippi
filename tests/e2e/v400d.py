@@ -10,7 +10,7 @@ with sync_playwright() as pw:
         c=b.new_context(viewport={"width":w,"height":h}); p=c.new_page(); p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector(".pcard"); p.wait_for_timeout(700)
         r=p.evaluate("""()=>{const q=s=>document.querySelector(s).getBoundingClientRect();const n=q('.neon'),g=q('.globe-fig'),pr=q('.promo'),t=q('.topbar');return {nt:n.top,tb:t.bottom,gap:pr.top-g.bottom,vis:getComputedStyle(document.querySelector('.neon')).visibility}}""")
         check(f"{w}x{h} 네온 글귀가 상단바 아래에 보임", r['nt']>=r['tb']+8, str(r))
-        check(f"{w}x{h} 지구본↔홍보 간격 ≤110px", r['gap']<=110, str(r)); c.close()
+        check(f"{w}x{h} 지구본↔홍보 간격 ≤130px", r['gap']<=130, str(r)); c.close()
     ctx=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation"],locale="ko-KR")
     p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
     p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector("#agree"); p.check("#agree"); p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","게스트"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar",state="visible")

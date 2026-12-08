@@ -5,7 +5,7 @@
     "users": {
       "$uid": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && (data.exists() || !newData.exists() || (root.child('settings').child('public').child('reg').val() !== false && (auth.token.firebase.sign_in_provider !== 'anonymous' || root.child('settings').child('public').child('guest').val() !== false)))",
         ".validate": "newData.hasChildren(['n', 'e'])",
         "n": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
@@ -58,16 +58,24 @@
         "m": {
           ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[a-z,]*\\|[a-z,]*$/)"
         }
-      }
+      },
+      ".indexOn": [
+        "n",
+        "u",
+        "cc",
+        "c",
+        "pv"
+      ]
     },
     "locations": {
       ".indexOn": [
         "g",
-        "cc"
+        "cc",
+        "t"
       ],
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && (auth.uid === $uid || (auth.token.admin === true && !newData.exists()))",
+        ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || ((root.child('settings').child('public').child('maint').val() !== true && root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' && root.child('moderation').child(auth.uid).child('state').val() !== 'banned' && root.child('moderation').child(auth.uid).child('state').val() !== 'restricted') && root.child('settings').child('public').child('loc').val() !== false))) || ((auth.token.admin === true && auth.token.mustChange !== true) && !newData.exists()))",
         ".validate": "newData.hasChildren(['g', 't', 'n', 'e'])",
         "g": {
           ".validate": "newData.isString() && newData.val().length === 6"
@@ -120,7 +128,7 @@
       "$to": {
         ".read": "auth != null && auth.uid === $to",
         "$from": {
-          ".write": "auth != null && ((auth.uid === $from && !newData.exists()) || (auth.uid === $from && !root.child('blocks').child($to).child($from).exists() && (!data.exists() || now - data.child('t').val() > 600000)) || auth.uid === $to)",
+          ".write": "auth != null && ((auth.uid === $from && !newData.exists()) || (auth.uid === $from && (root.child('settings').child('public').child('maint').val() !== true && root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' && root.child('moderation').child(auth.uid).child('state').val() !== 'banned' && root.child('moderation').child(auth.uid).child('state').val() !== 'restricted') && !root.child('blocks').child($to).child($from).exists() && (!data.exists() || now - data.child('t').val() > 600000)) || auth.uid === $to)",
           ".validate": "newData.hasChildren(['n', 'e', 't'])",
           "n": {
             ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
@@ -149,7 +157,7 @@
     "chats": {
       "$chatId": {
         ".read": "auth != null && data.child('members').child(auth.uid).val() === true",
-        ".write": "(auth != null && !data.exists() && newData.child('a').val() === auth.uid && newData.child('members').child(auth.uid).val() === true && newData.child('members').child(newData.child('f').val()).val() === true && root.child('waves').child(auth.uid).child(newData.child('f').val()).exists() && ($chatId === auth.uid + '_' + newData.child('f').val() || $chatId === newData.child('f').val() + '_' + auth.uid)) || (auth != null && !data.exists() && newData.child('g').val() === true && newData.child('a').val() === auth.uid && newData.child('members').child(auth.uid).val() === true)",
+        ".write": "(auth != null && !data.exists() && (root.child('settings').child('public').child('maint').val() !== true && root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' && root.child('moderation').child(auth.uid).child('state').val() !== 'banned') && newData.child('a').val() === auth.uid && newData.child('members').child(auth.uid).val() === true && newData.child('members').child(newData.child('f').val()).val() === true && root.child('waves').child(auth.uid).child(newData.child('f').val()).exists() && ($chatId === auth.uid + '_' + newData.child('f').val() || $chatId === newData.child('f').val() + '_' + auth.uid)) || (auth != null && !data.exists() && newData.child('g').val() === true && newData.child('a').val() === auth.uid && newData.child('members').child(auth.uid).val() === true)",
         ".validate": "newData.hasChildren(['a', 'members', 't']) && (newData.child('g').val() === true || newData.hasChild('f'))",
         "a": {
           ".validate": "newData.isString()"
@@ -181,7 +189,7 @@
       "$chatId": {
         ".read": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true",
         "$mid": {
-          ".write": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true && (!data.exists() || data.child('u').val() === auth.uid) && (root.child('chats').child($chatId).child('g').val() === true || (!root.child('blocks').child(auth.uid).child((root.child('chats').child($chatId).child('a').val() === auth.uid ? root.child('chats').child($chatId).child('f').val() : root.child('chats').child($chatId).child('a').val())).exists() && !root.child('blocks').child((root.child('chats').child($chatId).child('a').val() === auth.uid ? root.child('chats').child($chatId).child('f').val() : root.child('chats').child($chatId).child('a').val())).child(auth.uid).exists()))",
+          ".write": "auth != null && (!newData.exists() || (root.child('settings').child('public').child('maint').val() !== true && root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' && root.child('moderation').child(auth.uid).child('state').val() !== 'banned')) && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true && (!data.exists() || data.child('u').val() === auth.uid) && (root.child('chats').child($chatId).child('g').val() === true || (!root.child('blocks').child(auth.uid).child((root.child('chats').child($chatId).child('a').val() === auth.uid ? root.child('chats').child($chatId).child('f').val() : root.child('chats').child($chatId).child('a').val())).exists() && !root.child('blocks').child((root.child('chats').child($chatId).child('a').val() === auth.uid ? root.child('chats').child($chatId).child('f').val() : root.child('chats').child($chatId).child('a').val())).child(auth.uid).exists()))",
           ".validate": "newData.hasChildren(['u', 'x', 't']) && newData.child('u').val() === auth.uid",
           "u": {
             ".validate": "newData.isString()"
@@ -319,7 +327,12 @@
           ".validate": false
         }
       },
-      ".read": "auth != null && auth.token.admin === true"
+      ".read": "auth != null && (auth.token.admin === true && auth.token.mustChange !== true)",
+      ".indexOn": [
+        "target",
+        "by",
+        "t"
+      ]
     },
     "usernames": {
       ".read": "auth != null",
@@ -332,7 +345,7 @@
       "$to": {
         "$from": {
           ".read": "auth != null && (auth.uid === $to || auth.uid === $from)",
-          ".write": "auth != null && ((auth.uid === $to && !newData.exists()) || (auth.uid === $from && (!newData.exists() || (!data.exists() && $from !== $to && !root.child('blocks').child($to).child($from).exists() && !root.child('blocks').child($from).child($to).exists() && !root.child('friends').child($from).child($to).exists()))))",
+          ".write": "auth != null && ((auth.uid === $to && !newData.exists()) || (auth.uid === $from && (!newData.exists() || (!data.exists() && (root.child('settings').child('public').child('maint').val() !== true && root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' && root.child('moderation').child(auth.uid).child('state').val() !== 'banned' && root.child('moderation').child(auth.uid).child('state').val() !== 'restricted') && $from !== $to && !root.child('blocks').child($to).child($from).exists() && !root.child('blocks').child($from).child($to).exists() && !root.child('friends').child($from).child($to).exists()))))",
           ".validate": "newData.hasChildren(['n', 'e', 't'])",
           "n": {
             ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
@@ -461,7 +474,7 @@
       ],
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && (auth.uid === $uid || (auth.token.admin === true && !newData.exists()))",
+        ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || ((root.child('settings').child('public').child('maint').val() !== true && root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' && root.child('moderation').child(auth.uid).child('state').val() !== 'banned' && root.child('moderation').child(auth.uid).child('state').val() !== 'restricted') && root.child('settings').child('public').child('loc').val() !== false))) || ((auth.token.admin === true && auth.token.mustChange !== true) && !newData.exists()))",
         ".validate": "newData.hasChildren(['cc','t','n','e'])",
         "cc": {
           ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)"
@@ -510,7 +523,7 @@
     "photos": {
       "$uid": {
         ".read": "auth != null",
-        ".write": "auth != null && ((auth.uid === $uid && (!data.exists() || !newData.exists() || now - data.child('t').val() > 30000)) || (auth.token.admin === true && !newData.exists()))",
+        ".write": "auth != null && ((auth.uid === $uid && (!data.exists() || !newData.exists() || now - data.child('t').val() > 30000)) || ((auth.token.admin === true && auth.token.mustChange !== true) && !newData.exists()))",
         ".validate": "newData.hasChildren(['d','t'])",
         "d": {
           ".validate": "newData.isString() && newData.val().length <= 60000 && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/=]+$/)"
@@ -577,12 +590,12 @@
       }
     },
     "moderation": {
-      ".read": "auth != null && auth.token.admin === true",
+      ".read": "auth != null && (auth.token.admin === true && auth.token.mustChange !== true)",
       "$uid": {
-        ".write": "auth != null && auth.token.admin === true",
+        ".write": "false",
         ".validate": "newData.hasChildren(['state','t'])",
         "state": {
-          ".validate": "newData.val() === 'review' || newData.val() === 'suspended'"
+          ".validate": "newData.val() === 'review' || newData.val() === 'restricted' || newData.val() === 'suspended' || newData.val() === 'banned'"
         },
         "by": {
           ".validate": "newData.isString()"
@@ -592,13 +605,26 @@
         },
         "$o": {
           ".validate": false
+        },
+        "rs": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "exp": {
+          ".validate": "newData.isNumber()"
+        },
+        "n": {
+          ".validate": "newData.isNumber()"
         }
-      }
+      },
+      ".indexOn": [
+        "state",
+        "exp"
+      ]
     },
     "reportReview": {
-      ".read": "auth != null && auth.token.admin === true",
+      ".read": "auth != null && (auth.token.admin === true && auth.token.mustChange !== true)",
       "$id": {
-        ".write": "auth != null && auth.token.admin === true",
+        ".write": "false",
         ".validate": "newData.hasChildren(['s','t'])",
         "s": {
           ".validate": "newData.val() === 'dismissed' || newData.val() === 'actioned' || newData.val() === 'reviewing'"
@@ -615,9 +641,9 @@
       }
     },
     "photoReview": {
-      ".read": "auth != null && auth.token.admin === true",
+      ".read": "auth != null && (auth.token.admin === true && auth.token.mustChange !== true)",
       "$uid": {
-        ".write": "auth != null && auth.token.admin === true",
+        ".write": "false",
         ".validate": "newData.hasChildren(['s','t'])",
         "s": {
           ".validate": "newData.val() === 'ok' || newData.val() === 'removed'"
@@ -631,12 +657,15 @@
         "$o": {
           ".validate": false
         }
-      }
+      },
+      ".indexOn": [
+        "t"
+      ]
     },
     "photoQueue": {
-      ".read": "auth != null && auth.token.admin === true",
+      ".read": "auth != null && (auth.token.admin === true && auth.token.mustChange !== true)",
       "$uid": {
-        ".write": "auth != null && ((auth.uid === $uid && newData.exists()) || auth.token.admin === true)",
+        ".write": "auth != null && auth.uid === $uid && newData.exists()",
         ".validate": "newData.hasChildren(['t'])",
         "t": {
           ".validate": "newData.isNumber()"
@@ -644,7 +673,10 @@
         "$o": {
           ".validate": false
         }
-      }
+      },
+      ".indexOn": [
+        "t"
+      ]
     },
     "calls": {
       "$chatId": {
@@ -717,7 +749,7 @@
       ],
       "$id": {
         ".read": "auth != null",
-        ".write": "auth != null && ((!data.exists() && newData.child('h').val() === auth.uid) || (data.exists() && data.child('h').val() === auth.uid))",
+        ".write": "auth != null && ((!data.exists() && (root.child('settings').child('public').child('maint').val() !== true && root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' && root.child('moderation').child(auth.uid).child('state').val() !== 'banned' && root.child('moderation').child(auth.uid).child('state').val() !== 'restricted') && root.child('settings').child('public').child('events').val() !== false && newData.child('h').val() === auth.uid) || (data.exists() && data.child('h').val() === auth.uid))",
         ".validate": "newData.hasChildren(['h', 'hn', 'he', 't', 'p', 'at', 'cap', 'g', 'c'])",
         "h": {
           ".validate": "newData.isString() && newData.val() === auth.uid || data.exists()"
@@ -772,7 +804,7 @@
         ".write": "auth != null && !newData.exists() && root.child('events').child($id).child('h').val() === auth.uid",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && ((auth.uid === $uid && ((!data.exists() && newData.child('s').val() === 'req' && root.child('events').child($id).exists() && root.child('events').child($id).child('h').val() !== $uid) || !newData.exists())) || (root.child('events').child($id).child('h').val() === auth.uid && (!newData.exists() || (data.exists() && newData.child('s').val() === 'ok'))))",
+          ".write": "auth != null && ((auth.uid === $uid && ((!data.exists() && (root.child('settings').child('public').child('maint').val() !== true && root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' && root.child('moderation').child(auth.uid).child('state').val() !== 'banned' && root.child('moderation').child(auth.uid).child('state').val() !== 'restricted') && newData.child('s').val() === 'req' && root.child('events').child($id).exists() && root.child('events').child($id).child('h').val() !== $uid) || !newData.exists())) || (root.child('events').child($id).child('h').val() === auth.uid && (!newData.exists() || (data.exists() && newData.child('s').val() === 'ok'))))",
           ".validate": "newData.hasChildren(['n', 'e', 's', 't'])",
           "n": {
             ".validate": "newData.isString() && newData.val().length <= 20"
@@ -844,6 +876,62 @@
         ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
         ".validate": "$h.matches(/^[a-f0-9]{64}$/) && newData.isString()"
       }
+    },
+    "adminAudit": {
+      ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true",
+      ".indexOn": [
+        "t",
+        "a",
+        "by",
+        "tg"
+      ],
+      ".write": false
+    },
+    "adminRoster": {
+      ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true",
+      ".write": false
+    },
+    "adminNotify": {
+      ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true",
+      ".indexOn": [
+        "t"
+      ],
+      ".write": false
+    },
+    "stats": {
+      ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true",
+      ".write": false
+    },
+    "statsDaily": {
+      ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true",
+      ".write": false
+    },
+    "adminRate": {
+      ".read": false,
+      ".write": false
+    },
+    "settings": {
+      "public": {
+        ".read": true,
+        ".write": false
+      },
+      ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true",
+      ".write": false
+    },
+    "systemLog": {
+      ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true",
+      ".write": false,
+      ".indexOn": [
+        "t"
+      ]
+    },
+    "systemJobs": {
+      ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true",
+      ".write": false
+    },
+    "adminLoginIds": {
+      ".read": false,
+      ".write": false
     }
   }
 }

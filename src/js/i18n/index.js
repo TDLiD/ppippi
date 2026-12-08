@@ -2,9 +2,6 @@
 // 범위(2.0.0-alpha): 내비게이션·친구·위치 공유·설정 등 v2 신규 화면. v1 화면(근처/인사/채팅/프로필 폼)의 문자열은 아직 한국어 고정 → docs/V2.0.0_FEATURE_COMPLETION_REPORT.md 에 명시.
 import { load, save } from '../utils/storage.js';
 import { ko } from './ko.js';
-import { en } from './en.js';
-import { ja } from './ja.js';
-import { zh } from './zh.js';
 
 export const LANGS = [
   { code: 'ko', label: '한국어' },
@@ -12,16 +9,20 @@ export const LANGS = [
   { code: 'ja', label: '日本語' },
   { code: 'zh', label: '中文' },
 ];
-const DICTS = { ko, en, ja, zh };
+const CODES = new Set(LANGS.map((l) => l.code));
 
 function detect() {
   const saved = load('prefs', {}).lang;
-  if (saved && DICTS[saved]) return saved;
+  if (saved && CODES.has(saved)) return saved;
   const n = ((typeof navigator !== 'undefined' && navigator.language) || 'ko').slice(0, 2).toLowerCase();
-  return DICTS[n] ? n : n === 'id' ? 'en' : 'ko'; // 지원하지 않는 언어(옛 id 설정 포함)는 ko, 인도네시아어 브라우저는 영어
+  return CODES.has(n) ? n : n === 'id' ? 'en' : 'ko'; // 지원하지 않는 언어(옛 id 설정 포함)는 ko, 인도네시아어 브라우저는 영어
 }
 
 let lang = detect();
+// v4.1.0: 선택한 언어 사전만 내려받는다(ko 는 기본/대체용으로 항상 포함). 언어 변경은 새로고침이라 안전하다.
+// 모바일에서 전체 언어(약 140KB)를 받지 않아 첫 화면이 빨라진다.
+const DICTS = { ko };
+if (lang !== 'ko') DICTS[lang] = (await import(`./${lang}.js`))[lang];
 export const getLang = () => lang;
 
 /** 번역. 키가 없으면 한국어 → 키 자체 순서로 대체. {name} 형태 치환 지원. */
@@ -33,7 +34,7 @@ export function t(key, vars) {
 
 /** 언어 변경: 저장 후 새로고침(정적 문자열이 많아 가장 단순하고 안전). */
 export function setLang(code) {
-  if (!DICTS[code]) return;
+  if (!CODES.has(code)) return;
   save('prefs', { ...load('prefs', {}), lang: code });
   location.reload();
 }

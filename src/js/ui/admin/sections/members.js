@@ -1,0 +1,101 @@
+// 회원 관리: 서버 페이지네이션·검색·필터·정렬 목록, 상세, 수정(허용 필드), 생성, 완전 삭제, 제재. 모든 쓰기는 서버(adminApi)가 권한·검증·감사를 처리한다.
+import { h, T, card, btn, table, num, ago, fmtDate, short, loadInto, modBadge, badge, toast, errText, confirmDialog, secretDialog, debounce, sel, downloadCsv, empty } from '../ui.js';
+
+const FILTERS = ['all', 'online', 'new', 'active', 'inactive', 'guest', 'unverified', 'phone', 'review', 'suspended'];
+const SORTS = ['reg', 'name', 'country', 'activity'];
+
+export function mount(ctx, el, { sub, query }) {
+  if (sub === 'new') return create(ctx, el);
+  if (sub) return detail(ctx, el, sub);
+  return list(ctx, el, query);
+}
+
+function list({ api, go, role }, el, query) {
+  const st = { q: query.q || '', filter: query.filter || 'all', sort: 'reg', rows: [], next: null };
+  const body = h('div'); const more = h('div', { class: 'ax-row center' });
+  const qi = h('input', { class: 'ax-input', type: 'search', value: st.q, placeholder: T('mem.search'), 'aria-label': T('mem.search'), maxlength: 60, oninput: debounce(() => { st.q = qi.value.trim(); reload(); }, 350) });
+  const bar = h('div', { class: 'ax-toolbar' }, qi, sel(FILTERS.map((f) => [f, T(`mem.f.${f}`)]), st.filter, (v) => { st.filter = v; reload(); }, T('mem.filter')), sel(SORTS.map((f) => [f, T(`mem.s.${f}`)]), st.sort, (v) => { st.sort = v; reload(); }, T('mem.sort')),
+    h('span', { class: 'sp' }), btn(T('common.csv'), () => downloadCsv('members.csv', cols, st.rows)), role !== 'moderator' && btn(`＋ ${T('mem.create')}`, () => go('members/new'), 'primary'));
+  el.append(h('div', { class: 'ax-pagehead' }, h('h2', { text: T('nav.members') })), bar, body, more);
+  const cols = [
+    { k: 'n', label: T('mem.name'), render: (r) => h('span', { class: 'ax-who' }, h('b', { text: r.n || '—' }), h('small', { text: short(r.uid, 10) })), csv: (r) => r.n },
+    { k: 'u', label: 'ID', render: (r) => r.u || '—' }, { k: 'email', label: T('mem.email'), render: (r) => r.email || (role === 'moderator' ? '🔒' : '—') },
+    { k: 'cc', label: T('mem.cc'), render: (r) => r.cc || '—' },
+    { k: 'c', label: T('mem.joined'), render: (r) => fmtDate(r.c), csv: (r) => (r.c ? new Date(r.c).toISOString() : '') },
+    { k: 'lastActive', label: T('mem.last'), render: (r) => (r.online ? badge(T('common.onlineNow'), 'ok') : ago(r.lastActive)), csv: (r) => (r.lastActive ? new Date(r.lastActive).toISOString() : '') },
+    { k: 'mod', label: T('mem.status'), render: (r) => h('span', { class: 'ax-tags' }, modBadge(r.mod), r.disabled && badge(T('mem.disabled'), 'bad'), r.guest && badge(T('mem.guest'), ''), r.pv && badge('📱', '')), csv: (r) => r.mod },
+  ];
+  async function page(reset) {
+    if (reset) { st.rows = []; st.next = null; body.replaceChildren(h('div', { class: 'ax-skel' }, h('div', { class: 'ax-skel-row' }), h('div', { class: 'ax-skel-row' }), h('div', { class: 'ax-skel-row' }))); }
+    try {
+      const d = await api.call('listMembers', { q: st.q, filter: st.filter, sort: st.sort, cursor: st.next, limit: 25 });
+      if (!body.isConnected) return; st.rows.push(...d.rows); st.next = d.next;
+      body.replaceChildren(table(cols, st.rows, { onRow: (r) => go(`members/${r.uid}`), empty: T('mem.none'), caption: T('nav.members') }));
+      more.replaceChildren(st.next ? btn(T('common.more'), () => page(false)) : h('small', { class: 'ax-muted', text: T('mem.count', { n: st.rows.length }) }));
+    } catch (e) { body.replaceChildren(h('div', { class: 'ax-error' }, h('p', { text: errText(e) }), btn(T('common.retry'), () => page(true)))); }
+  }
+  const reload = () => page(true);
+  reload();
+}
+
+const FIELD_DEFS = [['n', 'mem.name', 20], ['b', 'mem.bio', 80], ['cc', 'mem.cc', 2], ['gd', 'mem.gender', 1], ['e', 'mem.emoji', 8], ['l', 'mem.langs', 20]];
+
+function detail({ api, go, role }, el, uid) {
+  const body = h('div');
+  el.append(h('div', { class: 'ax-pagehead' }, btn(`← ${T('nav.members')}`, () => go('members')), h('h2', { text: T('mem.detail') }), h('code', { class: 'ax-muted', text: uid })), body);
+  const load = () => loadInto(body, () => api.call('getMember', { uid }), (d, box) => paint(d, box));
+  async function act(fn, okMsg) { try { const r = await fn(); toast(okMsg, 'ok'); return r; } catch (e) { toast(errText(e), 'error'); return null; } }
+  function paint(d, box) {
+    const p = d.profile || {}; const a = d.auth; const isAdm = !!a?.isAdmin; const canWrite = role !== 'moderator';
+    const inputs = {};
+    const form = h('form', { class: 'ax-form grid2', onsubmit: async (e) => {
+      e.preventDefault(); const patch = {}; for (const [k] of FIELD_DEFS) { const v = inputs[k].value.trim(); if (v !== String(p[k] ?? '')) patch[k] = v; }
+      if (!Object.keys(patch).length) { toast(T('mem.nochange')); return; }
+      const ok = await confirmDialog({ title: T('mem.saveTitle'), body: Object.keys(patch).join(', '), reason: true }); if (!ok) return;
+      if (await act(() => api.call('updateMember', { uid, patch, reason: ok.reason }), T('common.saved'))) load();
+    } }, FIELD_DEFS.map(([k, lk, max]) => h('label', { class: 'ax-label' }, T(lk), inputs[k] = h('input', { class: 'ax-input', value: p[k] ?? '', maxlength: max, disabled: !canWrite || isAdm }))), canWrite && !isAdm && h('div', { class: 'ax-row end full' }, h('button', { type: 'submit', class: 'ax-btn primary', text: T('common.save') })));
+    const kv = (rows) => h('dl', { class: 'ax-kv' }, rows.filter(Boolean).map(([k, v]) => [h('dt', { text: k }), h('dd', null, v)]));
+    const modUi = () => {
+      const state = h('select', { class: 'ax-input', 'aria-label': T('mod.set') }, ['active', 'review', 'restricted', 'suspended', 'banned'].map((s) => h('option', { value: s, text: T(`mod.${s}`), selected: s === (d.moderation?.state || 'active'), disabled: role === 'moderator' && ['suspended', 'banned'].includes(s) })));
+      const exp = h('select', { class: 'ax-input', 'aria-label': T('mod.expiry') }, [[0, T('mod.noexp')], [1, '1 ' + T('unit.d')], [7, '7 ' + T('unit.d')], [30, '30 ' + T('unit.d')]].map(([v, l]) => h('option', { value: v, text: l })));
+      return h('div', { class: 'ax-row wrap' }, state, exp, btn(T('mod.apply'), async () => {
+        const s = state.value; if (s === (d.moderation?.state || 'active')) return;
+        const ok = await confirmDialog({ title: `${T('mod.apply')}: ${T(`mod.${s}`)}`, body: p.n, reason: s !== 'active', danger: ['suspended', 'banned'].includes(s) }); if (!ok) return;
+        if (await act(() => api.call('moderate', { uid, state: s, reason: ok.reason, expiresAt: Number(exp.value) ? Date.now() + Number(exp.value) * 86400000 : 0 }), T('common.done'))) load();
+      }, 'primary'));
+    };
+    box.append(
+      h('div', { class: 'ax-grid two' },
+        card(T('mem.profile'), h('div', { class: 'ax-row' }, h('div', { class: 'ax-avatar big', text: (p.n || '?')[0] }), h('div', null, h('h3', { text: p.n || '—' }), h('div', { class: 'ax-tags' }, modBadge(d.moderation?.state), a?.disabled && badge(T('mem.disabled'), 'bad'), isAdm && badge(T('role.admin'), 'warn'), a?.guest && badge(T('mem.guest'))))), form),
+        card(T('mem.account'), kv([[T('mem.email'), a?.email || (role === 'moderator' ? '🔒' : '—')], [T('mem.phone'), a?.phone || '—'], [T('mem.verified'), a ? (a.verified ? '✓' : '✗') : '—'], [T('mem.providers'), (a?.providers || []).join(', ') || '—'],
+          [T('mem.joined'), fmtDate(a?.created || p.c)], [T('mem.lastSignIn'), fmtDate(a?.lastSignIn)], [T('mem.lastActive'), ago(a?.lastRefresh)], [T('mem.loc'), d.location.sharing ? `${T('common.onlineNow')} · ${d.location.cc}` : T('mem.locOff')], [T('mem.photo'), d.photo.has ? '✓' : '—']]))),
+      h('div', { class: 'ax-grid three' },
+        card(T('mem.activity'), kv([[T('nav.social'), num(d.counts.friends)], [T('nav.chats'), `${num(d.counts.chats)} (${T('mem.groups')} ${num(d.counts.groups)})`], [T('mem.hosted'), num(d.counts.hosted)], [T('mem.joinedEv'), num(d.counts.joined)]])),
+        card(T('mem.reports'), kv([[T('mem.reportsAgainst'), num(d.counts.reportsAgainst)], [T('mem.reportsBy'), num(d.counts.reportsBy)]]), d.reports.length ? h('ul', { class: 'ax-list' }, d.reports.map((r) => h('li', { text: `${ago(r.t)} · ${r.why}` }))) : null),
+        card(T('mod.title'), d.moderation && kv([[T('mod.state'), T(`mod.${d.moderation.state}`)], [T('mod.reason'), d.moderation.rs || '—'], [T('mod.by'), short(d.moderation.by, 10)], [T('mod.at'), fmtDate(d.moderation.t)], d.moderation.exp && [T('mod.expiry'), fmtDate(d.moderation.exp)]]), isAdm ? h('p', { class: 'ax-muted', text: T('mem.adminProtected') }) : modUi())),
+      card(T('mem.history'), d.history.length ? table([{ label: T('audit.time'), render: (r) => fmtDate(r.t) }, { label: T('audit.by'), render: (r) => r.bn || short(r.by) }, { label: T('audit.action'), render: (r) => r.a }, { label: T('audit.reason'), render: (r) => r.rs || '—' }], d.history) : h('p', { class: 'ax-muted', text: T('common.empty') })),
+      role === 'super' && !isAdm && card(T('mem.danger'), h('p', { class: 'ax-muted', text: T('mem.deleteNote') }), h('div', { class: 'ax-row wrap' },
+        a && btn(a.disabled ? T('acc.enable') : T('acc.disable'), async () => { const ok = await confirmDialog({ title: a.disabled ? T('acc.enable') : T('acc.disable'), body: p.n, reason: true, danger: !a.disabled }); if (ok && await act(() => api.call('accountAction', { uid, action: a.disabled ? 'enable' : 'disable', reason: ok.reason }), T('common.done'))) load(); }),
+        btn(T('mem.delete'), async () => {
+          const ok = await confirmDialog({ title: T('mem.delete'), body: T('mem.deleteConfirm', { n: p.n || uid }), danger: true, confirmText: uid, reason: true, okLabel: T('mem.delete') }); if (!ok) return;
+          const r = await act(() => api.call('deleteMember', { uid, confirmUid: uid, reason: ok.reason }), T('mem.deleted')); if (r) go('members');
+        }, 'danger'))));
+  }
+  load();
+}
+
+function create({ api, go }, el) {
+  const f = { loginId: h('input', { class: 'ax-input', maxlength: 20, autocapitalize: 'none', 'aria-label': 'ID' }), email: h('input', { class: 'ax-input', type: 'email', maxlength: 100, 'aria-label': T('mem.email') }), nickname: h('input', { class: 'ax-input', maxlength: 20, 'aria-label': T('mem.name') }),
+    status: sel([['active', T('mod.active')], ['review', T('mod.review')], ['restricted', T('mod.restricted')]], 'active', () => {}, T('mem.status')), mode: sel([['invite', T('mem.modeInvite')], ['temp', T('mem.modeTemp')]], 'invite', () => {}, T('mem.mode')) };
+  const err = h('p', { class: 'ax-form-err', role: 'alert', hidden: true });
+  el.append(h('div', { class: 'ax-pagehead' }, btn(`← ${T('nav.members')}`, () => go('members')), h('h2', { text: T('mem.create') })),
+    card(null, h('form', { class: 'ax-form grid2', onsubmit: async (e) => {
+      e.preventDefault(); err.hidden = true; const ok = await confirmDialog({ title: T('mem.create'), body: `${f.loginId.value} / ${f.email.value}`, reason: true }); if (!ok) return;
+      try {
+        const r = await api.call('createMember', { loginId: f.loginId.value.trim().toLowerCase(), email: f.email.value.trim(), nickname: f.nickname.value.trim(), status: f.status.value, mode: f.mode.value, reason: ok.reason });
+        if (r.tempPassword) await secretDialog(T('mem.tempPw'), T('mem.secretNote'), r.tempPassword); else if (r.resetLink) await secretDialog(T('mem.resetLink'), T('mem.secretNote'), r.resetLink);
+        go(`members/${r.uid}`);
+      } catch (ex) { err.hidden = false; err.textContent = errText(ex); }
+    } }, h('label', { class: 'ax-label' }, 'ID', f.loginId), h('label', { class: 'ax-label' }, T('mem.email'), f.email), h('label', { class: 'ax-label' }, T('mem.name'), f.nickname), h('label', { class: 'ax-label' }, T('mem.status'), f.status), h('label', { class: 'ax-label' }, T('mem.mode'), f.mode),
+    err, h('div', { class: 'ax-row end full' }, h('button', { type: 'submit', class: 'ax-btn primary', text: T('mem.create') }))), h('p', { class: 'ax-muted', text: T('mem.createNote') })));
+}

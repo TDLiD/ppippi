@@ -1,11 +1,14 @@
-// ⚠ 미배포·미검증 스캐폴드. Blaze 요금제 + `firebase deploy --only functions` 후 스테이징 프로젝트에서 Emulator 로 먼저 검증할 것.
-// 목적: 클라이언트 규칙으로는 지울 수 없는 데이터(채팅/메시지/상대방 인덱스/보낸 친구요청)까지 포함한 '완전 계정 삭제'와, 만료된 위치 정리.
+// ⚠ 미배포·미검증. Blaze 요금제 + `firebase deploy --only functions` 후 스테이징 프로젝트에서 Emulator 로 먼저 검증할 것.
+// v5.0.0: 관리자 센터(adminSignIn/adminChangePassword/adminApi — admin.js)와 통계/만료 스케줄러 추가. 완전 삭제 로직은 lib/admin-core.js eraseMember 하나로 통일.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onValueCreated } = require('firebase-functions/v2/database');
 const admin = require('firebase-admin');
 admin.initializeApp();
 const db = admin.database();
+const adminApi = require('./admin');
+Object.assign(exports, { adminSignIn: adminApi.adminSignIn, adminChangePassword: adminApi.adminChangePassword, adminApi: adminApi.adminApi, adminRecover: adminApi.adminRecover });
+const core = adminApi._core;
 
 exports.deleteAccount = onCall({ enforceAppCheck: false /* App Check 설정 후 true */ }, async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'login required');
@@ -14,31 +17,14 @@ exports.deleteAccount = onCall({ enforceAppCheck: false /* App Check 설정 후 
   const provider = req.auth.token.firebase?.sign_in_provider;
   if (provider !== 'anonymous' && Date.now() / 1000 - req.auth.token.auth_time > 300) throw new HttpsError('failed-precondition', 'REAUTH_REQUIRED');
 
-  const updates = {};
-  const [profile, friends, chats] = await Promise.all([
-    db.ref(`users/${uid}`).get(), db.ref(`friends/${uid}`).get(), db.ref(`userChats/${uid}`).get(),
-  ]);
-  const username = profile.val()?.u;
-  if (username) updates[`usernames/${username}`] = null;
-  for (const f of Object.keys(friends.val() || {})) { updates[`friends/${f}/${uid}`] = null; updates[`shares/${f}/${uid}`] = null; updates[`shares/${uid}/${f}`] = null; }
-  for (const [chatId, c] of Object.entries(chats.val() || {})) {
-    updates[`chats/${chatId}`] = null; updates[`messages/${chatId}`] = null;
-    if (c.w) updates[`userChats/${c.w}/${chatId}`] = null;
-  }
-  // 내가 보낸 친구요청/인사: 받는 사람 기준 키라 전체 스캔이 필요(소규모 전용 — 규모가 커지면 역인덱스 노드를 추가할 것)
-  const reqs = await db.ref('friendRequests').get();
-  reqs.forEach((to) => { if (to.hasChild(uid)) updates[`friendRequests/${to.key}/${uid}`] = null; });
-  const waves = await db.ref('waves').get();
-  waves.forEach((to) => { if (to.hasChild(uid)) updates[`waves/${to.key}/${uid}`] = null; });
-  for (const n of ['users', 'locations', 'waves', 'blocks', 'friends', 'friendRequests', 'shareState', 'shares', 'userChats']) updates[`${n}/${uid}`] = null;
-  await db.ref().update(updates);
-  await db.ref(`auditLog/deletions/${uid}`).set({ at: admin.database.ServerValue.TIMESTAMP }); // 감사 기록(개인정보 없음). 규칙상 클라이언트 접근 불가여야 함
-  await admin.auth().deleteUser(uid);
+  if (req.auth.token.admin === true) throw new HttpsError('failed-precondition', 'ADMIN_USE_ADMIN_CONSOLE'); // 관리자 계정은 관리자 센터에서만 회수/삭제
+  await core.eraseMember(uid); // 사용자 DB 전체 + Auth 삭제(멱등). 규칙으로 못 지우는 상대 키 노드 포함
+  await db.ref(`auditLog/deletions/${uid}`).set({ at: admin.database.ServerValue.TIMESTAMP }); // 개인정보 없는 삭제 기록
   return { ok: true };
 });
 
 // 5분마다: 30분 이상 갱신 없는 발견용 위치와 만료된 정밀 공유 노드를 삭제(클라이언트 onDisconnect 가 실패한 경우의 안전망)
-exports.expireLocations = onSchedule('every 5 minutes', async () => {
+exports.expireLocations = onSchedule({ schedule: "every 5 minutes", region: "asia-southeast1" }, async () => {
   const cutoff = Date.now() - 30 * 60 * 1000;
   const locs = await db.ref('locations').get();
   const updates = {};
@@ -54,14 +40,17 @@ exports.expireLocations = onSchedule('every 5 minutes', async () => {
 //  5명 이상 → moderation/{uid}.state='suspended': 위와 동일 + 앱에서 새 인사/친구요청 불가(클라이언트 규칙 연동은 운영 단계에서 추가)
 exports.onReportIndexed = onValueCreated({ ref: '/reportIdx/{target}/{by}', region: 'asia-southeast1' }, async (event) => {
   const target = event.params.target;
-  const snap = await db.ref(`reportIdx/${target}`).get();
-  const dayAgo = Date.now() - 24 * 3600 * 1000;
-  let n = 0;
+  const [snap, cfg, cur] = await Promise.all([db.ref(`reportIdx/${target}`).get(), db.ref('settings/private').get(), db.ref(`moderation/${target}`).get()]);
+  const thReview = cfg.val()?.reportReview ?? 3; const thSuspend = cfg.val()?.reportSuspend ?? 5;
+  const dayAgo = Date.now() - 24 * 3600 * 1000; let n = 0;
   snap.forEach((c) => { if (Number(c.val()) > dayAgo) n += 1; });
-  if (n < 3) return;
-  const state = n >= 5 ? 'suspended' : 'review';
-  await db.ref(`moderation/${target}`).set({ state, n, t: admin.database.ServerValue.TIMESTAMP });
+  if (n < thReview) return;
+  if ((await db.ref(`adminRoster/${target}`).get()).exists()) return; // 관리자는 자동 제재 대상 아님
+  const state = n >= thSuspend ? 'suspended' : 'review';
+  const prev = cur.val()?.state; if (prev === 'banned' || prev === 'suspended' || (prev === 'review' && state === 'review')) return; // 더 강한/수동 제재를 덮어쓰지 않음
+  await db.ref(`moderation/${target}`).set({ state, n, by: 'system', rs: `auto: ${n} reports/24h`, t: admin.database.ServerValue.TIMESTAMP });
   await db.ref().update({ [`locations/${target}`]: null, [`online/${target}`]: null });
+  await core.audit({ uid: 'system', id: 'system' }, { a: `moderation.${state}`, tg: target, rs: `auto: ${n} reports/24h` });
 });
 
 // ───── v3.15.0 푸시 알림 스캐폴드 (⚠ 미배포·미검증) ─────
@@ -86,4 +75,24 @@ exports.pushOnMessage = onValueWritten({ ref: '/userChats/{uid}/{chatId}', regio
 });
 exports.pushOnWave = onValueCreated({ ref: '/waves/{to}/{from}', region: 'asia-southeast1' }, async (event) => {
   await pushTo(event.params.to, 'ppippi', 'Someone said hi 👋', '#/friends', `ppippi-w-${event.params.from}`);
+});
+
+// ───── v5.0.0 통계 카운터 · 스케줄러 (⚠ 미배포·미검증) ─────
+const dk = () => new Date().toISOString().slice(0, 10);
+const bump = (field) => db.ref(`statsDaily/${dk()}/${field}`).transaction((v) => (v || 0) + 1);
+exports.statOnMessage = onValueCreated({ ref: '/messages/{chatId}/{mid}', region: 'asia-southeast1' }, () => bump('msgs'));
+exports.statOnReport = onValueCreated({ ref: '/reports/{id}', region: 'asia-southeast1' }, () => bump('reports'));
+exports.statOnWave = onValueCreated({ ref: '/waves/{to}/{from}', region: 'asia-southeast1' }, () => bump('waves'));
+
+// 15분마다: 기간 제재 만료 해제
+exports.expireModeration = onSchedule({ schedule: 'every 15 minutes', region: 'asia-southeast1' }, async () => {
+  const snap = await db.ref('moderation').orderByChild('exp').endAt(Date.now()).get(); const upd = {}; let n = 0;
+  snap.forEach((c) => { if (c.val()?.exp) { upd[`moderation/${c.key}`] = null; n += 1; } });
+  if (n) await db.ref().update(upd);
+  await db.ref('systemJobs/expireModeration').set({ t: Date.now(), ok: true, n });
+});
+// 매일: 요약 통계 갱신(대시보드 캐시)
+exports.snapshotStats = onSchedule({ schedule: 'every day 03:00', timeZone: 'Asia/Jakarta', region: 'asia-southeast1', memory: '512MiB', timeoutSeconds: 300 }, async () => {
+  try { await db.ref('stats/summary').set(await core.computeSummary()); await db.ref('systemJobs/snapshotStats').set({ t: Date.now(), ok: true }); }
+  catch (e) { await db.ref('systemJobs/snapshotStats').set({ t: Date.now(), ok: false, err: String(e.message).slice(0, 80) }); throw e; }
 });

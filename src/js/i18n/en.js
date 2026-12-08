@@ -987,4 +987,7 @@ export const en = {
   "emo.tabText": "Text",
   "emo.tabSticker": "Stickers",
   "emo.sticker": "Sticker",
+  "wel.slow": "The connection is slower than usual. Please wait a little longer.",
+  "notice.maint": "Under maintenance. Please try again shortly.",
+  "notice.update": "A newer version is required. Please reload.",
 };

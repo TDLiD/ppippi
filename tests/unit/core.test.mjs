@@ -146,7 +146,7 @@ test('버전: version.js / index.html / package.json / ?v= 캐시버스터가 �
 test('Rules JSON 이 유효하고 핵심 노드를 포함', () => {
   const rules = JSON.parse(read('firebase/database.rules.json')).rules;
   for (const k of ['users', 'locations', 'waves', 'blocks', 'chats', 'messages', 'userChats', 'reports']) assert.ok(rules[k], k);
-  assert.deepEqual(rules.locations['.indexOn'], ['g', 'cc']);
+  assert.deepEqual(rules.locations['.indexOn'], ['g', 'cc', 't']); // v5.0.0: 관리자 센터가 t 로 정렬 조회
   assert.deepEqual(rules.online['.indexOn'], ['cc', 't']);
   assert.equal(rules['.read'], false);
   assert.equal(rules['.write'], false);

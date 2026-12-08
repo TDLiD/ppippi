@@ -96,9 +96,11 @@ export function createGlobe(container) {
   let raf = 0, running = false, visible = true, t0 = performance.now(), last = t0;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+  let dprCap = (navigator.hardwareConcurrency || 4) <= 4 ? 1.5 : 2; // v4.1.0: 저사양 기기는 해상도를 낮춰 부하 감소
+  let slow = 0;
   const resize = () => {
     const r = container.getBoundingClientRect();
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(dprCap, window.devicePixelRatio || 1);
     W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     R = Math.min(W * 0.33, H * 0.35); cx = W / 2; cy = H * 0.47;
@@ -357,7 +359,9 @@ export function createGlobe(container) {
     raf = 0;
     if (!dragging && Math.abs(off) > 0.0005) off *= 0.96; else if (!dragging) off = 0;
     if (!dragging && Math.abs(velocity) > 0.0004) { off += velocity; velocity *= 0.94; }
-    draw(now);
+    const tw = performance.now(); draw(now);
+    // 그리는 데 오래(>24ms) 걸리는 기기는 해상도를 1배로 낮춘다(한 번만, 연속 20프레임 기준)
+    if (performance.now() - tw > 24) { if (++slow >= 20 && dprCap > 1) { dprCap = 1; slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
     if (running) raf = requestAnimationFrame(frame);
   }
   const start = () => { if (reduce || running || !visible || document.hidden) return; running = true; last = performance.now(); raf = requestAnimationFrame(frame); };

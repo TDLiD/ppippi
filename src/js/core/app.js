@@ -95,7 +95,7 @@ export async function startApp() {
     backend = await createBackend();
   } catch (e) {
     console.error('[app] backend init failed', e);
-    store.set({ phase: 'error', error: t('err.server') });
+    store.set({ phase: 'error', early: false, error: t('err.server') });
     return;
   }
   store.set({ backendKind: backend.kind });
@@ -226,14 +226,16 @@ export async function startApp() {
 
   backend.onAuth(async (user) => {
     if (session) leave();
+    save('authHint', user ? 'in' : 'out');
+    if (store.get().early) store.set({ early: false });
     if (!user) { store.set({ phase: 'signedOut', user: null, profile: null, account: null, isAdmin: false }); return; }
     store.set({ user });
     if (backend.isAdmin) backend.isAdmin().then((v) => { if (store.get().user?.uid === user.uid) store.set({ isAdmin: v === true }); }).catch(() => {});
     try {
-      let account = null;
-      if (user.email && backend.getAccount) { try { account = await backend.getAccount(user.uid); } catch { /* 계정 정보는 선택 */ } }
+      // v4.1.0: 계정 정보와 프로필을 동시에 읽는다(직렬 왕복 제거)
+      const accountP = user.email && backend.getAccount ? backend.getAccount(user.uid).catch(() => null) : Promise.resolve(null); // 계정 정보는 선택
+      const [account, profile] = await Promise.all([accountP, backend.getMyProfile(user.uid)]);
       store.set({ account });
-      const profile = await backend.getMyProfile(user.uid);
       const pend = load('pendingCleanup', null);
       if (pend && pend.uid === user.uid) { // 이전 로그아웃에서 철회가 덜 끝났다면 재시도
         try { await backend.removeLocation(user.uid); remove('pendingCleanup'); setTimeout(() => sharing.stop().catch(() => {}), 3000); } catch (e) { console.warn('[cleanup] retry failed', e); } // 친구 목록 로드 후 공유 철회까지 재시도
@@ -564,11 +566,8 @@ export async function startApp() {
       store.set({ dailyTick: (s.dailyTick || 0) + 1 });
     },
     // ───── v3.16.0 운영자 ─────
-    async adminLoad() { if (!store.get().isAdmin) return null; return safe(() => backend.adminLoad(), t('err.generic')); },
-    async adminResolveReport(id, status) { return store.get().isAdmin && ['dismissed', 'actioned', 'reviewing'].includes(status) && await safe(() => backend.adminResolveReport(id, status, store.get().user.uid).then(() => true), t('err.generic')); },
-    async adminSetModeration(target, state) { return store.get().isAdmin && ['review', 'suspended', 'clear'].includes(state) && await safe(() => backend.adminSetModeration(target, state, store.get().user.uid).then(() => true), t('err.generic')); },
-    async adminPhoto(target, decision) { return store.get().isAdmin && ['approve', 'remove'].includes(decision) && await safe(() => backend.adminPhoto(target, decision, store.get().user.uid).then(() => true), t('err.generic')); },
     getPhoto: (uid) => backend.getPhoto(uid),
+    publicSettings: () => (backend?.getPublicSettings ? backend.getPublicSettings() : Promise.resolve({})),
     setSort(v) { if (!SORTS.includes(v)) return; store.set({ sort: v }); save('prefs', { ...load('prefs', {}), sort: v }); },
     refreshNearby: () => engine.refreshNow(),
     getMetrics: () => engine.metrics,

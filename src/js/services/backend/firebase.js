@@ -230,25 +230,11 @@ export async function createFirebaseBackend() {
     async callInboxClear(uid, chatId) { await D.remove(ref(`callInbox/${uid}/${chatId}`)); },
     /** 발신자가 통화 종료: 수신 알림·세션 기록 정리 */
     async callEnd(chatId, peerUid) { await Promise.all([D.remove(ref(`callInbox/${peerUid}/${chatId}`)).catch(() => {}), D.remove(ref(`calls/${chatId}`)).catch(() => {})]); },
-    // ───── v3.16.0 운영자(관리자 커스텀 클레임 auth.token.admin === true 필요. 규칙이 최종 방어선) ─────
+    // ───── 운영자 표시용(권한 판정은 서버/규칙) ─────
     async isAdmin() { try { return (await A.getIdTokenResult(auth.currentUser)).claims.admin === true; } catch { return false; } },
-    async adminLoad() {
-      const [rs, mod, rv, pq] = await Promise.all(['reports', 'moderation', 'reportReview', 'photoQueue'].map((n) => D.get(ref(n))));
-      const reports = []; rs.forEach((c) => { reports.push({ id: c.key, ...c.val() }); });
-      const photos = []; pq.forEach((c) => { photos.push({ uid: c.key, t: Number(c.val()?.t) || 0 }); });
-      return { reports: reports.sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 200), moderation: mod.val() || {}, reviews: rv.val() || {}, photos: photos.sort((a, b) => a.t - b.t) };
-    },
-    async adminResolveReport(id, status, adminUid) { await D.set(ref(`reportReview/${id}`), { s: status, by: adminUid, t: ts() }); },
-    /** state: 'review' | 'suspended' | 'clear'. 제한 시 근처/접속자 목록에서도 즉시 내린다 */
-    async adminSetModeration(target, state, adminUid) {
-      if (state === 'clear') { await D.remove(ref(`moderation/${target}`)); return; }
-      await D.update(root, { [`moderation/${target}`]: { state, by: adminUid, t: ts() }, [`locations/${target}`]: null, [`online/${target}`]: null });
-    },
-    /** decision: 'approve' | 'remove' */
-    async adminPhoto(target, decision, adminUid) {
-      if (decision === 'remove') await D.update(root, { [`photos/${target}`]: null, [`photoQueue/${target}`]: null, [`photoReview/${target}`]: { s: 'removed', by: adminUid, t: ts() } });
-      else await D.update(root, { [`photoQueue/${target}`]: null, [`photoReview/${target}`]: { s: 'ok', by: adminUid, t: ts() } });
-    },
+    /** 운영 공지/점검/최소 버전(settings/public — 누구나 읽기, 쓰기는 서버만) */
+    async getPublicSettings() { try { return (await D.get(ref('settings/public'))).val() || {}; } catch { return {}; } },
+    // v5.0.0: 신고 검토·제재·사진 검수 쓰기는 서버(Cloud Functions adminApi)만 수행한다 — 관리자 센터(src/js/ui/admin)가 호출. 이 백엔드는 클레임 표시만 한다.
     /** 사진 아바타: photos/{uid} = {d: JPEG data URI, t}. 없으면 '' */
     async getPhoto(uid) {
       const s = await D.get(ref(`photos/${uid}`));

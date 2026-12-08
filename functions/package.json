@@ -1,7 +1,18 @@
 {
   "name": "ppippi-functions",
   "private": true,
-  "engines": { "node": "20" },
+  "engines": {
+    "node": "20"
+  },
   "main": "index.js",
-  "dependencies": { "firebase-admin": "^12.0.0", "firebase-functions": "^5.0.0" }
+  "dependencies": {
+    "firebase-admin": "^12.0.0",
+    "firebase-functions": "^5.0.0"
+  },
+  "scripts": {
+    "provision-admin": "node scripts/provision-admin.js",
+    "provision-admin:dry": "node scripts/provision-admin.js --dry-run",
+    "erase-member": "node scripts/erase-member.js",
+    "admin-server": "node scripts/admin-server.js"
+  }
 }

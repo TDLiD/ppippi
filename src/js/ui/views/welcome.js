@@ -13,10 +13,14 @@ export function mount(root) {
   const s = store.get();
   let globe = null;
   let stopOrbit = null;
+  let slowTimer = 0;
   const wrap = h('section', { class: 'page welcome' });
 
   if (s.phase === 'boot') {
-    wrap.append(h('div', { class: 'center' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('p', { class: 'muted', text: t('common.loading') })));
+    const slow = h('p', { class: 'muted small', hidden: true, text: t('wel.slow') });
+    const retry = h('button', { class: 'btn btn-soft btn-sm', type: 'button', hidden: true, text: t('common.retry'), onclick: () => location.reload() });
+    wrap.append(h('div', { class: 'center' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('p', { class: 'muted', text: t('common.loading') }), slow, retry));
+    slowTimer = setTimeout(() => { slow.hidden = false; retry.hidden = false; }, 6000); // 6초 넘게 걸리면 안내 + 다시 시도
   } else if (s.phase === 'error') {
     wrap.append(
       h('div', { class: 'panel center' },
@@ -40,7 +44,7 @@ export function mount(root) {
       h('li', null, h('span', { 'aria-hidden': 'true', text: '👻' }), h('div', null, h('strong', { text: t('wel.f2t') }), h('small', { text: t('wel.f2d') }))),
       h('li', null, h('span', { 'aria-hidden': 'true', text: '🤝' }), h('div', null, h('strong', { text: t('wel.f3t') }), h('small', { text: t('wel.f3d') }))));
     // 홍보 카드 링: 지구본처럼 천천히 도는 3D 회전 갤러리(사진 2장 + 일러스트 6장). 마우스를 올리면 멈춘다
-    const photo = (src, w, hgt, alt) => h('img', { src, width: String(w), height: String(hgt), alt, loading: 'lazy', decoding: 'async' });
+    const photo = (src, w, hgt, alt) => h('img', { src, width: String(w), height: String(hgt), alt, loading: 'lazy', decoding: 'async', fetchpriority: 'low' });
     const CARDS = [
       { id: 'hero', media: photo('assets/img/ppippi-hero-720.webp', 720, 480, t('wel.imgAlt')) },
       { id: 'grid', art: PROMO_ART.grid }, { id: 'chat', art: PROMO_ART.chat },
@@ -221,5 +225,12 @@ export function mount(root) {
     } else go('home');
   }
   root.append(wrap);
-  return { unmount() { globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
+  // v4.1.0: 백엔드(Firebase SDK·로그인 상태) 준비 전에 화면부터 보여 주기 — 준비되는 순간 버튼을 켠다(화면은 다시 그리지 않음)
+  const authPanel = wrap.querySelector('.auth-panel');
+  let unsubEarly = null;
+  if (authPanel && s.early) {
+    authPanel.setAttribute('inert', ''); authPanel.dataset.wait = '1';
+    unsubEarly = store.subscribe(['early'], () => { if (!store.get().early) { authPanel.removeAttribute('inert'); delete authPanel.dataset.wait; unsubEarly?.(); unsubEarly = null; } });
+  }
+  return { unmount() { clearTimeout(slowTimer); unsubEarly?.();  globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
 }

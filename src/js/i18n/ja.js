@@ -987,4 +987,7 @@ export const ja = {
   "emo.tabText": "顔文字",
   "emo.tabSticker": "スタンプ",
   "emo.sticker": "スタンプ",
+  "wel.slow": "通信が通常より遅いです。もう少しお待ちください。",
+  "notice.maint": "メンテナンス中です。しばらくしてからお試しください。",
+  "notice.update": "新しいバージョンが必要です。再読み込みしてください。",
 };

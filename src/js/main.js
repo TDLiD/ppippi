@@ -18,173 +18,200 @@ import { t, getLang, setLang } from './i18n/index.js';
 import { load } from './utils/storage.js';
 import { initInstall } from './services/install.js';
 
-// 1) 버전 표시 (항상 상단에 보이는 topbar — 어떤 화면/상태에서도 유지)
-const verEl = $('#app-version');
-verEl.textContent = `v${VERSION}`;
-verEl.title = `${APP_NAME} v${VERSION} · build ${BUILD_DATE}`;
-document.title = `${APP_NAME} v${VERSION} · ${t('app.tagline')}`;
+// v5.0.0: 관리자 센터(#/admin*)는 일반 회원 앱(위치·접속·채팅 등)을 전혀 시작하지 않는 별도 앱으로 부팅한다.
+const isAdminHash = () => /^#\/admin(-login)?(\/|$|\?)/.test(location.hash);
+function bootMember() {
+  // 회원 앱에서 관리자 주소로 이동하면(예: 내 정보의 링크) 라우터보다 먼저 가로채 전체를 다시 불러와 관리자 앱으로 부팅한다(두 앱의 상태가 섞이지 않는다)
+  addEventListener('hashchange', (e) => { if (isAdminHash()) { e.stopImmediatePropagation(); location.reload(); } });
+  // 1) 버전 표시 (항상 상단에 보이는 topbar — 어떤 화면/상태에서도 유지)
+  const verEl = $('#app-version');
+  verEl.textContent = `v${VERSION}`;
+  verEl.title = `${APP_NAME} v${VERSION} · build ${BUILD_DATE}`;
+  document.title = `${APP_NAME} v${VERSION} · ${t('app.tagline')}`;
 
-const appEl = $('#app');
+  const appEl = $('#app');
 
-// 접속 기기 감지 → <html data-layout/data-input/data-orient/data-device>. 폭 기준(phone<700, tablet<1000, desktop)이라 폴더블/창 크기 변경에도 맞는다.
-const rootEl = document.documentElement;
-function detectDevice() {
-  const w = innerWidth;
-  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches;
-  const ua = navigator.userAgent || '';
-  rootEl.dataset.layout = w < 700 ? 'phone' : w < 1000 ? 'tablet' : 'desktop';
-  rootEl.dataset.input = touch ? 'touch' : 'mouse';
-  rootEl.dataset.orient = innerWidth >= innerHeight ? 'landscape' : 'portrait';
-  rootEl.dataset.device = /iPad|Tablet/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? 'tablet' : /Mobi|Android|iPhone|iPod/i.test(ua) ? (/Android/i.test(ua) && !/Mobile/i.test(ua) ? 'tablet' : 'phone') : 'desktop';
-}
-let devRaf = 0;
-const onResize = () => { cancelAnimationFrame(devRaf); devRaf = requestAnimationFrame(detectDevice); };
-detectDevice();
-addEventListener('resize', onResize);
-addEventListener('orientationchange', onResize);
-// 소프트 키보드: visualViewport 의 높이/위치를 CSS 변수로 전달 → 앱 프레임이 키보드 위 보이는 영역에 딱 맞춰짐.
-// iOS Safari 는 입력창에 포커스하면 레이아웃 뷰포트를 위로 밀어 올리므로(offsetTop>0) 높이뿐 아니라 위치도 따라가야 한다.
-if (window.visualViewport) {
-  const vv = window.visualViewport;
-  let kbRaf = 0;
-  const setVv = () => {
-    rootEl.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
-    rootEl.style.setProperty('--vvt', `${Math.max(0, Math.round(vv.offsetTop))}px`);
-    rootEl.classList.toggle('kb-open', window.innerHeight - vv.height > 120);
-  };
-  const sync = () => { cancelAnimationFrame(kbRaf); kbRaf = requestAnimationFrame(setVv); };
-  vv.addEventListener('resize', sync);
-  vv.addEventListener('scroll', sync);
-  // 문서 자체가 스크롤되어 있으면 되돌린다(키보드 열림 중 iOS 가 페이지를 밀어 올림)
-  addEventListener('scroll', () => { if (window.scrollY || window.scrollX) window.scrollTo(0, 0); }, { passive: true });
-  addEventListener('focusin', (e) => {
-    if (!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
-    for (const ms of [0, 120, 320, 600]) setTimeout(() => { window.scrollTo(0, 0); setVv(); }, ms);
+  // 접속 기기 감지 → <html data-layout/data-input/data-orient/data-device>. 폭 기준(phone<700, tablet<1000, desktop)이라 폴더블/창 크기 변경에도 맞는다.
+  const rootEl = document.documentElement;
+  function detectDevice() {
+    const w = innerWidth;
+    const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches;
+    const ua = navigator.userAgent || '';
+    rootEl.dataset.layout = w < 700 ? 'phone' : w < 1000 ? 'tablet' : 'desktop';
+    rootEl.dataset.input = touch ? 'touch' : 'mouse';
+    rootEl.dataset.orient = innerWidth >= innerHeight ? 'landscape' : 'portrait';
+    rootEl.dataset.device = /iPad|Tablet/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? 'tablet' : /Mobi|Android|iPhone|iPod/i.test(ua) ? (/Android/i.test(ua) && !/Mobile/i.test(ua) ? 'tablet' : 'phone') : 'desktop';
+  }
+  let devRaf = 0;
+  const onResize = () => { cancelAnimationFrame(devRaf); devRaf = requestAnimationFrame(detectDevice); };
+  detectDevice();
+  addEventListener('resize', onResize);
+  addEventListener('orientationchange', onResize);
+  // 소프트 키보드: visualViewport 의 높이/위치를 CSS 변수로 전달 → 앱 프레임이 키보드 위 보이는 영역에 딱 맞춰짐.
+  // iOS Safari 는 입력창에 포커스하면 레이아웃 뷰포트를 위로 밀어 올리므로(offsetTop>0) 높이뿐 아니라 위치도 따라가야 한다.
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    let kbRaf = 0;
+    const setVv = () => {
+      rootEl.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+      rootEl.style.setProperty('--vvt', `${Math.max(0, Math.round(vv.offsetTop))}px`);
+      rootEl.classList.toggle('kb-open', window.innerHeight - vv.height > 120);
+    };
+    const sync = () => { cancelAnimationFrame(kbRaf); kbRaf = requestAnimationFrame(setVv); };
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+    // 문서 자체가 스크롤되어 있으면 되돌린다(키보드 열림 중 iOS 가 페이지를 밀어 올림)
+    addEventListener('scroll', () => { if (window.scrollY || window.scrollX) window.scrollTo(0, 0); }, { passive: true });
+    addEventListener('focusin', (e) => {
+      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
+      for (const ms of [0, 120, 320, 600]) setTimeout(() => { window.scrollTo(0, 0); setVv(); }, ms);
+    });
+    addEventListener('focusout', () => setTimeout(() => { window.scrollTo(0, 0); setVv(); }, 80));
+    setVv();
+  }
+
+  const tabbar = $('#tabbar');
+  const badge = $('#badge-inbox');
+  const badgeFriends = $('#badge-friends');
+  for (const k of ['map', 'friends', 'nearby', 'inbox', 'profile']) {
+    const key = { map: 'tab.map', friends: 'tab.friends', nearby: 'tab.discover', inbox: 'tab.messages', profile: 'tab.profile' }[k];
+    $(`#t-${k}`).textContent = t(key);
+  }
+  // index.html 고정 문구도 선택 언어로
+  document.title = t('html.title');
+  document.documentElement.lang = getLang();
+  $('meta[name="description"]')?.setAttribute('content', t('html.desc'));
+  $('.brand')?.setAttribute('aria-label', t('html.home'));
+  $('#net-status')?.setAttribute('title', t('html.online'));
+  $('#tabbar')?.setAttribute('aria-label', t('html.menu'));
+  // 상단 언어 전환(KO/EN). 그 외 언어(ja/zh)는 내 정보 > 언어에서 선택
+  const langBox = $('#lang-switch');
+  for (const [code, label] of [['ko', 'KO'], ['en', 'EN']]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label; b.dataset.lang = code;
+    b.setAttribute('aria-pressed', String(getLang() === code));
+    b.addEventListener('click', () => { if (getLang() !== code) setLang(code); });
+    langBox.append(b);
+  }
+  // 화면 모드(라이트/다크). 저장값이 없으면 시스템 설정을 따른다.
+  const theme = load('prefs', {}).theme;
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  applyDisplay(); // 큰 글씨 · 간단 모드
+  const netEl = $('#net-status');
+  const modeEl = $('#mode-pill');
+
+  // 2) 라우터 (로그인 전에 열린 딥링크는 기억해 두었다가 준비되면 그곳으로 이동)
+  let pendingPath = null;
+  const router = createRouter({
+    outlet: $('#view'),
+    routes,
+    guard(route) {
+      const { phase } = store.get();
+      if (phase !== 'ready' && !route.public) {
+        pendingPath ??= location.hash.replace(/^#/, '').split('?')[0] || null;
+        return '/welcome';
+      }
+      if (phase === 'ready' && route.path === '/welcome') {
+        const to = pendingPath || '/map';
+        pendingPath = null;
+        return to;
+      }
+      return null;
+    },
+    onChange(route) {
+      appEl.classList.toggle('is-fullscreen', Boolean(route.fullscreen));
+      for (const a of tabbar.querySelectorAll('a[data-tab]')) {
+        if (a.dataset.tab === route.tab) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      }
+      $('#view').focus({ preventScroll: true });
+    },
   });
-  addEventListener('focusout', () => setTimeout(() => { window.scrollTo(0, 0); setVv(); }, 80));
-  setVv();
+
+  // 3) 상태 → 크롬(상단/하단) 반영
+  function paintChrome(s) {
+    tabbar.hidden = s.phase !== 'ready';
+    badge.hidden = s.waves.length === 0;
+    badge.textContent = s.waves.length > 9 ? '9+' : String(s.waves.length);
+    badgeFriends.hidden = s.friendRequests.length === 0;
+    badgeFriends.textContent = s.friendRequests.length > 9 ? '9+' : String(s.friendRequests.length);
+    netEl.dataset.state = s.online ? 'on' : 'off';
+    netEl.title = s.online ? t('common.online') : t('common.offline');
+    modeEl.hidden = s.backendKind !== 'demo';
+  }
+  store.subscribe(['phase', 'waves', 'friendRequests', 'online', 'backendKind'], paintChrome);
+  paintChrome(store.get());
+  store.subscribe(['phase'], () => router.refresh());
+
+  // 3-1) 상단 '내 정보' 칩: 내 프로필 사진 + 이름 + 게스트/로그인 구분. 누르면 내 정보 탭으로 이동
+  const meChip = $('#me-chip');
+  let meSig = '';
+  function paintMe(s) {
+    const on = s.phase === 'ready' && s.user && s.profile;
+    meChip.hidden = !on;
+    if (!on) { meSig = ''; return; }
+    const guest = Boolean(s.user.anonymous);
+    const role = guest ? t('me.guest') : (s.account?.id ? `${t('me.member')} · ${s.account.id}` : t('me.member'));
+    const sig = [s.profile.e, s.profile.n, role, getLang(), s.user.uid].join('|');
+    if (sig === meSig) return; meSig = sig;
+    meChip.dataset.kind = guest ? 'guest' : 'member';
+    meChip.title = t('me.go'); meChip.setAttribute('aria-label', `${t('me.go')}: ${s.profile.n} (${role})`);
+    const txt = document.createElement('span'); txt.className = 'me-txt';
+    const nm = document.createElement('strong'); nm.className = 'person-name'; nm.textContent = s.profile.n;
+    const rl = document.createElement('small'); rl.textContent = role;
+    txt.append(nm, rl);
+    meChip.replaceChildren(avatarEl(s.profile.e, 'avatar sm', s.user.uid), txt);
+  }
+  store.subscribe(['phase', 'user', 'profile', 'account'], paintMe);
+  paintMe(store.get());
+
+  // 4) 전역 오류 → 토스트(폭주 방지) + 콘솔
+  let lastErrAt = 0;
+  function onGlobalError(e) {
+    console.error('[global]', e?.reason ?? e?.error ?? e);
+    if (Date.now() - lastErrAt > 5000) { lastErrAt = Date.now(); toast(t('app.error'), 'error'); }
+  }
+  addEventListener('error', onGlobalError);
+  addEventListener('unhandledrejection', onGlobalError);
+
+  // 4-1) 운영 공지/점검/최소 버전(관리자 전역 설정). 점검 중 쓰기 차단은 DB 규칙이 강제하고, 여기서는 안내만 한다.
+  const noticeEl = document.createElement('div'); noticeEl.className = 'app-notice'; noticeEl.hidden = true; noticeEl.setAttribute('role', 'status');
+  appEl.append(noticeEl);
+  const vNum = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0);
+  const older = (a, b) => { const x = vNum(a); const y = vNum(b); for (let i = 0; i < 3; i += 1) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+  async function refreshNotice() {
+    let s = {}; try { s = (await actions.publicSettings()) || {}; } catch { /* 설정을 못 읽어도 앱은 계속 동작 */ }
+    let text = ''; let lvl = 'info';
+    if (s.maint === true) { text = s.maintMsg || t('notice.maint'); lvl = 'warn'; }
+    else if (s.minV && older(VERSION, s.minV)) { text = t('notice.update'); lvl = 'warn'; }
+    else if (s.banner?.on === true && s.banner.text) { text = String(s.banner.text); lvl = s.banner.lvl === 'warn' ? 'warn' : 'info'; }
+    noticeEl.hidden = !text; noticeEl.textContent = text; noticeEl.dataset.lvl = lvl;
+  }
+  store.subscribe(['phase'], () => { if (store.get().phase === 'ready') refreshNotice(); });
+  setInterval(() => { if (!document.hidden && store.get().phase === 'ready') refreshNotice(); }, 5 * 60 * 1000);
+
+  // 5) 시작
+  initNotify();
+  initCallUi();
+  initAlertsUi();
+  initGuestGate();
+  initEffects();
+  // v4.1.0: 이전에 로그인한 기록이 없으면 Firebase 준비를 기다리지 않고 시작 화면을 바로 보여 준다(첫 방문 체감 속도).
+  // 로그인 기록이 있으면 기존처럼 로딩 → 결과 화면(깜빡임 방지).
+  if (load('authHint', null) !== 'in') store.set({ phase: 'signedOut', early: true });
+  router.start();
+  startApp();
+
+  // 6) ?debug → 성능 오버레이 (지연 로딩)
+  if (new URLSearchParams(location.search).has('debug')) import('./ui/debug.js').then((m) => m.mountDebug());
+
+  initInstall();
+  window.__ppippi = { version: VERSION, store, actions };
+
+  // PWA: 서비스 워커 등록(https 또는 localhost 에서만 동작). 버전이 바뀌면 새 캐시로 교체된다.
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    addEventListener('load', () => navigator.serviceWorker.register(`sw.js?v=${encodeURIComponent(VERSION)}`).catch((e) => console.warn('[sw] register failed', e)));
+  }
 }
-
-const tabbar = $('#tabbar');
-const badge = $('#badge-inbox');
-const badgeFriends = $('#badge-friends');
-for (const k of ['map', 'friends', 'nearby', 'inbox', 'profile']) {
-  const key = { map: 'tab.map', friends: 'tab.friends', nearby: 'tab.discover', inbox: 'tab.messages', profile: 'tab.profile' }[k];
-  $(`#t-${k}`).textContent = t(key);
-}
-// index.html 고정 문구도 선택 언어로
-document.title = t('html.title');
-document.documentElement.lang = getLang();
-$('meta[name="description"]')?.setAttribute('content', t('html.desc'));
-$('.brand')?.setAttribute('aria-label', t('html.home'));
-$('#net-status')?.setAttribute('title', t('html.online'));
-$('#tabbar')?.setAttribute('aria-label', t('html.menu'));
-// 상단 언어 전환(KO/EN). 그 외 언어(ja/zh)는 내 정보 > 언어에서 선택
-const langBox = $('#lang-switch');
-for (const [code, label] of [['ko', 'KO'], ['en', 'EN']]) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.textContent = label; b.dataset.lang = code;
-  b.setAttribute('aria-pressed', String(getLang() === code));
-  b.addEventListener('click', () => { if (getLang() !== code) setLang(code); });
-  langBox.append(b);
-}
-// 화면 모드(라이트/다크). 저장값이 없으면 시스템 설정을 따른다.
-const theme = load('prefs', {}).theme;
-if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
-applyDisplay(); // 큰 글씨 · 간단 모드
-const netEl = $('#net-status');
-const modeEl = $('#mode-pill');
-
-// 2) 라우터 (로그인 전에 열린 딥링크는 기억해 두었다가 준비되면 그곳으로 이동)
-let pendingPath = null;
-const router = createRouter({
-  outlet: $('#view'),
-  routes,
-  guard(route) {
-    const { phase } = store.get();
-    if (phase !== 'ready' && !route.public) {
-      pendingPath ??= location.hash.replace(/^#/, '').split('?')[0] || null;
-      return '/welcome';
-    }
-    if (phase === 'ready' && route.path === '/welcome') {
-      const to = pendingPath || '/map';
-      pendingPath = null;
-      return to;
-    }
-    return null;
-  },
-  onChange(route) {
-    appEl.classList.toggle('is-fullscreen', Boolean(route.fullscreen));
-    for (const a of tabbar.querySelectorAll('a[data-tab]')) {
-      if (a.dataset.tab === route.tab) a.setAttribute('aria-current', 'page');
-      else a.removeAttribute('aria-current');
-    }
-    $('#view').focus({ preventScroll: true });
-  },
-});
-
-// 3) 상태 → 크롬(상단/하단) 반영
-function paintChrome(s) {
-  tabbar.hidden = s.phase !== 'ready';
-  badge.hidden = s.waves.length === 0;
-  badge.textContent = s.waves.length > 9 ? '9+' : String(s.waves.length);
-  badgeFriends.hidden = s.friendRequests.length === 0;
-  badgeFriends.textContent = s.friendRequests.length > 9 ? '9+' : String(s.friendRequests.length);
-  netEl.dataset.state = s.online ? 'on' : 'off';
-  netEl.title = s.online ? t('common.online') : t('common.offline');
-  modeEl.hidden = s.backendKind !== 'demo';
-}
-store.subscribe(['phase', 'waves', 'friendRequests', 'online', 'backendKind'], paintChrome);
-paintChrome(store.get());
-store.subscribe(['phase'], () => router.refresh());
-
-// 3-1) 상단 '내 정보' 칩: 내 프로필 사진 + 이름 + 게스트/로그인 구분. 누르면 내 정보 탭으로 이동
-const meChip = $('#me-chip');
-let meSig = '';
-function paintMe(s) {
-  const on = s.phase === 'ready' && s.user && s.profile;
-  meChip.hidden = !on;
-  if (!on) { meSig = ''; return; }
-  const guest = Boolean(s.user.anonymous);
-  const role = guest ? t('me.guest') : (s.account?.id ? `${t('me.member')} · ${s.account.id}` : t('me.member'));
-  const sig = [s.profile.e, s.profile.n, role, getLang(), s.user.uid].join('|');
-  if (sig === meSig) return; meSig = sig;
-  meChip.dataset.kind = guest ? 'guest' : 'member';
-  meChip.title = t('me.go'); meChip.setAttribute('aria-label', `${t('me.go')}: ${s.profile.n} (${role})`);
-  const txt = document.createElement('span'); txt.className = 'me-txt';
-  const nm = document.createElement('strong'); nm.className = 'person-name'; nm.textContent = s.profile.n;
-  const rl = document.createElement('small'); rl.textContent = role;
-  txt.append(nm, rl);
-  meChip.replaceChildren(avatarEl(s.profile.e, 'avatar sm', s.user.uid), txt);
-}
-store.subscribe(['phase', 'user', 'profile', 'account'], paintMe);
-paintMe(store.get());
-
-// 4) 전역 오류 → 토스트(폭주 방지) + 콘솔
-let lastErrAt = 0;
-function onGlobalError(e) {
-  console.error('[global]', e?.reason ?? e?.error ?? e);
-  if (Date.now() - lastErrAt > 5000) { lastErrAt = Date.now(); toast(t('app.error'), 'error'); }
-}
-addEventListener('error', onGlobalError);
-addEventListener('unhandledrejection', onGlobalError);
-
-// 5) 시작
-initNotify();
-initCallUi();
-initAlertsUi();
-initGuestGate();
-initEffects();
-router.start();
-startApp();
-
-// 6) ?debug → 성능 오버레이 (지연 로딩)
-if (new URLSearchParams(location.search).has('debug')) import('./ui/debug.js').then((m) => m.mountDebug());
-
-initInstall();
-window.__ppippi = { version: VERSION, store, actions };
-
-// PWA: 서비스 워커 등록(https 또는 localhost 에서만 동작). 버전이 바뀌면 새 캐시로 교체된다.
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  addEventListener('load', () => navigator.serviceWorker.register(`sw.js?v=${encodeURIComponent(VERSION)}`).catch((e) => console.warn('[sw] register failed', e)));
-}
+if (isAdminHash()) import('./ui/admin/boot.js').then((m) => m.bootAdmin()).catch((e) => { console.error('[admin] boot failed', e); document.body.textContent = 'Admin failed to load.'; });
+else bootMember();

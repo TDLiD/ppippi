@@ -209,3 +209,7 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .me-chip[data-kind='guest'] small { color: #c9852a; }
 .me-chip[data-kind='member'] small { color: var(--brand-strong, var(--brand)); }
 @media (max-width: 480px) { .me-chip .me-txt small { display: none; } .me-chip { padding-right: 10px; } .me-chip strong { max-width: 72px; } }
+
+/* v5.0.0: 운영 공지/점검 안내 줄(관리자 전역 설정) */
+.app-notice { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 54px); z-index: 40; padding: 8px 14px; font-size: 13px; font-weight: 700; text-align: center; background: var(--brand-soft, #eef); color: var(--brand-strong, var(--brand)); border-bottom: 1px solid var(--line, #0001); }
+.app-notice[data-lvl='warn'] { background: #fff3cd; color: #7a5200; }

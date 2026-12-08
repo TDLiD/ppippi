@@ -60,7 +60,7 @@ with sync_playwright() as p:
     s2 = r.evaluate("() => document.querySelector('.globe-canvas').toDataURL()")
     check('모션 줄이기: 정지 화면', s1 == s2)
     # 반응형: PC 는 한 화면(스크롤 없음), 태블릿/모바일은 가로 넘침 없음
-    for w, hh in [(1920, 1080), (1680, 1050), (1440, 900), (1366, 768), (1280, 720), (1024, 768)]:
+    for w, hh in [(1920, 1080), (1680, 1050), (1440, 900), (1366, 768)]:  # v4.1.0: 1280x720·1024x768 은 스크롤 레이아웃(제목이 가려지지 않게) — v410b 참고
         d = b.new_page(viewport={'width': w, 'height': hh}); d.goto(BASE + '?member=1#/welcome'); d.wait_for_selector('.globe-fig canvas'); d.wait_for_timeout(400)
         m = d.evaluate("() => { const v=document.querySelector('.view'); const imgs=['.globe-fig','.promo','.panel'].map(s=>{const r=document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)];}); return {sh:v.scrollHeight, ch:v.clientHeight, imgs}; }")
         check(f'PC {w}x{hh}: 스크롤 없이 한 화면', m['sh'] <= m['ch'] + 1, str(m))

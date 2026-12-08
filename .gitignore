@@ -1,4 +1,14 @@
-﻿node_modules/
-tests/e2e/out/
-.env
+node_modules/
+.firebase/
+.firebaserc
 *.log
+.DS_Store
+Thumbs.db
+tests/e2e/out/
+
+# v5.0.0: 서버 비밀/환경 파일은 저장소에 올리지 않는다
+functions/.env
+functions/.env.*
+functions/.secret.local
+*serviceAccount*.json
+*-firebase-adminsdk-*.json

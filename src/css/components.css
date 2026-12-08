@@ -338,3 +338,6 @@
 .sticker-bubble .sticker { width: 118px; min-width: 0; }
 .sticker-bubble .sticker-em { font-size: 48px; }
 .sticker-bubble .sticker-cap { font-size: 13px; }
+
+/* v4.1.0: 태블릿 이상에서는 첫 마디 추천 칩을 줄바꿈해 모두 보이게(폰은 가로 스크롤 유지) */
+@media (min-width: 640px) { .icebreakers { flex-wrap: wrap; overflow-x: visible; } }

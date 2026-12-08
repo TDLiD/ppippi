@@ -987,4 +987,7 @@ export const ko = {
   "emo.tabText": "텍스트 이모티콘",
   "emo.tabSticker": "스티커",
   "emo.sticker": "스티커",
+  "wel.slow": "연결이 평소보다 느려요. 조금만 더 기다려 주세요.",
+  "notice.maint": "점검 중이에요. 잠시 후 다시 이용해 주세요.",
+  "notice.update": "새 버전이 필요해요. 새로고침해 주세요.",
 };
