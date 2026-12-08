@@ -98,9 +98,11 @@ body:has(.page.welcome)::before {
 .welcome .globe-fig figcaption strong { font-size: clamp(14px, 2.1vh, 18px); font-weight: 900; letter-spacing: -0.02em; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 8px rgb(0 0 0 / 70%)); }
 .welcome .globe-fig figcaption small { color: rgb(255 255 255 / 76%); font-size: clamp(11px, 1.55vh, 13px); text-shadow: 0 1px 8px rgb(0 0 0 / 80%); }
 /* 네온 간판 */
-.neon { position: absolute; z-index: 3; top: 1%; left: 50%; display: flex; align-items: center; gap: 0.35em; transform: translateX(-50%) translateZ(50px); pointer-events: none; white-space: nowrap;
-  font: italic 900 clamp(20px, 3.6vh, 34px)/1 'Segoe Script', 'Brush Script MT', 'Apple Chancery', 'Snell Roundhand', cursive; color: #ffe9f1;
+.neon { position: absolute; z-index: 3; top: 1%; left: 50%; display: flex; flex-direction: column; align-items: center; gap: 0.2em; transform: translateX(-50%) translateZ(50px); pointer-events: none; white-space: nowrap; text-align: center;
+  font: 800 clamp(14px, 2.5vh, 22px)/1.2 'Jua', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; color: #ffe9f1;
   text-shadow: 0 0 4px #fff, 0 0 10px #ff5fa0, 0 0 22px #ff2d7f, 0 0 42px #ff2d7f; animation: flicker 5.5s infinite; }
+.neon-l2 { display: inline-flex; align-items: center; gap: 0.3em; }
+.neon-word { height: 2.1em; width: auto; display: block; filter: drop-shadow(0 0 6px rgb(255 61 127 / 55%)); }
 .neon i { font-style: normal; color: #d9f3ff; text-shadow: 0 0 4px #fff, 0 0 10px #5fd0ff, 0 0 24px #2bb5ff, 0 0 44px #2bb5ff; font-size: 0.8em; }
 @keyframes flicker { 0%, 18%, 22%, 62%, 66%, 100% { opacity: 1; } 20%, 64% { opacity: 0.62; } 21%, 65% { opacity: 0.9; } }
 /* ───────── 로그인 카드: 금테 유리 ───────── */

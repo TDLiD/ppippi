@@ -65,7 +65,9 @@ export function mount(root) {
     const promo = h('section', { class: 'promo', 'aria-label': t('promo.title') }, h('div', { class: 'ring-stage' }, ringEl));
     // 중앙: 회전하는 3D 지구본(나라마다 깜빡이는 핀) + 네온 간판 + 레트로 소품(LP 판, 카세트 — 직접 그린 SVG)
     const globeFig = h('figure', { class: 'globe-fig', role: 'img', 'aria-label': t('wel.globeAlt') },
-      h('div', { class: 'neon', 'aria-hidden': 'true' }, h('span', { text: "'70s" }), h('i', { text: '♥' }), h('span', { text: "'80s" })),
+      h('div', { class: 'neon', role: 'img', 'aria-label': t('wel.neonAlt') },
+        h('span', { class: 'neon-l1', text: t('wel.neon1') }),
+        h('span', { class: 'neon-l2' }, ...t('wel.neon2').split('{img}').flatMap((part, i) => (i ? [h('img', { class: 'neon-word', src: 'assets/img/ppippi-word-120.webp', srcset: 'assets/img/ppippi-word-120.webp 1x, assets/img/ppippi-word-240.webp 2x', width: 61, height: 30, alt: '', decoding: 'async' }), part] : [part])).filter(Boolean))),
       h('figcaption', null, h('strong', { text: t('wel.globeTitle') }), h('small', { text: t('wel.globeSub') })));
     // 열 래퍼(.wl): 모바일/태블릿에서는 display: contents 로 사라지고 grid-area 로 배치, PC 에서는 3열(소개 | 지구본 | 로그인)
     wrap.append(h('div', { class: 'wl wl-a' }, heroBlock, features), panel, h('div', { class: 'wl wl-b' }, globeFig), promo);
