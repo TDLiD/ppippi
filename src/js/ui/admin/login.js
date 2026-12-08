@@ -13,9 +13,12 @@ export function mountLogin(root, api, { step = 'login', denied = false, onDenied
   root.replaceChildren(wrap);
   const brand = () => h('div', { class: 'ax-brand' }, h('div', { class: 'ax-logo', 'aria-hidden': 'true', text: 'P' }), h('div', null, h('h1', { text: 'PPIPPI ADMIN' }), h('p', { class: 'ax-muted', text: T('login.sub') })), api.mode === 'demo' && h('span', { class: 'ax-badge warn', text: 'DEMO' }));
   let busy = false;
+  const direct = api.transport === 'browser'; // 서버 없는 브라우저 직접 모드: ID 대신 관리자 이메일로 로그인
+  const idLabel = () => T(direct ? 'login.email' : 'login.id');
+  const idAttrs = () => (direct ? { type: 'email', maxlength: 120, inputmode: 'email' } : { maxlength: 20 });
 
   function login() {
-    const id = h('input', { class: 'ax-input', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true, 'aria-label': T('login.id'), maxlength: 20 });
+    const id = h('input', { class: 'ax-input', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true, 'aria-label': idLabel(), ...idAttrs() });
     const pw = h('input', { class: 'ax-input', name: 'password', type: 'password', autocomplete: 'current-password', required: true, 'aria-label': T('login.pw'), maxlength: 200 });
     const eye = h('button', { type: 'button', class: 'ax-eye', 'aria-label': T('login.show'), 'aria-pressed': 'false', onclick: () => { const on = pw.type === 'password'; pw.type = on ? 'text' : 'password'; eye.setAttribute('aria-pressed', String(on)); eye.textContent = on ? '🙈' : '👁'; }, text: '👁' });
     const err = h('p', { class: 'ax-form-err', role: 'alert', hidden: !denied, text: denied ? T('login.denied') : '' });
@@ -26,22 +29,26 @@ export function mountLogin(root, api, { step = 'login', denied = false, onDenied
       try { await api.signIn(id.value.trim().toLowerCase(), pw.value); pw.value = ''; }
       catch (ex) { err.hidden = false; err.textContent = errText(ex); pw.value = ''; pw.focus(); }
       finally { busy = false; go.disabled = false; go.textContent = T('login.submit'); }
-    } }, h('label', { class: 'ax-label' }, T('login.id'), id), h('label', { class: 'ax-label' }, T('login.pw'), h('span', { class: 'ax-pwrow' }, pw, eye)), err, go,
+    } }, h('label', { class: 'ax-label' }, idLabel(), id), h('label', { class: 'ax-label' }, T('login.pw'), h('span', { class: 'ax-pwrow' }, pw, eye)), err, go,
     h('button', { type: 'button', class: 'ax-link', onclick: () => { panel = 'recover'; paint(); }, text: T('login.forgot') }));
     box.replaceChildren(...[brand(), form, api.mode === 'demo' && h('p', { class: 'ax-hint', text: `DEMO — ${api._demoHint}` }), h('p', { class: 'ax-fine', text: T('login.fine') })].filter(Boolean));
     if (denied) onDenied?.();
     id.focus();
   }
   function recover() {
-    const id = h('input', { class: 'ax-input', autocomplete: 'username', autocapitalize: 'none', maxlength: 20, 'aria-label': T('login.id') });
+    const id = h('input', { class: 'ax-input', autocomplete: 'username', autocapitalize: 'none', 'aria-label': idLabel(), ...idAttrs() });
     const msg = h('p', { class: 'ax-ok', role: 'status', hidden: true, text: T('login.recoverDone') });
     box.replaceChildren(brand(), h('h2', { class: 'ax-h2', text: T('login.forgot') }), h('p', { class: 'ax-muted', text: T('login.recoverNote') }),
       h('form', { class: 'ax-form', onsubmit: async (e) => { e.preventDefault(); if (!id.value.trim()) return; await api.recover(id.value.trim().toLowerCase()); msg.hidden = false; } },
-        h('label', { class: 'ax-label' }, T('login.id'), id), msg, h('button', { type: 'submit', class: 'ax-btn primary block', text: T('login.recoverSend') })),
+        h('label', { class: 'ax-label' }, idLabel(), id), msg, h('button', { type: 'submit', class: 'ax-btn primary block', text: T('login.recoverSend') })),
       h('button', { type: 'button', class: 'ax-link', onclick: () => { panel = 'login'; paint(); }, text: `← ${T('login.back')}` }));
     id.focus();
   }
   function change() {
+    if (direct) { // 브라우저 모드: mustChange 클레임은 Admin SDK 로만 해제할 수 있다 → PC 스크립트 안내
+      box.replaceChildren(brand(), h('h2', { class: 'ax-h2', text: T('chpw.title') }), h('p', { class: 'ax-muted', text: T('chpw.pcNote') }), h('pre', { class: 'ax-code', text: 'cd functions\nnpm run set-admin-password' }),
+        h('button', { type: 'button', class: 'ax-btn block', onclick: () => api.signOut(), text: T('shell.logout') })); return;
+    }
     const a = h('input', { class: 'ax-input', type: 'password', autocomplete: 'new-password', maxlength: 200, 'aria-label': T('chpw.new') });
     const b = h('input', { class: 'ax-input', type: 'password', autocomplete: 'new-password', maxlength: 200, 'aria-label': T('chpw.confirm') });
     const list = h('ul', { class: 'ax-rules' }); const err = h('p', { class: 'ax-form-err', role: 'alert', hidden: true });

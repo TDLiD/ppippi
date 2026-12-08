@@ -27,6 +27,8 @@ const WRITE_ACTIONS = new Set(['updateMember', 'createMember', 'deleteMember', '
   'reportAction', 'photoAction', 'sendNotification', 'setSettings', 'manageAdmin']);
 const SENSITIVE_READS = new Set(['getMember', 'listChats', 'audit']); // 읽기라도 감사 기록
 const RATE = { read: [120, 60000], write: [30, 60000], heavy: [8, 60000] };
+// 브라우저 직접 모드(Admin SDK 없음)에서 실행할 수 없는 동작 — 일부만 실행되어 DB/Auth 가 어긋나는 것을 막기 위해 통째로 거부한다.
+const SERVER_ONLY = new Set(['createMember', 'deleteMember', 'accountAction', 'manageAdmin', 'sendNotification']);
 const HEAVY = new Set(['deleteMember', 'createMember', 'sendNotification', 'setSettings', 'manageAdmin']);
 
 const MOD_STATES = ['review', 'restricted', 'suspended', 'banned'];
@@ -618,7 +620,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     const summary = { at: t, measured: {}, estimated: {} };
     // Auth 메타데이터: 게스트/정지/가입 추이/활동(최근 로그인 갱신 기준) — 최대 20,000계정까지 집계(그 이상이면 truncated 표시)
     let token; let seen = 0; const reg = {}; const guestReg = {}; let guests = 0; let disabled = 0; let dau = 0; let wau = 0; let mau = 0; let admins = 0;
-    do {
+    try { do {
       const page = await auth.listUsers(1000, token); token = page.pageToken;
       for (const u of page.users) {
         seen += 1; const created = Date.parse(u.metadata?.creationTime || '') || 0; const last = Date.parse(u.metadata?.lastRefreshTime || u.metadata?.lastSignInTime || '') || 0;
@@ -628,7 +630,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
         const dk = dayKey(created); if (t - created < 95 * dayMs) { (guest ? guestReg : reg)[dk] = ((guest ? guestReg : reg)[dk] || 0) + 1; }
         if (t - last < dayMs) dau += 1; if (t - last < 7 * dayMs) wau += 1; if (t - last < 30 * dayMs) mau += 1;
       }
-    } while (token && seen < 20000);
+    } while (token && seen < 20000); } catch (e) { if (e.code !== 'unavailable') throw e; summary.authUnavailable = true; } // 브라우저 직접 모드: Auth 집계 불가(0 으로 위장하지 않고 표시)
     summary.authTruncated = !!token;
     summary.measured = { accounts: seen - admins, guests, disabled, dau, wau, mau, admins };
     summary.regDaily = Object.fromEntries(Object.keys({ ...reg, ...guestReg }).sort().map((k) => [k, { m: reg[k] || 0, g: guestReg[k] || 0 }]));
@@ -716,7 +718,8 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     const roster = (await db.ref(`adminRoster/${uid}`).get()).val();
     if (!roster) fail('permission-denied', 'ADMIN_REVOKED');
     const ctx = { uid, role, id: roster.id || '' };
-    await rateLimit(uid, HEAVY.has(action) ? 'heavy' : WRITE_ACTIONS.has(action) ? 'write' : 'read');
+    if (config.browserMode && SERVER_ONLY.has(action)) fail('unavailable', 'SERVER_REQUIRED'); // 브라우저 모드: 서버(Admin SDK) 전용 동작
+    if (!config.browserMode) await rateLimit(uid, HEAVY.has(action) ? 'heavy' : WRITE_ACTIONS.has(action) ? 'write' : 'read'); // adminRate 는 클라이언트 접근 불가
     try {
       const out = await h(ctx, data || {});
       if (WRITE_ACTIONS.has(action) && out && out.audit) { await audit(ctx, { ...out.audit, ok: out.audit.ok !== false }); return out.result; }

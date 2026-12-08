@@ -1,6 +1,6 @@
 // 관리자 전용 백엔드 클라이언트. 일반 회원 앱과 별개의 Firebase 앱 인스턴스('ppippi-admin', 세션 저장소)를 쓴다.
 // 비밀번호 확인·권한 판정·모든 쓰기는 서버(Cloud Functions)가 한다. 이 파일에는 어떤 비밀값도 없다.
-import { firebaseConfig, isFirebaseConfigured, adminApiBase } from '../../config/firebase-config.js';
+import { firebaseConfig, isFirebaseConfigured, adminApiBase, adminMode } from '../../config/firebase-config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const REGION = 'asia-southeast1';
@@ -8,6 +8,7 @@ const REGION = 'asia-southeast1';
 export async function createApi() {
   const params = new URLSearchParams(location.search);
   if (params.has('demo') || !isFirebaseConfigured()) { const { createDemoApi } = await import('./demo-api.js'); return createDemoApi(); }
+  if (adminMode === 'browser') { const { createBrowserApi } = await import('./browser-api.js'); return createBrowserApi({ firebaseConfig }); } // 서버 없이 로그인만으로
   const [appMod, A, F] = await Promise.all([import(`${SDK}firebase-app.js`), import(`${SDK}firebase-auth.js`), adminApiBase ? null : import(`${SDK}firebase-functions.js`)]);
   const app = appMod.initializeApp(firebaseConfig, 'ppippi-admin');
   const auth = A.getAuth(app); const fns = F ? F.getFunctions(app, REGION) : null;

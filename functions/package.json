@@ -13,6 +13,8 @@
     "provision-admin": "node scripts/provision-admin.js",
     "provision-admin:dry": "node scripts/provision-admin.js --dry-run",
     "erase-member": "node scripts/erase-member.js",
-    "admin-server": "node scripts/admin-server.js"
+    "admin-server": "node scripts/admin-server.js",
+    "set-admin-password": "node scripts/set-admin-password.js",
+    "sync-core": "node scripts/sync-core.js"
   }
 }

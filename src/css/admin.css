@@ -90,3 +90,6 @@ textarea.ax-input{resize:vertical}select.ax-input{width:auto;min-width:0}
 @media (prefers-reduced-motion:reduce){.ax-skel-row,.ax-spin{animation:none}}
 
 .ax-toapp{display:inline-flex;align-items:center;gap:4px;text-decoration:none;white-space:nowrap;flex:none;padding:8px 12px;min-height:38px}@media (max-width:700px){.ax-toapp-t{display:none}}
+
+.ax-direct{margin:0;padding:6px 14px;font-size:12px;line-height:1.4;background:color-mix(in srgb,#f5a524 16%,transparent);color:inherit;border-bottom:1px solid color-mix(in srgb,#f5a524 40%,transparent)}
+.ax-code{margin:10px 0;padding:10px 12px;border-radius:8px;background:rgba(127,127,127,.15);font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;user-select:all}

@@ -9,11 +9,12 @@ const R = JSON.parse(readFileSync(root + 'firebase/database.rules.json', 'utf8')
 const ADM = 'auth != null && auth.token.admin === true && auth.token.mustChange !== true';
 function walk(dir, out = []) { for (const n of readdirSync(dir)) { if (['node_modules', '.git', 'out'].includes(n)) continue; const p = join(dir, n); statSync(p).isDirectory() ? walk(p, out) : out.push(p); } return out; }
 
-test('v5 규칙: 관리자 전용·서버 전용 노드는 클라이언트 쓰기 불가', () => {
-  for (const n of ['adminAudit', 'adminRoster', 'adminNotify', 'stats', 'statsDaily', 'systemLog', 'systemJobs']) { assert.equal(R[n]['.write'], false, `${n} write`); assert.equal(R[n]['.read'], ADM, `${n} read`); }
+test('v5 규칙: 서버 전용 노드는 클라이언트 쓰기 불가, 관리자 쓰기는 클레임+명단+역할 필요(v5.2 브라우저 직접 모드)', () => {
+  for (const n of ['adminRoster', 'adminNotify', 'statsDaily', 'systemJobs']) { assert.equal(R[n]['.write'], false, `${n} write`); assert.equal(R[n]['.read'], ADM, `${n} read`); }
+  for (const n of ['adminAudit', 'stats', 'systemLog']) { assert.equal(R[n]['.read'], ADM, `${n} read`); }
+  assert.equal(R.adminAudit['.write'], false); assert.equal(R.systemLog['.write'], false); // 노드 전체 쓰기 금지 — 새 항목($id)만 추가 가능
   for (const n of ['adminRate', 'adminLoginIds']) { assert.equal(R[n]['.read'], false, n); assert.equal(R[n]['.write'], false, n); }
-  assert.equal(R.settings['.write'], false); assert.equal(R.settings['.read'], ADM); assert.equal(R.settings.public['.read'], true); assert.equal(R.settings.public['.write'], false);
-  assert.equal(R.moderation.$uid['.write'], 'false'); assert.equal(R.reportReview.$id['.write'], 'false'); assert.equal(R.photoReview.$uid['.write'], 'false');
+  assert.match(R.settings['.write'], /role === 'super'/); assert.equal(R.settings['.read'], ADM); assert.equal(R.settings.public['.read'], true);
 });
 test('v5 규칙: 관리자 읽기는 모두 mustChange 통과 후에만', () => {
   const s = JSON.stringify(R);

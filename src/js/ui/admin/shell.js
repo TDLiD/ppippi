@@ -49,7 +49,7 @@ export function mountShell(root, api, sess) {
   const top = h('header', { class: 'ax-top' }, burger, crumbs, h('span', { class: 'sp' }), h('a', { class: 'ax-btn ax-toapp', href: '#/map', title: T('shell.toApp'), 'aria-label': T('shell.toApp') }, h('span', { 'aria-hidden': 'true', text: '↩' }), h('span', { class: 'ax-toapp-t', text: ` ${T('shell.toApp')}` })), search, api.mode === 'demo' && h('span', { class: 'ax-badge warn', title: 'DEMO', text: 'DEMO' }), bell, theme, lang, prof);
   const shell = h('div', { class: 'ax-shell' }, h('div', { class: 'ax-scrim', onclick: () => shell.classList.remove('nav-open') }),
     h('aside', { class: 'ax-sidewrap' }, h('div', { class: 'ax-side-head' }, h('div', { class: 'ax-logo', text: 'P', 'aria-hidden': 'true' }), h('strong', { text: 'PPIPPI ADMIN' }), collapse), side, h('div', { class: 'ax-side-foot', text: `v${VERSION}` })),
-    h('div', { class: 'ax-content' }, top, h('div', { class: 'ax-popbox' }, pop, pmenu), main));
+    h('div', { class: 'ax-content' }, top, api.transport === 'browser' && h('p', { class: 'ax-direct', role: 'note', text: T('shell.direct') }), h('div', { class: 'ax-popbox' }, pop, pmenu), main));
   try { root.dataset.theme = localStorage.getItem('ppippi-admin-theme') || 'dark'; if (localStorage.getItem('ppippi-admin-collapsed') === '1') shell.classList.add('collapsed'); } catch { root.dataset.theme = 'dark'; }
   root.replaceChildren(shell);
   // 팝오버 열기/닫기

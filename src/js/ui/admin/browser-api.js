@@ -1,0 +1,87 @@
+// 관리자 '브라우저 직접 모드' — 서버(Cloud Functions/내 PC 서버) 없이 Firebase 로그인만으로 관리자 센터를 쓴다.
+// 구조: ① Firebase Auth 이메일+비밀번호로 직접 로그인 ② 서버와 같은 관리자 코어(vendor/admin-core.src.txt)를 브라우저에서 실행
+//       ③ 권한은 ID 토큰의 admin/role 클레임 + 서버 명단(adminRoster) + DB 규칙(firebase/database.rules.json)이 강제한다.
+// 한계(솔직하게): Admin SDK 가 없으므로 Auth 계정 조작(정지/삭제/생성/관리자 지정/푸시 발송)은 실행하지 않고 'SERVER_REQUIRED' 로 거절한다.
+import { sha256hex } from './sha256.js';
+
+const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+const loadScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('SDK_LOAD')); document.head.append(s); });
+
+// Node 의 require('node:crypto') 대체: 코어가 쓰는 createHash('sha256') / randomInt 만 제공
+const cryptoShim = {
+  createHash: () => { let acc = ''; const o = { update(s) { acc += String(s); return o; }, digest() { return sha256hex(acc); } }; return o; },
+  randomInt: (n) => { const a = new Uint32Array(1); const lim = 4294967296 - (4294967296 % n); let x; do { crypto.getRandomValues(a); x = a[0]; } while (x >= lim); return x % n; },
+};
+export async function loadCore() {
+  const src = await (await fetch(new URL('./vendor/admin-core.src.txt', import.meta.url), { cache: 'no-cache' })).text();
+  const mod = { exports: {} };
+  new Function('require', 'module', 'exports', 'process', src)((id) => { if (id === 'node:crypto' || id === 'crypto') return cryptoShim; throw new Error(`NO_MODULE:${id}`); }, mod, mod.exports, { version: 'browser' });
+  return mod.exports;
+}
+
+const unavailable = () => Object.assign(new Error('AUTH_ADMIN_UNAVAILABLE'), { code: 'unavailable' });
+// Admin Auth 대용: 읽기성 호출은 '없음/불가'로, 변경 호출은 불가 오류로. (코어는 SERVER_ONLY 동작을 이 단계 전에 거절한다)
+const authStub = {
+  unavailable: true,
+  getUser: async () => { throw unavailable(); }, getUsers: async () => ({ users: [] }), listUsers: async () => { throw unavailable(); },
+  getUserByEmail: async () => { throw unavailable(); }, getUserByPhoneNumber: async () => { throw unavailable(); },
+  updateUser: async () => { throw unavailable(); }, createUser: async () => { throw unavailable(); }, deleteUser: async () => { throw unavailable(); },
+  setCustomUserClaims: async () => { throw unavailable(); }, revokeRefreshTokens: async () => { throw unavailable(); }, generatePasswordResetLink: async () => { throw unavailable(); },
+  createCustomToken: async () => { throw unavailable(); },
+};
+
+export async function createBrowserApi({ firebaseConfig }) {
+  await loadScript(`${SDK}firebase-app-compat.js`); await Promise.all([loadScript(`${SDK}firebase-auth-compat.js`), loadScript(`${SDK}firebase-database-compat.js`)]);
+  const fb = globalThis.firebase; const app = fb.initializeApp(firebaseConfig, 'ppippi-admin');
+  const auth = app.auth(); const db = app.database();
+  await auth.setPersistence(fb.auth.Auth.Persistence.SESSION); // 탭을 닫으면 관리자 세션 종료
+  const { createCore, AdminError, passwordProblem } = await loadCore();
+  const core = createCore({ db, auth: authStub, messaging: null, ServerValue: fb.database.ServerValue, config: { browserMode: true } });
+  const cbs = new Set(); let sess = null;
+  const err = (message, code = 'internal') => Object.assign(new Error(message), { code });
+  async function read(user) {
+    if (!user) return null;
+    const c = (await user.getIdTokenResult()).claims;
+    return c.admin === true ? { uid: user.uid, role: c.role || 'moderator', mustChange: c.mustChange === true, id: '' } : { uid: user.uid, denied: true };
+  }
+  async function publish(user) { sess = await read(user); cbs.forEach((cb) => cb(sess)); }
+  auth.onAuthStateChanged((u) => { publish(u).catch(() => publish(null)); });
+  setInterval(async () => { if (auth.currentUser) { try { await auth.currentUser.getIdToken(true); await publish(auth.currentUser); } catch { await auth.signOut(); } } }, 5 * 60 * 1000); // 권한 회수 반영
+  const authErr = (e) => {
+    const c = String(e?.code || '');
+    if (/too-many-requests/.test(c)) return err('LOCKED', 'resource-exhausted');
+    if (/network/.test(c)) return err('NETWORK', 'unavailable');
+    if (/user-disabled|invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c)) return err('BAD_CREDENTIALS', 'unauthenticated');
+    return err('BAD_CREDENTIALS', 'unauthenticated');
+  };
+  return {
+    mode: 'live', transport: 'browser',
+    onSession(cb) { cbs.add(cb); if (sess !== null || auth.currentUser === null) Promise.resolve().then(() => cb(sess)); return () => cbs.delete(cb); },
+    async signIn(email, password) { // 로그인 입력은 '관리자 이메일'(ID→이메일 조회는 서버 전용 노드라 브라우저에서 불가)
+      if (!/^[^ @]+@[^ @]+\.[^ @]{2,}$/.test(email)) throw err('NEED_EMAIL', 'invalid-argument');
+      let cred; try { cred = await auth.signInWithEmailAndPassword(email, password); } catch (e) { throw authErr(e); }
+      const r = await cred.user.getIdTokenResult(true);
+      if (r.claims.admin !== true) { await auth.signOut(); throw err('BAD_CREDENTIALS', 'unauthenticated'); } // 일반 회원 계정은 동일한 오류(존재 여부 비노출)
+      return { mustChange: r.claims.mustChange === true, role: r.claims.role || 'moderator' };
+    },
+    async recover(email) { try { if (/^[^ @]+@[^ @]+\.[^ @]{2,}$/.test(email)) await auth.sendPasswordResetEmail(email); } catch { /* 항상 같은 안내 */ } },
+    async changePassword(newPassword) {
+      const u = auth.currentUser; if (!u) throw err('LOGIN_REQUIRED', 'unauthenticated');
+      if ((await u.getIdTokenResult()).claims.mustChange === true) throw err('MUST_CHANGE_PC', 'failed-precondition'); // 클레임 해제는 Admin SDK(내 PC 스크립트)만 가능
+      const p = passwordProblem(newPassword, { loginId: '' }); if (p) throw err(`WEAK_PASSWORD:${p}`, 'invalid-argument');
+      try { await u.updatePassword(newPassword); } catch (e) { throw err(/requires-recent-login/.test(e?.code) ? 'RELOGIN_REQUIRED' : 'INTERNAL', 'failed-precondition'); }
+      await auth.signOut();
+    },
+    async signOut() { await auth.signOut(); },
+    async call(action, data) {
+      const u = auth.currentUser; if (!u) throw err('LOGIN_REQUIRED', 'unauthenticated');
+      const token = (await u.getIdTokenResult()).claims;
+      try { return await core.call(action, { token, uid: u.uid }, data); }
+      catch (e) {
+        if (e instanceof AdminError) { if (['permission-denied', 'unauthenticated'].includes(e.code) && !/INSUFFICIENT_ROLE|NEEDS_ADMIN|CANNOT_|CONFIRM_/.test(e.message)) await auth.signOut().catch(() => {}); throw err(e.message, e.code); }
+        if (/PERMISSION_DENIED/i.test(String(e?.code || e?.message))) throw err('RULES_DENIED', 'permission-denied'); // DB 규칙이 거절(역할 부족·규칙 미배포 등)
+        throw err(e?.message || 'INTERNAL');
+      }
+    },
+  };
+}

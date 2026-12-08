@@ -1,4 +1,4 @@
-"""v5.1.0 E2E: 인물 아바타 목록(남 20/여 20) 선택, 성별 연동, 옵션(피부 등) 제거, 사진 업로드 병행."""
+"""v5.2.0 E2E: 인물 아바타 목록(남 20/여 20) 선택, 성별 연동, 옵션(피부 등) 제거, 사진 업로드 병행."""
 import os, sys
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get("PPIPPI_URL", "http://localhost:5173/")
@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     p.on("pageerror", lambda e: errs.append(str(e)))
     p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "아바타")
-    check("버전 v5.1.0", p.inner_text("#app-version") == "v5.1.0")
+    check("버전 v5.2.0", p.inner_text("#app-version") == "v5.2.0")
     check("피부/머리/옷 옵션 행이 없다", p.locator(".av-opt, .av-row").count() == 0)
     check("전체 56개 중 현재 탭 27개만 표시", p.locator(".av-pick").count() == 56 and p.locator(".av-pick:visible").count() in (27, 29))
     p.click("[data-gd=f]")

@@ -18,4 +18,6 @@ export function isFirebaseConfigured() {
 
 // 관리자 센터 서버 주소. Cloud Functions(Blaze 필요) 대신 '내 PC에서 실행하는 관리자 서버'(functions/scripts/admin-server.js)를 쓸 때 지정한다.
 // 빈 문자열이면 Cloud Functions(httpsCallable)를 쓴다. 비밀 값이 아니다(서버는 ID 토큰의 admin 클레임과 서버 명단을 다시 검사한다).
-export const adminApiBase = 'http://127.0.0.1:8787';
+// 관리자 센터 연결 방식: 'browser'(기본·서버 불필요: Firebase 로그인 + DB 규칙) | 'server'(내 PC 관리자 서버, adminApiBase) | 'functions'(Cloud Functions, Blaze 필요)
+export const adminMode = 'browser';
+export const adminApiBase = adminMode === 'server' ? 'http://127.0.0.1:8787' : '';
