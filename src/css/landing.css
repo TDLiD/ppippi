@@ -150,5 +150,7 @@ body:has(.page.welcome)::before {
 }
 
 /* v4.1.0: 백엔드 준비 전(early) — 화면은 먼저 보이되 버튼은 잠깐 눌리지 않게 */
-.auth-panel[data-wait] { opacity: 0.6; cursor: progress; transition: opacity 0.25s; }
-.auth-panel:not([data-wait]) { transition: opacity 0.25s; }
+.conn-note { margin: 4px 0 0; text-align: center; }
+.conn-note::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: conn-spin 0.8s linear infinite; }
+@keyframes conn-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .conn-note::before { animation: none; } }

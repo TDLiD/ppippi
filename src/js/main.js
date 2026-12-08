@@ -206,6 +206,15 @@ function bootMember() {
   // 6) ?debug → 성능 오버레이 (지연 로딩)
   if (new URLSearchParams(location.search).has('debug')) import('./ui/debug.js').then((m) => m.mountDebug());
 
+  // v5.2.2: 로그인 후 한가할 때 나머지 화면 코드를 미리 받아 둔다 → 탭 이동이 즉시(느린 모바일망에서 화면마다 기다리지 않게). 데이터 절약 모드면 건너뜀.
+  let warmed = false;
+  store.subscribe(['phase'], () => {
+    if (warmed || store.get().phase !== 'ready' || navigator.connection?.saveData) return; warmed = true;
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 800));
+    const todo = routes.filter((r) => !r.path.includes(':')).map((r) => r.load);
+    const next = () => { const f = todo.shift(); if (!f) return; f().catch(() => {}); idle(next, { timeout: 4000 }); };
+    idle(next, { timeout: 4000 });
+  });
   initInstall();
   window.__ppippi = { version: VERSION, store, actions };
 

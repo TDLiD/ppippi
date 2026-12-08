@@ -152,6 +152,7 @@ export const zh = {
   "wel.start": "开始",
   "wel.google": "使用 Google 继续",
   "wel.guest": "以访客身份开始",
+  "wel.connecting": "正在连接… 将自动继续",
   "wel.h1": "那些年的我们，再做朋友",
   "wel.lead": "献给记得音乐茶座、卡带和BP机的70后、80后：在附近打招呼，双方接受后即可聊天。",
   "wel.f1t": "不保存精确位置",

@@ -14,7 +14,11 @@ export function mount(root) {
   let globe = null;
   let stopOrbit = null;
   let slowTimer = 0;
+  let idleH = null; let unHome = null;
   const wrap = h('section', { class: 'page welcome' });
+  // v5.2.2: 백엔드(Firebase)가 준비되기 전에도 체크·입력은 즉시 가능하고, 서버가 필요한 동작은 준비되는 순간 이어서 실행한다(예전엔 화면이 잠겨 탭이 무시됐다)
+  const isEarly = () => store.get().early === true;
+  const ready = () => (!isEarly() ? Promise.resolve() : new Promise((res) => { const un = store.subscribe(['early'], () => { if (!isEarly()) { un(); res(); } }); }));
 
   if (s.phase === 'boot') {
     const slow = h('p', { class: 'muted small', hidden: true, text: t('wel.slow') });
@@ -65,8 +69,9 @@ export function mount(root) {
       h('figcaption', null, h('strong', { text: t('wel.globeTitle') }), h('small', { text: t('wel.globeSub') })));
     // 열 래퍼(.wl): 모바일/태블릿에서는 display: contents 로 사라지고 grid-area 로 배치, PC 에서는 3열(소개 | 지구본 | 로그인)
     wrap.append(h('div', { class: 'wl wl-a' }, heroBlock, features), panel, h('div', { class: 'wl wl-b' }, globeFig), promo);
-    globe = createGlobe(globeFig);
-    stopOrbit = startOrbit(promo.firstChild, [...ringEl.children]);
+    // v5.2.2: 무거운 3D(지구본 캔버스·카드 궤도)는 첫 화면이 그려지고 입력이 가능해진 뒤로 미룬다(저사양 폰에서 탭 반응 지연 방지)
+    const startFx = () => { idleH = null; if (!wrap.isConnected) return; globe = createGlobe(globeFig); stopOrbit = startOrbit(promo.firstChild, [...ringEl.children]); };
+    idleH = typeof requestIdleCallback === 'function' ? { id: requestIdleCallback(startFx, { timeout: 1500 }), idle: true } : { id: setTimeout(startFx, 400), idle: false };
 
     const field = (id, label, attrs = {}) => {
       const input = h('input', { class: 'input', id, ...attrs });
@@ -90,14 +95,25 @@ export function mount(root) {
 
     function home() {
       const agree = h('input', { type: 'checkbox', id: 'agree' });
-      const google = h('button', { class: 'btn btn-primary btn-block', type: 'button', disabled: true, text: t('wel.google'), onclick: () => actions.signInGoogle() });
-      const guest = h('button', { class: 'btn btn-soft btn-block', type: 'button', disabled: true, text: t('wel.guest'), onclick: () => actions.signInGuest() });
+      let guestBusy = false;
+      const google = h('button', { class: 'btn btn-primary btn-block', type: 'button', disabled: true, text: t('wel.google'), onclick: () => actions.signInGoogle() }); // 팝업은 사용자 탭 직후에만 열 수 있어 대기열에 넣지 않는다
+      const guest = h('button', { class: 'btn btn-soft btn-block', type: 'button', disabled: true, text: t('wel.guest'), onclick: async () => {
+        if (guestBusy || !agree.checked) return;
+        guestBusy = true; guest.disabled = true; guest.textContent = isEarly() ? t('wel.connecting') : t('auth.working');
+        try { await ready(); await actions.signInGuest?.(); } catch (e) { console.warn('[guest]', e); } finally { guestBusy = false; guest.textContent = t('wel.guest'); sync(); } // 성공하면 화면이 교체된다
+      } });
       const loginBtn = h('button', { class: 'btn btn-outline', type: 'button', id: 'go-login', text: t('auth.login'), onclick: () => go('login') });
       const signupBtn = h('button', { class: 'btn btn-outline', type: 'button', id: 'go-signup', text: t('auth.signup'), disabled: true, onclick: () => go('signup', { agreed: true }) });
-      agree.addEventListener('change', () => { google.disabled = guest.disabled = signupBtn.disabled = !agree.checked; }); // 로그인은 기존 계정이므로 동의 없이도 가능
+      const note = h('p', { class: 'conn-note muted small', role: 'status', hidden: true, text: t('wel.connecting') });
+      function sync() { // 로그인은 기존 계정이므로 동의 없이도 가능. Google 은 서버 연결 후에만(팝업 제약)
+        google.disabled = !agree.checked || isEarly(); guest.disabled = !agree.checked || guestBusy; signupBtn.disabled = !agree.checked;
+        google.textContent = isEarly() && agree.checked ? t('wel.connecting') : t('wel.google'); note.hidden = !isEarly();
+      }
+      agree.addEventListener('change', sync);
+      unHome = store.subscribe(['early'], sync); sync();
       return [
         h('label', { class: 'check', for: 'agree' }, agree, h('span', { text: t('wel.agree') })),
-        google, guest,
+        google, guest, note,
         h('div', { class: 'or-sep', text: t('auth.or') }),
         h('div', { class: 'auth-pair' }, loginBtn, signupBtn),
         s.backendKind === 'demo' ? h('p', { class: 'note', text: t('wel.demoNote') }) : null,
@@ -117,7 +133,7 @@ export function mount(root) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         btn.disabled = true; btn.textContent = t('auth.working'); setMsg(m, '');
-        const err = await actions.login(idf.input.value, pwf.input.value);
+        await ready(); const err = await actions.login(idf.input.value, pwf.input.value);
         if (err) { setMsg(m, err); btn.disabled = false; btn.textContent = t('auth.submitLogin'); } // 성공하면 phase 가 바뀌어 화면이 교체된다
       });
       return [h('h2', { text: t('auth.login') }), form, backBtn(go)];
@@ -155,13 +171,13 @@ export function mount(root) {
         const v = idf.input.value;
         if (!validId(v)) { idState = ''; setMsg(idMsg, t('auth.idBad')); return false; }
         setMsg(idMsg, t('auth.checking'), 'info');
-        const r = await actions.checkId(v);
+        await ready(); const r = await actions.checkId(v);
         idState = r === 'ok' ? 'ok' : '';
         setMsg(idMsg, { ok: t('auth.idOk'), taken: t('auth.idTaken'), bad: t('auth.idBad'), error: t('auth.idCheckFail') }[r], r === 'ok' ? 'ok' : 'error');
         return r === 'ok';
       }
       async function runEmailCheck() {
-        const r = await actions.checkEmail(emf.input.value);
+        await ready(); const r = await actions.checkEmail(emf.input.value);
         emState = r === 'ok' || r === 'error' ? r : '';
         setMsg(emMsg, { ok: t('auth.emailOk'), taken: t('auth.emailTaken'), bad: t('auth.emailBad'), error: t('auth.emailCheckFail') }[r], r === 'ok' ? 'ok' : 'error');
         return r === 'ok' || r === 'error';
@@ -181,7 +197,7 @@ export function mount(root) {
         btn.disabled = true; btn.textContent = t('auth.working'); setMsg(m, '');
         if (!emState && !(await runEmailCheck())) { btn.textContent = t('auth.submitSignup'); paintBtn(); return; } // 이메일도 가입 직전에 자동 확인
         if (idState !== 'ok' && !(await runCheck())) { btn.textContent = t('auth.submitSignup'); paintBtn(); return; } // 가입 직전에 중복 확인을 자동 수행
-        const err = await actions.signUp({ email: emf.input.value, id: idf.input.value, password: pwf.input.value, agree: agree.checked });
+        await ready(); const err = await actions.signUp({ email: emf.input.value, id: idf.input.value, password: pwf.input.value, agree: agree.checked });
         if (err) { setMsg(m, err); btn.textContent = t('auth.submitSignup'); paintBtn(); }
       });
       return [h('h2', { text: t('auth.signup') }), form,
@@ -197,7 +213,7 @@ export function mount(root) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         btn.disabled = true; btn.textContent = t('auth.working'); setMsg(m, '');
-        const r = await actions.resetPassword(f.input.value);
+        await ready(); const r = await actions.resetPassword(f.input.value);
         btn.textContent = t('auth.resetBtn'); btn.disabled = false;
         if (r.error) setMsg(m, r.error);
         else setMsg(m, t('auth.resetSent') + (r.demo ? ` ${t('auth.resetDemo')}` : ''), 'ok');
@@ -207,7 +223,7 @@ export function mount(root) {
 
     let opts = {};
     function go(mode, o = {}) {
-      opts = o;
+      unHome?.(); unHome = null; opts = o;
       const body = { home, login, signup, reset }[mode]();
       panel.dataset.mode = mode;
       panel.replaceChildren(...body.filter(Boolean));
@@ -225,12 +241,5 @@ export function mount(root) {
     } else go('home');
   }
   root.append(wrap);
-  // v4.1.0: 백엔드(Firebase SDK·로그인 상태) 준비 전에 화면부터 보여 주기 — 준비되는 순간 버튼을 켠다(화면은 다시 그리지 않음)
-  const authPanel = wrap.querySelector('.auth-panel');
-  let unsubEarly = null;
-  if (authPanel && s.early) {
-    authPanel.setAttribute('inert', ''); authPanel.dataset.wait = '1';
-    unsubEarly = store.subscribe(['early'], () => { if (!store.get().early) { authPanel.removeAttribute('inert'); delete authPanel.dataset.wait; unsubEarly?.(); unsubEarly = null; } });
-  }
-  return { unmount() { clearTimeout(slowTimer); unsubEarly?.();  globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
+  return { unmount() { clearTimeout(slowTimer); unHome?.(); if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
 }

@@ -2,6 +2,7 @@
 // 캐시 대상은 같은 출처 GET 만. Firebase(RTDB/Auth)·지도 타일·CDN 요청은 건드리지 않는다(실시간/개인 데이터를 캐시하지 않기 위함).
 const VERSION = new URL(self.location).searchParams.get('v') || 'dev';
 const CACHE = `ppippi-${VERSION}`;
+const SDK_CACHE = 'sdk-firebase'; // 'ppippi-' 접두가 아니라 앱 버전이 바뀌어도 지워지지 않는다(URL 자체에 SDK 버전이 있음)
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'assets/icons/icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -30,6 +31,14 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // v5.2.2: Firebase SDK(버전 고정 URL = 내용 불변)는 캐시 우선 → 재방문 시 모바일망 왕복 없이 즉시 로드. 개인 데이터(RTDB/Auth API)는 다른 호스트라 건드리지 않는다.
+  if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) {
+    e.respondWith(caches.open(SDK_CACHE).then(async (c) => {
+      const hit = await c.match(req); if (hit) return hit;
+      const res = await fetch(req); if (res.ok || res.type === 'opaque') c.put(req, res.clone()).catch(() => {}); return res;
+    }));
+    return;
+  }
   if (url.origin !== self.location.origin) return;
   if (/\/assets\/(img|icons)\//.test(url.pathname)) {
     e.respondWith(caches.match(req).then((hit) => {

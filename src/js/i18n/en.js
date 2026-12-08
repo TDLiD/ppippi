@@ -152,6 +152,7 @@ export const en = {
   "wel.start": "Get started",
   "wel.google": "Continue with Google",
   "wel.guest": "Start as guest",
+  "wel.connecting": "Connecting… it will continue automatically",
   "wel.h1": "Those were our days. Let's be friends again.",
   "wel.lead": "For everyone who remembers music cafés, cassettes and pagers — meet people nearby, say hi, and chat once you both accept.",
   "wel.f1t": "We don't store your exact location",
