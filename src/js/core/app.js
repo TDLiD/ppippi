@@ -162,6 +162,7 @@ export async function startApp() {
     countryEngine.start();
     presence.start();
     autoLocate();
+    const uidNow = store.get().user?.uid; if (uidNow && backend.reportNetwork) (typeof requestIdleCallback === 'function' ? requestIdleCallback : (f) => setTimeout(f, 1500))(() => backend.reportNetwork(uidNow));
   }
 
   store.subscribe(['profile'], () => { const st = store.get(); if (st.phase === 'ready' && !st.optimistic && st.user && st.profile) save('bootCache', { uid: st.user.uid, profile: st.profile, anon: st.user.anonymous === true, t: Date.now() }); });

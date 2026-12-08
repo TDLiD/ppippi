@@ -1,0 +1,23 @@
+// 현재 접속 IP 의 국가와 '묶음 식별 해시'를 얻는다. IP 원문은 저장하지 않는다(해시만 DB 로 보냄).
+// 외부 서비스(Cloudflare trace → 실패 시 api.country.is)를 호출한다 — 광고 차단기·사내망에서는 실패할 수 있으며 그때는 조용히 건너뛴다.
+async function getJson(url, ms = 4000) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, { signal: ctl.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(String(r.status)); return r; } finally { clearTimeout(t); }
+}
+export async function fetchNet() {
+  try {
+    const txt = await (await getJson('https://www.cloudflare.com/cdn-cgi/trace')).text();
+    const ip = /^ip=(.+)$/m.exec(txt)?.[1]?.trim(); const cc = /^loc=([A-Z]{2})$/m.exec(txt)?.[1];
+    if (ip && cc) return { ip, cc };
+  } catch { /* 다음 방법 */ }
+  try {
+    const j = await (await getJson('https://api.country.is/')).json();
+    if (typeof j?.ip === 'string' && /^[A-Z]{2}$/.test(j?.country || '')) return { ip: j.ip, cc: j.country };
+  } catch { /* 포기 */ }
+  return null;
+}
+/** 같은 IP 면 같은 값(서비스 고유 접두어 포함 SHA-256 hex). 관리자 화면에서 '동일 IP 묶음'에만 쓴다. */
+export async function ipGroupHash(ip) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ppippi:ip:${String(ip).trim().toLowerCase()}`));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}

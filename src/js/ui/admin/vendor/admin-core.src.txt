@@ -15,7 +15,7 @@ const ROLE_RANK = { moderator: 1, admin: 2, super: 3 };
 // 액션별 최소 역할. (moderator: 신고·사진·제재, admin: 회원/운영 전반, super: 설정·관리자·영구삭제)
 const MIN_ROLE = {
   whoami: 'moderator', dashboard: 'moderator', analytics: 'admin',
-  listMembers: 'moderator', getMember: 'moderator', updateMember: 'admin', createMember: 'admin', deleteMember: 'super',
+  listMembers: 'moderator', memberStats: 'moderator', getMember: 'moderator', updateMember: 'admin', createMember: 'admin', deleteMember: 'super',
   accountAction: 'admin', moderate: 'moderator',
   listLocations: 'admin', locationAction: 'admin', listSocial: 'admin', socialAction: 'admin',
   listChats: 'admin', listEvents: 'moderator', eventAction: 'moderator',
@@ -87,6 +87,7 @@ const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
 function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), shallowKeys, config = {}, fetchFn }) {
   const TS = ServerValue?.TIMESTAMP ?? { '.sv': 'timestamp' };
   const val = async (path) => (await db.ref(path).get()).val();
+  const valSoft = (p) => val(p).catch(() => null); // 규칙이 아직 배포되지 않아 읽기가 거절돼도 목록 전체가 실패하지 않게(이 경우 이메일·ID 칸만 빈칸)
   const entries = (snap) => { const o = []; snap.forEach((c) => { o.push([c.key, c.val()]); }); return o; };
   const keys = async (path) => (shallowKeys ? shallowKeys(path) : Object.keys((await val(path)) || {}));
 
@@ -196,13 +197,29 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
   }
   function canSeePII(ctx) { return ROLE_RANK[ctx.role] >= ROLE_RANK.admin; }
 
+  // 정식 가입자 uid 집합: usernames(아이디→uid, 정식 가입 때만 생성)에서 얻는다. 15초 캐시. 읽기가 거절되면 빈 집합.
+  let regCache = { t: 0, set: new Set() };
+  async function regUids() {
+    if (now() - regCache.t < 15000) return regCache.set;
+    const v = await valSoft('usernames'); regCache = { t: now(), set: new Set(v && typeof v === 'object' ? Object.values(v).filter((x) => typeof x === 'string') : []) };
+    return regCache.set;
+  }
+  async function memberStats() {
+    const [reg, usersSnap] = await Promise.all([regUids(), db.ref('users').get()]);
+    let regWithProfile = 0; reg.forEach((u) => { if (usersSnap.hasChild(u)) regWithProfile += 1; });
+    const guests = Math.max(0, usersSnap.numChildren() - regWithProfile); // 가입 기록은 있으나 프로필이 없는 가입자도 '정식 회원' 수에 포함
+    return { total: reg.size + guests, registered: reg.size, guests };
+  }
+
   async function enrich(ctx, rows) { // rows: [[uid, profile]]
     const uids = rows.map(([u]) => u);
-    const [am, mods, onl] = await Promise.all([authMap(uids), val('moderation'), Promise.all(uids.map((u) => val(`online/${u}/t`)))]);
+    const reg = await regUids();
+    const [am, mods, onl, accs] = await Promise.all([authMap(uids), val('moderation'), Promise.all(uids.map((u) => val(`online/${u}/t`))), Promise.all(uids.map((u) => valSoft(`accounts/${u}`)))]);
+    const ips = await Promise.all(uids.map((u) => valSoft(`ipLog/${u}`)));
     const cutoff = now() - 10 * 60 * 1000;
-    return rows.map(([uid, p], i) => { const a = am[uid]; return {
-      uid, n: p?.n || '', e: p?.e || '', u: p?.u || '', cc: p?.cc || '', gd: p?.gd || '', c: p?.c || a?.created || 0, pv: p?.pv === true,
-      email: canSeePII(ctx) ? (a?.email || '') : '', guest: !!a?.guest, disabled: !!a?.disabled, providers: a?.providers || [],
+    return rows.map(([uid, p], i) => { const a = am[uid]; const acc = accs[i]; return {
+      uid, np: !p, loginId: acc?.id || '', ipCc: ips[i]?.cc || '', ipH: ips[i]?.h || '', ipT: Number(ips[i]?.t) || 0, n: p?.n || '', e: p?.e || '', u: p?.u || '', cc: p?.cc || '', gd: p?.gd || '', c: p?.c || a?.created || 0, pv: p?.pv === true,
+      email: canSeePII(ctx) ? (a?.email || acc?.em || '') : '', guest: a ? !!a.guest : !(acc || reg.has(uid)), disabled: !!a?.disabled, providers: a?.providers || (acc ? ['password'] : []),
       lastActive: Math.max(a?.lastRefresh || 0, Number(onl[i]) || 0), online: Number(onl[i]) > cutoff, isAdmin: !!a?.isAdmin,
       mod: mods?.[uid]?.state || 'active' }; });
   }
@@ -211,13 +228,19 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     limit = Math.max(5, Math.min(50, Number(limit) || 25)); q = clip(q, 60).trim();
     let rows = []; let next = null;
     const profileOf = async (uid) => { const p = await val(`users/${uid}`); return p ? [uid, p] : null; };
-    if (q) { // 검색: UID / 이메일 / 전화 / 아이디 / 국가 / 닉네임(접두)
+    if (!q && filter === 'member') { // 정식 회원: users(프로필)가 아니라 usernames(가입 기록) 기준 — 프로필을 아직 안 만든 가입자도 빠뜨리지 않는다
+      const reg = [...(await regUids())];
+      const all = await Promise.all(reg.map(async (u) => [u, await val(`users/${u}`)]));
+      all.sort((a, b) => (Number(b[1]?.c) || 0) - (Number(a[1]?.c) || 0));
+      const start = Math.max(0, Number(cursor?.i) || 0); rows = all.slice(start, start + limit); next = start + limit < all.length ? { i: start + limit } : null;
+    } else if (q) { // 검색: UID / 이메일 / 전화 / 아이디 / 국가 / 닉네임(접두)
       const found = new Map();
       const add = (r) => { if (r) found.set(r[0], r); };
       if (/^[A-Za-z0-9_-]{20,40}$/.test(q)) add(await profileOf(q));
       if (EMAIL_RE.test(q) && canSeePII(ctx)) { const u = await auth.getUserByEmail(q).catch(() => null); if (u) add(await profileOf(u.uid)); }
       if (/^\+?\d{7,15}$/.test(q) && canSeePII(ctx)) { const u = await auth.getUserByPhoneNumber(q.startsWith('+') ? q : `+${q}`).catch(() => null); if (u) add(await profileOf(u.uid)); }
       const un = await val(`usernames/${q.toLowerCase()}`); if (typeof un === 'string') add(await profileOf(un));
+      if (EMAIL_RE.test(q) && canSeePII(ctx)) { const eu = await valSoft(`emailIdx/${sha256(q)}`); if (typeof eu === 'string') add(await profileOf(eu)); }
       if (/^[A-Z]{2}$/.test(q)) entries(await db.ref('users').orderByChild('cc').equalTo(q).limitToFirst(limit).get()).forEach(add);
       entries(await db.ref('users').orderByChild('n').startAt(q).endAt(`${q}`).limitToFirst(limit).get()).forEach(add);
       rows = [...found.values()].slice(0, limit);
@@ -234,7 +257,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
         qy = (sort === 'reg' || !sortKey || filter === 'new') ? qy.limitToLast(n + 1) : qy.limitToFirst(n + 1);
         const arr = entries(await qy.get()); if (sort === 'reg' || !sortKey || filter === 'new') arr.reverse(); return arr;
       };
-      const post = { unverified: (p) => p.pv !== true, guest: (r) => r.guest, inactive: (r) => !r.lastActive || now() - r.lastActive > 30 * 86400000, active: (r) => r.lastActive && now() - r.lastActive <= 7 * 86400000 }[filter];
+      const post = { member: (r) => !r.guest, unverified: (p) => p.pv !== true, guest: (r) => r.guest, inactive: (r) => !r.lastActive || now() - r.lastActive > 30 * 86400000, active: (r) => r.lastActive && now() - r.lastActive <= 7 * 86400000 }[filter];
       let cur = cursor; let guard = 0;
       while (rows.length < limit && guard < 6) {
         guard += 1;
@@ -250,7 +273,21 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
       rows = rows.slice(0, limit);
       if (['online', 'review', 'suspended', 'new', 'phone'].includes(filter) || sort === 'activity') next = null;
     }
-    return { rows: await enrich(ctx, rows), next };
+    let out = await enrich(ctx, rows);
+    if (!q) { // 게스트는 같은 IP(해시)끼리 한 줄로 묶는다: 페이지 안 대표 1명 + 전체 묶음 수. 정식 회원은 묶지 않는다.
+      const reg = await regUids(); const seen = new Set(cursor?.seen || []); const keep = [];
+      for (const r of out) {
+        if (!r.guest || !r.ipH) { keep.push(r); continue; }
+        if (seen.has(r.ipH)) continue; // 앞 페이지에서 이미 대표가 나온 묶음
+        seen.add(r.ipH); keep.push(r);
+      }
+      const hs = [...new Set(keep.filter((r) => r.guest && r.ipH).map((r) => r.ipH))];
+      const grp = {};
+      await Promise.all(hs.map(async (h) => { const m = await db.ref('ipLog').orderByChild('h').equalTo(h).limitToFirst(200).get().catch(() => null); grp[h] = m ? entries(m).map(([u]) => u).filter((u) => !reg.has(u)) : []; }));
+      for (const r of keep) if (r.guest && r.ipH) { const g = grp[r.ipH] || []; r.ipGroup = Math.max(1, g.length); r.ipGroupUids = g.slice(0, 20); }
+      out = keep; if (next) next = { ...next, seen: [...seen].slice(-300) };
+    }
+    return { rows: out, next };
   }
 
   async function getMember(ctx, { uid }) {
@@ -260,7 +297,11 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
       db.ref(`friends/${uid}`).get(), db.ref(`userChats/${uid}`).get(), db.ref('events').orderByChild('h').equalTo(uid).get(),
     ]);
     if (!p && !ur) fail('not-found', 'NO_SUCH_MEMBER');
-    const a = authRow(ur); const pii = canSeePII(ctx);
+    const acc = await valSoft(`accounts/${uid}`); // 가입 시 앱이 저장한 {id, em, c} — 브라우저 직접 모드(Auth 조회 불가)에서도 아이디·이메일을 보여 준다
+    const a = authRow(ur) || (acc ? { email: acc.em || '', phone: '', verified: false, disabled: false, providers: ['password'], guest: false, created: Number(acc.c) || 0, lastSignIn: 0, lastRefresh: 0, isAdmin: false } : null);
+    if (a && !a.email && acc?.em) a.email = acc.em;
+    const ipRec = await valSoft(`ipLog/${uid}`);
+    const pii = canSeePII(ctx);
     const [reportsAgainst, reportsBy, hist, loc, onl, joins] = await Promise.all([
       db.ref('reports').orderByChild('target').equalTo(uid).limitToLast(20).get(), db.ref('reports').orderByChild('by').equalTo(uid).limitToLast(20).get(),
       db.ref('adminAudit').orderByChild('tg').equalTo(uid).limitToLast(30).get(), val(`locations/${uid}`), val(`online/${uid}`), db.ref('eventJoin').get(),
@@ -268,7 +309,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     let joined = 0; joins.forEach((ev) => { if (ev.hasChild(uid)) joined += 1; });
     const groups = []; chatsN.forEach((c) => { if (String(c.key).startsWith('g')) groups.push(c.key); });
     return {
-      uid, profile: p || null,
+      uid, profile: p || null, loginId: acc?.id || '', ip: ipRec ? { cc: ipRec.cc || '', h: ipRec.h || '', t: Number(ipRec.t) || 0 } : null,
       auth: a ? { email: pii ? a.email : '', phone: pii ? a.phone : '', verified: a.verified, disabled: a.disabled, providers: a.providers, guest: a.guest, created: a.created, lastSignIn: a.lastSignIn, lastRefresh: a.lastRefresh, isAdmin: a.isAdmin } : null,
       moderation: mod || null, photo: { has: photo.exists(), review: rv || null },
       location: { sharing: !!loc, cc: loc?.cc || onl?.cc || '', t: loc?.t || onl?.t || 0 },
@@ -349,7 +390,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     }
     const alertsAll = await db.ref('alerts').get();
     alertsAll.forEach((to) => to.forEach((a) => { if (a.val()?.from === uid) set(`alerts/${to.key}/${a.key}`); }));
-    for (const n of ['users', 'accounts', 'locations', 'online', 'photos', 'photoQueue', 'photoReview', 'moderation', 'waves', 'friendRequests', 'blocks',
+    for (const n of ['users', 'accounts', 'ipLog', 'locations', 'online', 'photos', 'photoQueue', 'photoReview', 'moderation', 'waves', 'friendRequests', 'blocks',
       'friends', 'shares', 'shareState', 'userChats', 'invites', 'alerts', 'checkins', 'pushTokens', 'callInbox', 'reportIdx']) set(`${n}/${uid}`);
     if (profile?.u) { set(`usernames/${profile.u}`); set(`loginIds/${profile.u}`); }
     if (email) set(`emailIdx/${sha256(email)}`);
@@ -704,7 +745,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
   async function whoami(ctx) { const r = (await val(`adminRoster/${ctx.uid}`)) || {}; return { uid: ctx.uid, role: ctx.role, id: r.id || ctx.id || '', mustChange: false, pwAt: r.pwAt || 0 }; }
 
   // ─────────── 디스패처(권한·속도제한·감사의 단일 관문) ───────────
-  const HANDLERS = { whoami, dashboard, analytics, listMembers, getMember, updateMember, createMember, deleteMember, accountAction, moderate, listLocations, locationAction, listSocial, socialAction,
+  const HANDLERS = { whoami, dashboard, analytics, listMembers, memberStats, getMember, updateMember, createMember, deleteMember, accountAction, moderate, listLocations, locationAction, listSocial, socialAction,
     listChats, listEvents, eventAction, listReports, reportAction, listPhotos, photoAction, sendNotification, listNotifications, getSettings, setSettings, system, audit: auditList, listAdmins, manageAdmin };
   async function call(action, tokenInfo, data) {
     const h = HANDLERS[action]; if (!h || !MIN_ROLE[action] && action !== 'listNotifications') fail('not-found', 'NO_SUCH_ACTION');

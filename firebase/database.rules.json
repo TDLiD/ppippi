@@ -459,7 +459,7 @@
     },
     "accounts": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')))",
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['id', 'em'])",
         "id": {
@@ -881,6 +881,18 @@
         ".read": "auth != null && (auth.uid === $uid || (root.child('friends').child($uid).child(auth.uid).exists() && !root.child('blocks').child($uid).child(auth.uid).exists()))",
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.isNumber() || newData.val() === now"
+      }
+    },
+    "ipLog": {
+      ".indexOn": ["h"],
+      ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists()",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && root.child('moderation').child(auth.uid).child('state').val() !== 'banned'",
+        ".validate": "newData.hasChildren(['h', 'cc', 't'])",
+        "h": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)" },
+        "cc": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)" },
+        "t": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+        "$other": { ".validate": false }
       }
     },
     "emailIdx": {

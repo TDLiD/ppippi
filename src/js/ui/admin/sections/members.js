@@ -1,7 +1,17 @@
 // 회원 관리: 서버 페이지네이션·검색·필터·정렬 목록, 상세, 수정(허용 필드), 생성, 완전 삭제, 제재. 모든 쓰기는 서버(adminApi)가 권한·검증·감사를 처리한다.
-import { h, T, card, btn, table, num, ago, fmtDate, short, loadInto, modBadge, badge, toast, errText, confirmDialog, secretDialog, debounce, sel, downloadCsv, empty } from '../ui.js';
+import { T as T0, curLang } from '../strings.js';
+import { h, card, btn, table, num, ago, fmtDate, short, loadInto, modBadge, badge, toast, errText, confirmDialog, secretDialog, debounce, sel, downloadCsv, empty } from '../ui.js';
 
-const FILTERS = ['all', 'online', 'new', 'active', 'inactive', 'guest', 'unverified', 'phone', 'review', 'suspended'];
+const flagOf = (cc) => (/^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map((c) => 0x1F1A5 + c.charCodeAt(0))) : '');
+const FILTERS = ['all', 'member', 'guest', 'online', 'new', 'active', 'inactive', 'unverified', 'phone', 'review', 'suspended'];
+const FB = { // strings.js 에 키가 없을 때(예전 파일이 캐시된 경우)만 쓰는 대체 문구
+  ko: { 'mem.f.member': '정식 가입 회원', 'mem.registered': '정식', 'mem.ip': '최근 접속 IP(국가)', 'mem.ipGroup': '동일 IP {n}명', 'mem.noProfile': '프로필 미완성' },
+  en: { 'mem.f.member': 'Registered members', 'mem.registered': 'Registered', 'mem.ip': 'Last IP (country)', 'mem.ipGroup': 'Same IP ×{n}', 'mem.noProfile': 'Profile incomplete' },
+};
+const T = (key, vars) => {
+  const v = T0(key, vars); if (v !== key) return v;
+  let f = (FB[curLang() === 'ko' ? 'ko' : 'en'][key]) ?? key; if (vars) for (const [k, x] of Object.entries(vars)) f = f.replaceAll(`{${k}}`, String(x)); return f;
+};
 const SORTS = ['reg', 'name', 'country', 'activity'];
 
 export function mount(ctx, el, { sub, query }) {
@@ -18,13 +28,21 @@ function list({ api, go, role }, el, query) {
     h('span', { class: 'sp' }), btn(T('common.csv'), () => downloadCsv('members.csv', cols, st.rows)), role !== 'moderator' && btn(`＋ ${T('mem.create')}`, () => go('members/new'), 'primary'));
   el.append(h('div', { class: 'ax-pagehead' }, h('h2', { text: T('nav.members') })), bar, body, more);
   const cols = [
-    { k: 'n', label: T('mem.name'), render: (r) => h('span', { class: 'ax-who' }, h('b', { text: r.n || '—' }), h('small', { text: short(r.uid, 10) })), csv: (r) => r.n },
-    { k: 'u', label: 'ID', render: (r) => r.u || '—' }, { k: 'email', label: T('mem.email'), render: (r) => r.email || (role === 'moderator' ? '🔒' : '—') },
+    { k: 'n', label: T('mem.name'), render: (r) => h('span', { class: 'ax-who' }, h('b', { text: r.n || '—' }), h('small', { text: short(r.uid, 10) }), r.np && badge(T('mem.noProfile'), 'warn'), r.ipGroup > 1 && badge(T('mem.ipGroup', { n: r.ipGroup }), 'warn')), csv: (r) => r.n },
+    { k: 'u', label: 'ID', render: (r) => r.loginId || '—', csv: (r) => r.loginId || '' }, { k: 'email', label: T('mem.email'), render: (r) => r.email || (role === 'moderator' ? '🔒' : '—') },
     { k: 'cc', label: T('mem.cc'), render: (r) => r.cc || '—' },
     { k: 'c', label: T('mem.joined'), render: (r) => fmtDate(r.c), csv: (r) => (r.c ? new Date(r.c).toISOString() : '') },
     { k: 'lastActive', label: T('mem.last'), render: (r) => (r.online ? badge(T('common.onlineNow'), 'ok') : ago(r.lastActive)), csv: (r) => (r.lastActive ? new Date(r.lastActive).toISOString() : '') },
-    { k: 'mod', label: T('mem.status'), render: (r) => h('span', { class: 'ax-tags' }, modBadge(r.mod), r.disabled && badge(T('mem.disabled'), 'bad'), r.guest && badge(T('mem.guest'), ''), r.pv && badge('📱', '')), csv: (r) => r.mod },
+    { k: 'mod', label: T('mem.status'), render: (r) => h('span', { class: 'ax-tags' }, modBadge(r.mod), r.disabled && badge(T('mem.disabled'), 'bad'), (r.guest ? badge(T('mem.guest'), '') : badge(T('mem.registered'), 'ok')), r.pv && badge('📱', '')), csv: (r) => r.mod },
+    { k: 'ip', label: T('mem.ip'), render: (r) => (r.ipCc ? h('span', { class: 'ax-ip', title: r.ipT ? fmtDate(r.ipT) : '' }, `${flagOf(r.ipCc)} ${r.ipCc}`, h('small', { text: ` #${(r.ipH || '').slice(0, 6)}` })) : '—'), csv: (r) => (r.ipCc ? `${r.ipCc} #${(r.ipH || '').slice(0, 6)}` : '') },
   ];
+  async function loadStats() { // 필터 메뉴의 '전체 / 정식 가입 회원 / 게스트' 항목에 인원수를 붙인다
+    try {
+      const d = await api.call('memberStats', {}); const fs = bar.querySelector('select'); if (!fs?.isConnected) return;
+      const n = { all: d.total, member: d.registered, guest: d.guests };
+      for (const o of fs.options) if (o.value in n) o.textContent = `${T(`mem.f.${o.value}`)} (${n[o.value]})`;
+    } catch { /* 개수 없이 표시 */ }
+  }
   async function page(reset) {
     if (reset) { st.rows = []; st.next = null; body.replaceChildren(h('div', { class: 'ax-skel' }, h('div', { class: 'ax-skel-row' }), h('div', { class: 'ax-skel-row' }), h('div', { class: 'ax-skel-row' }))); }
     try {
@@ -34,7 +52,7 @@ function list({ api, go, role }, el, query) {
       more.replaceChildren(st.next ? btn(T('common.more'), () => page(false)) : h('small', { class: 'ax-muted', text: T('mem.count', { n: st.rows.length }) }));
     } catch (e) { body.replaceChildren(h('div', { class: 'ax-error' }, h('p', { text: errText(e) }), btn(T('common.retry'), () => page(true)))); }
   }
-  const reload = () => page(true);
+  const reload = () => { page(true); loadStats(); };
   reload();
 }
 
@@ -67,7 +85,7 @@ function detail({ api, go, role }, el, uid) {
     box.append(
       h('div', { class: 'ax-grid two' },
         card(T('mem.profile'), h('div', { class: 'ax-row' }, h('div', { class: 'ax-avatar big', text: (p.n || '?')[0] }), h('div', null, h('h3', { text: p.n || '—' }), h('div', { class: 'ax-tags' }, modBadge(d.moderation?.state), a?.disabled && badge(T('mem.disabled'), 'bad'), isAdm && badge(T('role.admin'), 'warn'), a?.guest && badge(T('mem.guest'))))), form),
-        card(T('mem.account'), kv([[T('mem.email'), a?.email || (role === 'moderator' ? '🔒' : '—')], [T('mem.phone'), a?.phone || '—'], [T('mem.verified'), a ? (a.verified ? '✓' : '✗') : '—'], [T('mem.providers'), (a?.providers || []).join(', ') || '—'],
+        card(T('mem.account'), kv([['ID', d.loginId || '—'], [T('mem.ip'), d.ip?.cc ? `${flagOf(d.ip.cc)} ${d.ip.cc} · #${(d.ip.h || '').slice(0, 6)} · ${fmtDate(d.ip.t)}` : '—'], [T('mem.email'), a?.email || (role === 'moderator' ? '🔒' : '—')], [T('mem.phone'), a?.phone || '—'], [T('mem.verified'), a ? (a.verified ? '✓' : '✗') : '—'], [T('mem.providers'), (a?.providers || []).join(', ') || '—'],
           [T('mem.joined'), fmtDate(a?.created || p.c)], [T('mem.lastSignIn'), fmtDate(a?.lastSignIn)], [T('mem.lastActive'), ago(a?.lastRefresh)], [T('mem.loc'), d.location.sharing ? `${T('common.onlineNow')} · ${d.location.cc}` : T('mem.locOff')], [T('mem.photo'), d.photo.has ? '✓' : '—']]))),
       h('div', { class: 'ax-grid three' },
         card(T('mem.activity'), kv([[T('nav.social'), num(d.counts.friends)], [T('nav.chats'), `${num(d.counts.chats)} (${T('mem.groups')} ${num(d.counts.groups)})`], [T('mem.hosted'), num(d.counts.hosted)], [T('mem.joinedEv'), num(d.counts.joined)]])),

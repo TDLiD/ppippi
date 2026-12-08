@@ -2,11 +2,12 @@
 // DB 구조와 보안 규칙: docs/ARCHITECTURE.md, firebase/database.rules.json
 
 import { emailHash } from '../../utils/emailhash.js';
+import { fetchNet, ipGroupHash } from '../../utils/netinfo.js';
 import { firebaseConfig } from '../../config/firebase-config.js';
 import { GEO, LIMITS, PUSH } from '../../config/constants.js';
 import { coverPrefixes } from '../../utils/geohash.js';
 import { pairId } from '../../utils/geo.js';
-import { load } from '../../utils/storage.js';
+import { load, save } from '../../utils/storage.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 
@@ -105,17 +106,28 @@ export async function createFirebaseBackend() {
         if ((await D.get(ref(`usernames/${id}`))).exists()) { await releaseTemp(temp); throw authError('auth/id-taken'); }
         const user = auth.currentUser;
         if (!user.isAnonymous) throw authError('auth/invalid-session');
+        const writeAccount = async (u) => D.update(root, {
+          [`usernames/${id}`]: u.uid,
+          [`loginIds/${id}`]: { u: u.uid, e: email },
+          [`emailIdx/${await emailHash(email)}`]: u.uid,
+          [`accounts/${u.uid}`]: { id, em: email, c: Date.now() },
+        });
+        let target = user;
         try { await A.linkWithCredential(user, A.EmailAuthProvider.credential(email, password)); } // 같은 uid 로 이메일 계정 승격
-        catch (e) { await releaseTemp(temp); throw e; }
-        try {
-          await D.update(root, {
-            [`usernames/${id}`]: user.uid,
-            [`loginIds/${id}`]: { u: user.uid, e: email },
-            [`emailIdx/${await emailHash(email)}`]: user.uid,
-            [`accounts/${user.uid}`]: { id, em: email, c: Date.now() },
-          });
-        } catch (e) { // 경쟁으로 아이디를 뺏긴 경우 등: 방금 만든 계정을 되돌린다
-          try { await A.deleteUser(user); } catch { /* 무시 */ }
+        catch (e) {
+          if (e?.code !== 'auth/email-already-in-use') { await releaseTemp(temp); throw e; }
+          // 이메일은 Firebase Auth 전체에서 유일해야 한다(게스트는 이메일이 없어 영향 없음). 이미 있는 계정이 '가입 도중 끊겨 DB 기록이 없는 고아 계정'이고
+          // 방금 입력한 비밀번호와 일치하면(= 본인) 그 계정으로 가입을 마무리한다. 진짜 가입된 계정이거나 비밀번호가 다르면 기존대로 '이미 가입' 오류.
+          try {
+            const cred = await A.signInWithEmailAndPassword(auth, email, password);
+            const hasRec = (await D.get(ref(`accounts/${cred.user.uid}`))).exists();
+            if (hasRec) { try { await A.signOut(auth); } catch { /* 무시 */ } throw e; }
+            target = cred.user;
+          } catch (e2) { if (e2 === e) throw e; await releaseTemp(temp); throw e; }
+        }
+        try { await writeAccount(target); }
+        catch (e) { // 경쟁으로 아이디를 뺏긴 경우 등: 방금 만든 계정을 되돌린다
+          try { await A.deleteUser(target); } catch { /* 무시 */ }
           throw authError('auth/id-taken');
         }
         return true;
@@ -261,7 +273,7 @@ export async function createFirebaseBackend() {
       const u = auth.currentUser;
       // 최근 로그인 요구: 익명(게스트) 계정은 예외. 오래된 세션이면 데이터를 지우기 전에 중단한다(부분 삭제 방지).
       if (u && !u.isAnonymous && Date.now() - Date.parse(u.metadata.lastSignInTime || 0) > 5 * 60 * 1000) throw new Error('REAUTH_REQUIRED');
-      const del = { [`accounts/${uid}`]: null, [`userChats/${uid}`]: null, [`friendRequests/${uid}`]: null, [`users/${uid}`]: null, [`locations/${uid}`]: null, [`online/${uid}`]: null, [`photos/${uid}`]: null, [`waves/${uid}`]: null, [`blocks/${uid}`]: null, [`friends/${uid}`]: null, [`shareState/${uid}`]: null, [`shares/${uid}`]: null };
+      const del = { [`accounts/${uid}`]: null, [`userChats/${uid}`]: null, [`friendRequests/${uid}`]: null, [`users/${uid}`]: null, [`locations/${uid}`]: null, [`online/${uid}`]: null, [`ipLog/${uid}`]: null, [`photos/${uid}`]: null, [`waves/${uid}`]: null, [`blocks/${uid}`]: null, [`friends/${uid}`]: null, [`shareState/${uid}`]: null, [`shares/${uid}`]: null };
       for (const f of friendUids) { del[`friends/${f}/${uid}`] = null; del[`shares/${f}/${uid}`] = null; }
       if (username) { del[`usernames/${username}`] = null; del[`loginIds/${username}`] = null; }
       await D.update(root, del);
@@ -288,6 +300,16 @@ export async function createFirebaseBackend() {
         await D.set(ref(`pushTokens/${uid}/${key}`), { k: token, t: D.serverTimestamp() });
         return { ok: true };
       } catch (e) { return { ok: false, reason: String(e?.code || e) }; }
+    },
+    /** 마지막 접속 IP 의 국가·묶음 해시를 기록(관리자 전용 열람). 기기당 6시간에 한 번만, 실패해도 조용히 무시 */
+    async reportNetwork(uid) {
+      try {
+        const last = load('netSent', null);
+        if (last && last.uid === uid && Date.now() - (last.t || 0) < 6 * 3600 * 1000) return;
+        const n = await fetchNet(); if (!n) return;
+        await D.set(ref(`ipLog/${uid}`), { h: await ipGroupHash(n.ip), cc: n.cc, t: ts() });
+        save('netSent', { uid, t: Date.now() });
+      } catch { /* 규칙 미배포·오프라인 등: 무시 */ }
     },
     async publishOnline(uid, cc, card) {
       const r = ref(`online/${uid}`);
