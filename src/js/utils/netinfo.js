@@ -5,16 +5,12 @@ async function getJson(url, ms = 4000) {
   try { const r = await fetch(url, { signal: ctl.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(String(r.status)); return r; } finally { clearTimeout(t); }
 }
 export async function fetchNet() {
-  try {
-    const txt = await (await getJson('https://www.cloudflare.com/cdn-cgi/trace')).text();
-    const ip = /^ip=(.+)$/m.exec(txt)?.[1]?.trim(); const cc = /^loc=([A-Z]{2})$/m.exec(txt)?.[1];
-    if (ip && cc) return { ip, cc };
-  } catch { /* 다음 방법 */ }
-  try {
-    const j = await (await getJson('https://api.country.is/')).json();
-    if (typeof j?.ip === 'string' && /^[A-Z]{2}$/.test(j?.country || '')) return { ip: j.ip, cc: j.country };
-  } catch { /* 포기 */ }
-  return null;
+  const tries = [
+    async () => { const txt = await (await getJson('https://www.cloudflare.com/cdn-cgi/trace')).text(); const ip = /^ip=(.+)$/m.exec(txt)?.[1]?.trim(); const cc = /^loc=([A-Z]{2})$/m.exec(txt)?.[1]; if (ip && cc) return { ip, cc }; throw new Error('x'); },
+    async () => { const j = await (await getJson('https://api.country.is/')).json(); if (typeof j?.ip === 'string' && /^[A-Z]{2}$/.test(j?.country || '')) return { ip: j.ip, cc: j.country }; throw new Error('x'); },
+    async () => { const j = await (await getJson('https://ipwho.is/')).json(); if (typeof j?.ip === 'string' && /^[A-Z]{2}$/.test(j?.country_code || '')) return { ip: j.ip, cc: j.country_code }; throw new Error('x'); },
+  ];
+  try { return await Promise.any(tries.map((f) => f())); } catch { return null; } // 가장 먼저 성공한 경로 사용(모바일 망·차단기 대비 병렬)
 }
 /** 같은 IP 면 같은 값(서비스 고유 접두어 포함 SHA-256 hex). 관리자 화면에서 '동일 IP 묶음'에만 쓴다. */
 export async function ipGroupHash(ip) {

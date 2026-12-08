@@ -892,6 +892,7 @@
         "h": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)" },
         "cc": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)" },
         "t": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+        "p": { ".validate": "newData.isString() && newData.val().matches(/^(anonymous|password|google|other)$/)" },
         "$other": { ".validate": false }
       }
     },

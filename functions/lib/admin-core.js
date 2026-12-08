@@ -201,8 +201,13 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
   let regCache = { t: 0, set: new Set() };
   async function regUids() {
     if (now() - regCache.t < 15000) return regCache.set;
-    const v = await valSoft('usernames'); regCache = { t: now(), set: new Set(v && typeof v === 'object' ? Object.values(v).filter((x) => typeof x === 'string') : []) };
-    return regCache.set;
+    // 정식 회원 = usernames(아이디 가입) ∪ adminRoster(관리자, 이메일 로그인) ∪ ipLog.p 가 anonymous 가 아닌 계정(구글 등 소셜 로그인)
+    const [v, roster, ipl] = await Promise.all([valSoft('usernames'), valSoft('adminRoster'), valSoft('ipLog')]);
+    const set = new Set(v && typeof v === 'object' ? Object.values(v).filter((x) => typeof x === 'string') : []);
+    if (roster && typeof roster === 'object') Object.keys(roster).forEach((u) => set.add(u));
+    if (ipl && typeof ipl === 'object') for (const [u, r] of Object.entries(ipl)) if (r && ['password', 'google', 'other'].includes(r.p)) set.add(u);
+    regCache = { t: now(), set };
+    return set;
   }
   async function memberStats() {
     const [reg, usersSnap] = await Promise.all([regUids(), db.ref('users').get()]);
@@ -217,10 +222,11 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     const [am, mods, onl, accs] = await Promise.all([authMap(uids), val('moderation'), Promise.all(uids.map((u) => val(`online/${u}/t`))), Promise.all(uids.map((u) => valSoft(`accounts/${u}`)))]);
     const ips = await Promise.all(uids.map((u) => valSoft(`ipLog/${u}`)));
     const cutoff = now() - 10 * 60 * 1000;
+    const rosterV = await valSoft('adminRoster'); const adm = new Set(rosterV && typeof rosterV === 'object' ? Object.keys(rosterV) : []);
     return rows.map(([uid, p], i) => { const a = am[uid]; const acc = accs[i]; return {
       uid, np: !p, loginId: acc?.id || '', ipCc: ips[i]?.cc || '', ipH: ips[i]?.h || '', ipT: Number(ips[i]?.t) || 0, n: p?.n || '', e: p?.e || '', u: p?.u || '', cc: p?.cc || '', gd: p?.gd || '', c: p?.c || a?.created || 0, pv: p?.pv === true,
-      email: canSeePII(ctx) ? (a?.email || acc?.em || '') : '', guest: a ? !!a.guest : !(acc || reg.has(uid)), disabled: !!a?.disabled, providers: a?.providers || (acc ? ['password'] : []),
-      lastActive: Math.max(a?.lastRefresh || 0, Number(onl[i]) || 0), online: Number(onl[i]) > cutoff, isAdmin: !!a?.isAdmin,
+      email: canSeePII(ctx) ? (a?.email || acc?.em || '') : '', guest: reg.has(uid) ? false : (a ? !!a.guest : !acc), disabled: !!a?.disabled, providers: a?.providers || (acc ? ['password'] : []),
+      lastActive: Math.max(a?.lastRefresh || 0, Number(onl[i]) || 0), online: Number(onl[i]) > cutoff, isAdmin: !!a?.isAdmin || adm.has(uid), prov: ips[i]?.p || '',
       mod: mods?.[uid]?.state || 'active' }; });
   }
 

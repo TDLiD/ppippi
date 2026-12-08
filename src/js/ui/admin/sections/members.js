@@ -5,8 +5,8 @@ import { h, card, btn, table, num, ago, fmtDate, short, loadInto, modBadge, badg
 const flagOf = (cc) => (/^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map((c) => 0x1F1A5 + c.charCodeAt(0))) : '');
 const FILTERS = ['all', 'member', 'guest', 'online', 'new', 'active', 'inactive', 'unverified', 'phone', 'review', 'suspended'];
 const FB = { // strings.js 에 키가 없을 때(예전 파일이 캐시된 경우)만 쓰는 대체 문구
-  ko: { 'mem.f.member': '정식 가입 회원', 'mem.registered': '정식', 'mem.ip': '최근 접속 IP(국가)', 'mem.ipGroup': '동일 IP {n}명', 'mem.noProfile': '프로필 미완성' },
-  en: { 'mem.f.member': 'Registered members', 'mem.registered': 'Registered', 'mem.ip': 'Last IP (country)', 'mem.ipGroup': 'Same IP ×{n}', 'mem.noProfile': 'Profile incomplete' },
+  ko: { 'mem.f.member': '정식 가입 회원', 'mem.registered': '정식', 'mem.ip': '최근 접속 IP(국가)', 'mem.ipGroup': '동일 IP {n}명', 'mem.noProfile': '프로필 미완성', 'mem.ipFail': '조회 실패', 'role.admin': '관리자' },
+  en: { 'mem.f.member': 'Registered members', 'mem.registered': 'Registered', 'mem.ip': 'Last IP (country)', 'mem.ipGroup': 'Same IP ×{n}', 'mem.noProfile': 'Profile incomplete', 'mem.ipFail': 'Lookup failed', 'role.admin': 'Admin' },
 };
 const T = (key, vars) => {
   const v = T0(key, vars); if (v !== key) return v;
@@ -33,8 +33,8 @@ function list({ api, go, role }, el, query) {
     { k: 'cc', label: T('mem.cc'), render: (r) => r.cc || '—' },
     { k: 'c', label: T('mem.joined'), render: (r) => fmtDate(r.c), csv: (r) => (r.c ? new Date(r.c).toISOString() : '') },
     { k: 'lastActive', label: T('mem.last'), render: (r) => (r.online ? badge(T('common.onlineNow'), 'ok') : ago(r.lastActive)), csv: (r) => (r.lastActive ? new Date(r.lastActive).toISOString() : '') },
-    { k: 'mod', label: T('mem.status'), render: (r) => h('span', { class: 'ax-tags' }, modBadge(r.mod), r.disabled && badge(T('mem.disabled'), 'bad'), (r.guest ? badge(T('mem.guest'), '') : badge(T('mem.registered'), 'ok')), r.pv && badge('📱', '')), csv: (r) => r.mod },
-    { k: 'ip', label: T('mem.ip'), render: (r) => (r.ipCc ? h('span', { class: 'ax-ip', title: r.ipT ? fmtDate(r.ipT) : '' }, `${flagOf(r.ipCc)} ${r.ipCc}`, h('small', { text: ` #${(r.ipH || '').slice(0, 6)}` })) : '—'), csv: (r) => (r.ipCc ? `${r.ipCc} #${(r.ipH || '').slice(0, 6)}` : '') },
+    { k: 'mod', label: T('mem.status'), render: (r) => h('span', { class: 'ax-tags' }, modBadge(r.mod), r.disabled && badge(T('mem.disabled'), 'bad'), (r.isAdmin ? badge(T('role.admin'), 'ok') : r.guest ? badge(T('mem.guest'), '') : badge(T('mem.registered'), 'ok')), r.pv && badge('📱', '')), csv: (r) => r.mod },
+    { k: 'ip', label: T('mem.ip'), render: (r) => (r.ipCc === 'ZZ' ? h('span', { class: 'ax-ip', title: r.ipT ? fmtDate(r.ipT) : '' }, `⚠ ${T('mem.ipFail')}`) : r.ipCc ? h('span', { class: 'ax-ip', title: r.ipT ? fmtDate(r.ipT) : '' }, `${flagOf(r.ipCc)} ${r.ipCc}`, h('small', { text: ` #${(r.ipH || '').slice(0, 6)}` })) : '—'), csv: (r) => (r.ipCc && r.ipCc !== 'ZZ' ? `${r.ipCc} #${(r.ipH || '').slice(0, 6)}` : '') },
   ];
   async function loadStats() { // 필터 메뉴의 '전체 / 정식 가입 회원 / 게스트' 항목에 인원수를 붙인다
     try {

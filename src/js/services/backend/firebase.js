@@ -304,11 +304,19 @@ export async function createFirebaseBackend() {
     /** 마지막 접속 IP 의 국가·묶음 해시를 기록(관리자 전용 열람). 기기당 6시간에 한 번만, 실패해도 조용히 무시 */
     async reportNetwork(uid) {
       try {
+        const cu = auth.currentUser; // 로그인 방식: 관리자 화면의 '정식/게스트' 분류에 쓴다(익명=게스트)
+        const prov = !cu || cu.isAnonymous ? 'anonymous' : (cu.providerData || []).some((x) => x.providerId === 'google.com') ? 'google' : (cu.providerData || []).some((x) => x.providerId === 'password') ? 'password' : 'other';
         const last = load('netSent', null);
-        if (last && last.uid === uid && Date.now() - (last.t || 0) < 6 * 3600 * 1000) return;
-        const n = await fetchNet(); if (!n) { console.warn('[ppippi] IP 국가 조회 실패(광고 차단기/네트워크 확인)'); return; }
-        await D.set(ref(`ipLog/${uid}`), { h: await ipGroupHash(n.ip), cc: n.cc, t: ts() });
-        save('netSent', { uid, t: Date.now() });
+        const fresh = last && last.uid === uid && last.p === prov && Date.now() - (last.t || 0) < (last.fail ? 30 * 60 * 1000 : 6 * 3600 * 1000);
+        if (fresh) return;
+        const n = await fetchNet();
+        if (!n) { // 조회 실패: 이 기기에서 성공 기록이 없으면 'ZZ' 진단 기록을 남겨 관리자가 '쓰기는 되지만 조회가 막힘'을 구분하게 한다
+          console.warn('[ppippi] IP 국가 조회 실패(광고 차단기/네트워크/비공개 릴레이 확인)');
+          if (!last || last.uid !== uid || last.fail) { await D.set(ref(`ipLog/${uid}`), { h: await ipGroupHash(`unknown:${uid}`), cc: 'ZZ', t: ts(), p: prov }); save('netSent', { uid, p: prov, t: Date.now(), fail: true }); }
+          return;
+        }
+        await D.set(ref(`ipLog/${uid}`), { h: await ipGroupHash(n.ip), cc: n.cc, t: ts(), p: prov });
+        save('netSent', { uid, p: prov, t: Date.now() });
       } catch (e) { console.warn('[ppippi] 접속 국가 기록 실패:', e?.code || e?.message || e); /* 규칙 미배포(PERMISSION_DENIED)·오프라인 등: 앱 동작에는 영향 없음 */ }
     },
     async publishOnline(uid, cc, card) {

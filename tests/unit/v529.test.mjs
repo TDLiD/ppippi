@@ -15,3 +15,7 @@ test('fetchNet: 1차 실패 시 api.country.is 로 대체, 둘 다 실패하면 
   assert.equal(await fetchNet(), null);
 });
 test.after(() => { globalThis.fetch = realFetch; });
+test('fetchNet: 1·2차가 막혀도 3차(ipwho.is)로 성공', async () => {
+  globalThis.fetch = async (u) => { if (!String(u).includes('ipwho')) throw new Error('blocked'); return { ok: true, json: async () => ({ ip: '192.0.2.5', country_code: 'ID' }) }; };
+  assert.deepEqual(await fetchNet(), { ip: '192.0.2.5', cc: 'ID' });
+});

@@ -95,8 +95,8 @@ test('v5.2.7 accounts 읽기가 규칙으로 거절돼도 회원 목록은 실�
 test('v5.2.8 정식 회원/게스트 구분: 필터·통계(usernames 기준, accounts 읽기 불가여도 동작)', async () => {
   const db = mkDb({ users: { u1: { n: 'a', e: 'm01', u: 'a', c: 3 }, u2: { n: 'b', e: 'm01', u: 'b', c: 2 }, g1: { n: 'g', e: 'm01', u: 'g', c: 1 } }, usernames: { kim_a: 'u1', lee_b: 'u2' }, adminRoster: { a1: { id: 'admin', role: 'super' } } });
   const core = createCore({ db, auth: authStub, config: { browserMode: true } }); const tk = { uid: 'a1', token: { admin: true, role: 'super' } };
-  assert.deepEqual(await core.call('memberStats', tk, {}), { total: 3, registered: 2, guests: 1 });
-  const m = await core.call('listMembers', tk, { filter: 'member' }); assert.deepEqual(m.rows.map((r) => r.uid).sort(), ['u1', 'u2']);
+  assert.deepEqual(await core.call('memberStats', tk, {}), { total: 4, registered: 3, guests: 1 });
+  const m = await core.call('listMembers', tk, { filter: 'member' }); assert.deepEqual(m.rows.map((r) => r.uid).sort(), ['a1', 'u1', 'u2']);
   const g = await core.call('listMembers', tk, { filter: 'guest' }); assert.deepEqual(g.rows.map((r) => r.uid), ['g1']);
 });
 
@@ -118,8 +118,21 @@ test('v5.2.9 같은 IP 의 게스트는 한 줄로 묶고(정식 회원은 묶�
 test('v5.2.11 프로필(users)이 없는 정식 가입자도 정식 회원 목록·수에 포함된다', async () => {
   const db = mkDb({ users: { u1: { n: 'a', e: 'm01', u: 'a', c: 3 }, g1: { n: 'g', e: 'm01', u: 'g', c: 1 } }, usernames: { aa: 'u1', bb: 'u2' }, accounts: { u2: { id: 'bb', em: 'b@x.com', c: 9 } }, adminRoster: { a1: { id: 'admin', role: 'super' } } });
   const core = createCore({ db, auth: authStub, config: { browserMode: true } }); const tk = { uid: 'a1', token: { admin: true, role: 'super' } };
-  assert.deepEqual(await core.call('memberStats', tk, {}), { total: 3, registered: 2, guests: 1 });
+  assert.deepEqual(await core.call('memberStats', tk, {}), { total: 4, registered: 3, guests: 1 });
   const l = await core.call('listMembers', tk, { filter: 'member' });
-  assert.deepEqual(l.rows.map((r) => r.uid).sort(), ['u1', 'u2']);
+  assert.deepEqual(l.rows.map((r) => r.uid).sort(), ['a1', 'u1', 'u2']);
   const u2 = l.rows.find((r) => r.uid === 'u2'); assert.equal(u2.np, true); assert.equal(u2.loginId, 'bb'); assert.equal(u2.email, 'b@x.com');
+});
+
+test('v5.2.15: 관리자·소셜 로그인(ipLog.p)은 게스트가 아니고, 익명은 게스트로 남는다', async () => {
+  const db = mkDb({ users: { a1: { n: 'PPIPPI Admin', c: 1 }, g1: { n: 'James Kim', c: 2 }, x1: { n: 'guest', c: 3 }, r1: { n: 'reg', c: 4 } },
+    adminRoster: { a1: { id: 'admin', role: 'super' } }, usernames: { reg: 'r1' }, ipLog: { g1: { h: 'a'.repeat(64), cc: 'ID', t: 1, p: 'google' }, x1: { h: 'b'.repeat(64), cc: 'ZZ', t: 1, p: 'anonymous' } } });
+  const core = createCore({ db, auth: authStub, config: { browserMode: true } });
+  const tk = { uid: 'a1', token: { admin: true, role: 'super' } };
+  const r = await core.call('listMembers', tk, { filter: 'all' });
+  const by = Object.fromEntries(r.rows.map((x) => [x.uid, x]));
+  assert.equal(by.a1.guest, false); assert.equal(by.a1.isAdmin, true);
+  assert.equal(by.g1.guest, false); assert.equal(by.r1.guest, false); assert.equal(by.x1.guest, true);
+  const st = await core.call('memberStats', tk, {});
+  assert.equal(st.guests, 1); assert.equal(st.registered, 3);
 });
