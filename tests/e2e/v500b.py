@@ -44,7 +44,8 @@ with sync_playwright() as pw:
     p.click('button:has-text("회원 완전 삭제")'); p.wait_for_selector('.ax-modal'); check('모달 role=dialog + aria-modal', p.get_attribute('.ax-modal','role')=='dialog' and p.get_attribute('.ax-modal','aria-modal')=='true')
     p.keyboard.press('Escape'); p.wait_for_timeout(200); check('Esc 로 모달 닫힘', p.locator('.ax-modal').count()==0)
     # 언어: 저장된 prefs.lang 사용 → 재로딩 후 문구 변경
-    for code,word in [('en','Dashboard'),('ja','ダッシュボード'),('zh','仪表盘'),('ko','대시보드')]:
+    check('언어 선택은 ko·en 두 가지뿐', sorted(p.eval_on_selector_all('.ax-top select.ax-lang option','o=>o.map(x=>x.value)'))==['en','ko'])
+    for code,word in [('en','Dashboard'),('ko','대시보드')]:
         p.select_option('.ax-top select.ax-lang',code); p.wait_for_load_state('load'); p.wait_for_selector('.ax-shell',timeout=8000) if False else None
         p.wait_for_timeout(600)
         if p.locator('.ax-login-card').count(): enter(p)

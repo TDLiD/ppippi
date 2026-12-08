@@ -67,12 +67,12 @@ test('서버: 프로비저닝은 환경변수만 사용하고 비밀을 출력�
   assert.doesNotMatch(t, /console\.(log|error)\([^)]*\bpw\b/);
   assert.match(t, /mustChange: true/); assert.match(t, /이미 프로비저닝됨/);
 });
-test('i18n: 관리자 문구는 ko/en/ja/zh 모두 같은 키 · 사용된 모든 키가 존재', async () => {
+test('i18n: 관리자 문구는 ko/en 같은 키(관리자 화면은 ko·en 만) · 사용된 모든 키가 존재', async () => {
   globalThis.localStorage ??= { getItem: () => null, setItem() {} };
   const src = readFileSync(root + 'src/js/ui/admin/strings.js', 'utf8');
   const D = JSON.parse(src.match(/const D = (\{[\s\S]*?\});\n\nexport function T/)[1]);
-  const k = Object.keys(D.ko); for (const l of ['en', 'ja', 'zh']) assert.deepEqual(Object.keys(D[l]).sort(), [...k].sort(), l);
-  for (const l of ['ko', 'en', 'ja', 'zh']) for (const key of k) assert.ok(D[l][key].trim().length, `${l}:${key}`);
+  const k = Object.keys(D.ko); for (const l of ['en']) assert.deepEqual(Object.keys(D[l]).sort(), [...k].sort(), l);
+  for (const l of ['ko', 'en']) for (const key of k) assert.ok(D[l][key].trim().length, `${l}:${key}`);
   const used = new Set();
   for (const f of walk(root + 'src/js/ui/admin').filter((x) => x.endsWith('.js'))) for (const m of readFileSync(f, 'utf8').matchAll(/\bT\(\s*'([\w.+-]+)'/g)) used.add(m[1]);
   assert.deepEqual([...used].filter((x) => !D.ko[x]), []);
