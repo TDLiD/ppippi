@@ -3,6 +3,7 @@
 //  tab: 하단 탭 하이라이트 대상,  fullscreen: 하단 탭 숨김
 export const routes = [
   { path: '/welcome', public: true, load: () => import('./ui/views/welcome.js') },
+  { path: '/dashboard', tab: 'dashboard', load: () => import('./ui/views/dashboard.js') },
   { path: '/friends', tab: 'friends', load: () => import('./ui/views/friends.js') },
   { path: '/nearby', tab: 'nearby', load: () => import('./ui/views/nearby.js') },
   { path: '/map', tab: 'map', load: () => import('./ui/views/map.js') },

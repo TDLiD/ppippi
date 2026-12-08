@@ -73,8 +73,8 @@ function bootMember() {
   const tabbar = $('#tabbar');
   const badge = $('#badge-inbox');
   const badgeFriends = $('#badge-friends');
-  for (const k of ['map', 'friends', 'nearby', 'inbox', 'profile']) {
-    const key = { map: 'tab.map', friends: 'tab.friends', nearby: 'tab.discover', inbox: 'tab.messages', profile: 'tab.profile' }[k];
+  for (const k of ['dashboard', 'map', 'friends', 'nearby', 'inbox', 'profile']) {
+    const key = { dashboard: 'tab.dashboard', map: 'tab.map', friends: 'tab.friends', nearby: 'tab.discover', inbox: 'tab.messages', profile: 'tab.profile' }[k];
     $(`#t-${k}`).textContent = t(key);
   }
   // index.html 고정 문구도 선택 언어로
@@ -84,6 +84,7 @@ function bootMember() {
   $('.brand')?.setAttribute('aria-label', t('html.home'));
   $('#net-status')?.setAttribute('title', t('html.online'));
   $('#tabbar')?.setAttribute('aria-label', t('html.menu'));
+  { const al = $('#admin-link'); if (al) { al.title = t('nav.adminGo'); al.setAttribute('aria-label', t('nav.adminGo')); const tx = al.querySelector('.admin-link-t'); if (tx) tx.textContent = t('nav.admin'); } }
   // 상단 언어 전환(KO/EN). 그 외 언어(ja/zh)는 내 정보 > 언어에서 선택
   const langBox = $('#lang-switch');
   for (const [code, label] of [['ko', 'KO'], ['en', 'EN']]) {
@@ -112,7 +113,7 @@ function bootMember() {
         return '/welcome';
       }
       if (phase === 'ready' && route.path === '/welcome') {
-        const to = pendingPath || '/map';
+        const to = pendingPath || '/dashboard';
         pendingPath = null;
         return to;
       }

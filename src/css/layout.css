@@ -47,7 +47,7 @@
 
 .tabbar {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   height: calc(var(--tab-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
@@ -213,3 +213,10 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 /* v5.0.0: 운영 공지/점검 안내 줄(관리자 전역 설정) */
 .app-notice { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 54px); z-index: 40; padding: 8px 14px; font-size: 13px; font-weight: 700; text-align: center; background: var(--brand-soft, #eef); color: var(--brand-strong, var(--brand)); border-bottom: 1px solid var(--line, #0001); }
 .app-notice[data-lvl='warn'] { background: #fff3cd; color: #7a5200; }
+
+/* 관리자 센터로 이동(회원 앱 상단바). 관리자 로그인이 필요하며 이 버튼은 권한을 주지 않는다 */
+.admin-link { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--line, rgb(128 128 128 / 35%)); border-radius: 999px; font-size: 12px; font-weight: 800; color: var(--muted); text-decoration: none; white-space: nowrap; flex: none; }
+.admin-link:hover, .admin-link:focus-visible { color: var(--text, inherit); border-color: var(--brand); }
+@media (max-width: 560px) { .admin-link-t { display: none; } .admin-link { padding: 4px 8px; } }
+@media (max-width: 420px) { .topbar .brand-mark { width: auto; height: 28px; } .topbar { gap: 4px; } .admin-link { padding: 4px 6px; } .lang-switch button { padding: 4px 6px; } }
+@media (max-width: 340px) { .topbar .brand-mark { height: 22px; } .topbar { padding: 0 6px; } .version { font-size: 10px; padding: 1px 4px; } .lang-switch button { padding: 3px 4px; font-size: 10px; } #mode-pill { display: none; } }

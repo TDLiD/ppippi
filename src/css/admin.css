@@ -88,3 +88,5 @@ textarea.ax-input{resize:vertical}select.ax-input{width:auto;min-width:0}
   .ax-set{flex-direction:column;align-items:stretch}.ax-set .ax-input{width:100%}.ax-chart.donut{grid-template-columns:1fr}.ax-crumbs{font-size:12px}.ax-top{padding:8px 10px}
 }
 @media (prefers-reduced-motion:reduce){.ax-skel-row,.ax-spin{animation:none}}
+
+.ax-toapp{display:inline-flex;align-items:center;gap:4px;text-decoration:none;white-space:nowrap;flex:none;padding:8px 12px;min-height:38px}@media (max-width:700px){.ax-toapp-t{display:none}}

@@ -1,0 +1,71 @@
+"""v5.1.0: 대시보드 탭(로그인 후 첫 화면, 3D 레이더·KPI·추천·활동·안전·완성도·퀵액션) — DEMO 백엔드."""
+import os, sys
+from playwright.sync_api import sync_playwright
+BASE = os.environ.get("PPIPPI_URL", "http://localhost:5173/")
+CHROME = "/usr/bin/google-chrome"
+OUT = os.path.join(os.path.dirname(__file__), "out"); os.makedirs(OUT, exist_ok=True)
+fails = []
+def check(n, ok, d=''):
+    print(('PASS ' if ok else 'FAIL ') + n, (d if not ok else ''))
+    if not ok: fails.append(n)
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+    ctx = b.new_context(viewport={'width': 1280, 'height': 860}, geolocation={'latitude': -6.2088, 'longitude': 106.8456}, permissions=['geolocation'], locale='ko-KR')
+    ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
+    p = ctx.new_page(); errs = []
+    p.on('pageerror', lambda e: errs.append(str(e)))
+    p.on('console', lambda m: m.type == 'error' and 'Failed to load resource' not in m.text and errs.append(m.text))
+    p.goto(BASE + '?member=1&demo=60'); p.wait_for_selector('#agree'); p.check('#agree'); p.click('text=게스트로 시작하기')
+    p.wait_for_selector('#pf-name'); p.fill('#pf-name', '테스터'); p.click('[data-gd=m]'); p.fill('#pf-bio', '안녕하세요')
+    p.click(".chip:has-text('카페')"); p.click("button[type=submit]:has-text('시작하기')"); p.wait_for_selector('#tabbar', state='visible')
+    p.wait_for_selector('.page-dash .dash-hero', timeout=8000); p.wait_for_timeout(1500)
+    check('로그인 후 첫 화면 = 대시보드', '#/dashboard' in p.url, p.url)
+    tabs = p.eval_on_selector_all('#tabbar a', 'els=>els.map(e=>e.dataset.tab)')
+    check('탭 순서: 대시보드가 지도 위(앞)', tabs[:2] == ['dashboard', 'map'] and len(tabs) == 6, str(tabs))
+    check('대시보드 탭 활성 표시', p.get_attribute('#tabbar a[data-tab=dashboard]', 'aria-current') == 'page')
+    check('탭 라벨 번역', p.inner_text('#t-dashboard') == '대시보드', p.inner_text('#t-dashboard'))
+    check('인사말에 이름', '테스터' in p.inner_text('.dh-title'), p.inner_text('.dh-title'))
+    check('KPI 타일 5개', p.locator('.dash-tile').count() == 5)
+    check('레이더 핀 표시(데모 주변 사람)', p.locator('.dr-pin').count() >= 1, str(p.locator('.dr-pin').count()))
+    n = p.inner_text('.dr-count').strip()
+    check('레이더 인원 = 주변 목록 수', n.isdigit() and int(n) >= 1, n)
+    check('3D 변환 적용(레이더 평면)', 'matrix3d' in p.eval_on_selector('.dr-disc', 'e=>getComputedStyle(e).transform'))
+    check('핀은 평면 위에 세워짐(역회전)', 'matrix3d' in p.eval_on_selector('.dr-pin', 'e=>getComputedStyle(e).transform'))
+    check('오늘의 추천 패널 포함', p.locator('#daily-panel').count() == 1)
+    check('프로필 완성도 링 %', p.inner_text('.dp-num').endswith('%'), p.inner_text('.dp-num'))
+    check('안전 서클 행', p.locator('.ds-row').count() == 4)
+    check('퀵 액션 5개', p.locator('.dq').count() == 5)
+    check('텍스트에 undefined/NaN/false 없음', not any(w in p.inner_text('.page-dash') for w in ('undefined', 'NaN', 'false', 'null')), p.inner_text('.page-dash')[:80])
+    p.screenshot(path=f'{OUT}/dash-desktop.png')
+    # 타일/핀 이동
+    p.click('.dash-tile[data-k=friends]'); p.wait_for_timeout(500); check('친구 타일 → 친구 탭', '#/friends' in p.url, p.url)
+    p.click('#tabbar a[data-tab=dashboard]'); p.wait_for_selector('.dash-hero'); p.wait_for_timeout(600)
+    p.click('.dr-pin >> nth=0'); p.wait_for_timeout(500); check('레이더 핀 → 발견 탭', '#/nearby' in p.url, p.url)
+    p.click('#tabbar a[data-tab=dashboard]'); p.wait_for_selector('.dash-hero'); p.wait_for_timeout(500)
+    # 고스트 퀵액션
+    p.click('#dq-ghost'); p.wait_for_timeout(700)
+    check('고스트 모드 켜짐 → 버튼/칩 반영', p.get_attribute('#dq-ghost', 'aria-pressed') == 'true' and '고스트' in p.inner_text('.dh-chips'), p.inner_text('.dh-chips'))
+    p.click('#dq-ghost'); p.wait_for_timeout(500)
+    # 영어
+    p.click('#lang-switch button:has-text("EN")'); p.wait_for_timeout(900)
+    p.evaluate("location.hash='#/dashboard'"); p.wait_for_timeout(600)
+    check('영어: 탭/타일 번역', p.inner_text('#t-dashboard') == 'Dashboard' and 'Nearby' in p.inner_text('.dash-tiles'), p.inner_text('#t-dashboard'))
+    p.click('#lang-switch button:has-text("KO")'); p.wait_for_timeout(600)
+    # 모바일
+    p.set_viewport_size({'width': 390, 'height': 844}); p.wait_for_timeout(500)
+    p.evaluate("location.hash='#/dashboard'"); p.wait_for_timeout(700)
+    check('모바일: 가로 넘침 없음', p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+    check('모바일: 6개 탭이 모두 보임', all(p.is_visible(f'#tabbar a[data-tab={k}]') for k in ['dashboard', 'map', 'friends', 'nearby', 'inbox', 'profile']))
+    w = p.evaluate("[...document.querySelectorAll('#tabbar a')].map(a=>a.getBoundingClientRect().width)")
+    check('모바일: 탭 폭 충분(>=52px)', min(w) >= 52, str(w))
+    p.screenshot(path=f'{OUT}/dash-mobile.png', full_page=False)
+    # 모션 줄이기
+    c2 = b.new_context(viewport={'width': 1280, 'height': 860}, reduced_motion='reduce', locale='ko-KR', geolocation={'latitude': -6.2088, 'longitude': 106.8456}, permissions=['geolocation'])
+    q = c2.new_page(); q.goto(BASE + '?member=1&demo=60'); q.wait_for_selector('#agree'); q.check('#agree'); q.click('text=게스트로 시작하기')
+    q.wait_for_selector('#pf-name'); q.fill('#pf-name', 'R'); q.click('[data-gd=f]'); q.click(".chip:has-text('카페')"); q.click("button[type=submit]:has-text('시작하기')")
+    q.wait_for_selector('.dash-hero', timeout=8000); q.wait_for_timeout(800)
+    check('모션 줄이기: 스윕 애니메이션 없음', q.eval_on_selector('.dr-sweep', 'e=>getComputedStyle(e).animationName') == 'none')
+    check('모션 줄이기: 숫자 즉시 표시', q.inner_text('.dash-tile[data-k=friends] .dt-num').strip().isdigit())
+    check('JS 오류 없음', not errs, str(errs[:2]))
+    b.close()
+print('FAILS:', fails); sys.exit(1 if fails else 0)

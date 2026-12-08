@@ -20,7 +20,7 @@ export function initEffects() {
     const r = cur.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const px = (ev.clientX - r.left) / r.width, py = (ev.clientY - r.top) / r.height;
-    const max = cur.matches('.globe-fig, .page-hero') ? MAX_DEG.big : MAX_DEG.card;
+    const max = cur.matches('.globe-fig, .page-hero, .dash-hero') ? MAX_DEG.big : MAX_DEG.card;
     cur.style.setProperty('--ry', `${((px - 0.5) * 2 * max).toFixed(2)}deg`);
     cur.style.setProperty('--rx', `${((0.5 - py) * 2 * max).toFixed(2)}deg`);
     cur.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
