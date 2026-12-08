@@ -10,6 +10,7 @@ import { t } from '../../i18n/index.js';
 import { formatDistance, formatAgo, formatClock } from '../../utils/geo.js';
 import { avatarEl } from '../avatar.js';
 import { createDailyPicks } from '../components/daily-picks.js';
+import { createPlaceInfo } from '../components/place-info.js';
 
 const MAX_PINS = 12;
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -91,6 +92,9 @@ export function mount(root) {
   const picks = createDailyPicks();
   const picksBox = h('div', { class: 'dash-box dash-picks' }, picks.el);
 
+  // ───────── 내 위치 정보(날씨·환율·뉴스) ─────────
+  const place = createPlaceInfo();
+
   // ───────── 활동 ─────────
   const actList = h('div', { class: 'da-list' });
   const actCard = h('section', { class: 'panel dash-card dash-activity', 'data-tilt': '' }, h('h2', { text: t('dash.activity') }), actList);
@@ -114,7 +118,7 @@ export function mount(root) {
     ghostBtn,
     qa('🗺️', t('dash.qMap'), () => { location.hash = '#/map'; }, 'dq-map'));
 
-  page.append(hero, tiles, quick, h('div', { class: 'dash-grid' }, picksBox, h('div', { class: 'dash-side' }, actCard, safeCard, profCard)));
+  page.append(hero, tiles, quick, h('div', { class: 'dash-grid' }, picksBox, place.el), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard));
 
   // ───────── 렌더 ─────────
   const sigs = {};
@@ -233,7 +237,7 @@ export function mount(root) {
 
   const paint = rafOnce(() => {
     if (dead) return;
-    const s = store.get(); paintHero(s); paintTiles(s); paintActivity(s); paintSafety(s); paintProfile(s); paintQuick(s);
+    const s = store.get(); paintHero(s); paintTiles(s); paintActivity(s); paintSafety(s); paintProfile(s); paintQuick(s); place.update(s);
   });
 
   async function loadEvents() {
@@ -251,5 +255,5 @@ export function mount(root) {
   paint(); loadEvents();
   const tick = setInterval(() => { sigs.greet = ''; sigs.act = ''; paint(); }, 60000); // 인사말(시간대)·'n분 전' 표기 갱신
   const unLoc = store.subscribe(['me'], () => loadEvents());
-  return { unmount() { dead = true; clearInterval(tick); un(); unLoc(); picks.destroy?.(); } };
+  return { unmount() { dead = true; clearInterval(tick); un(); unLoc(); picks.destroy?.(); place.destroy(); } };
 }
