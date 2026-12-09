@@ -471,6 +471,25 @@ export async function createFirebaseBackend() {
         cb(out.sort((a, b) => b.t - a.t));
       });
     },
+    // ───── v5.6.0 신뢰·평판 (전부 읽기 전용. 점수·경고·제한은 서버/관리자만 쓸 수 있다 — firebase/database.rules.json) ─────
+    onTrust(uid, cb) { return D.onValue(ref(`trust/${uid}`), (snap) => cb(snap.val()), () => cb(null)); },
+    onTrustTx(uid, cb) {
+      return D.onValue(D.query(ref(`trustTx/${uid}`), D.orderByChild('t'), D.limitToLast(50)), (snap) => {
+        const out = []; snap.forEach((c) => { const v = c.val(); if (v && !v.pend) out.push({ id: c.key, ...v }); }); cb(out.reverse());
+      }, () => cb([]));
+    },
+    onTrustWarns(uid, cb) { return D.onValue(ref(`trustWarn/${uid}`), (snap) => { const out = []; snap.forEach((c) => { out.push({ id: c.key, ...c.val() }); }); cb(out.sort((a, b) => b.t - a.t)); }, () => cb([])); },
+    onTrustNotes(uid, cb) { return D.onValue(D.query(ref(`trustNote/${uid}`), D.orderByChild('t'), D.limitToLast(30)), (snap) => { const out = []; snap.forEach((c) => { out.push({ id: c.key, ...c.val() }); }); cb(out.reverse()); }, () => cb([])); },
+    onAppeals(uid, cb) { return D.onValue(ref(`trustAppeal/${uid}`), (snap) => cb(snap.val() || {}), () => cb({})); },
+    async getTrustPolicy() { try { return (await D.get(ref('trustPolicy'))).val(); } catch { return null; } },
+    async getTrustPub(uids) {
+      const out = {}; await Promise.all([...new Set(uids)].slice(0, 60).map(async (u) => { try { const v = (await D.get(ref(`trustPub/${u}`))).val(); if (v) out[u] = v; } catch { /* 규칙 미배포 등: 배지 없음 */ } })); return out;
+    },
+    /** 이의제기: 본인 경고에 대해 1회, pending 상태로만 생성(규칙). 심사 결과는 관리자만 쓴다. */
+    async submitAppeal(uid, wid, { why, ev }) { await D.set(ref(`trustAppeal/${uid}/${wid}`), { why: String(why).slice(0, 500), ev: String(ev || '').slice(0, 500), t: Date.now(), s: 'pending' }); },
+    /** 긍정 피드백: 대화당 1회(경로가 chatId/내uid), 1:1 대화 상대(친구)에게만(규칙) */
+    async submitFeedback(chatId, uid, to, cats) { await D.set(ref(`trustFb/${chatId}/${uid}`), { to, c: cats.join(','), t: Date.now() }); },
+    async getFeedback(chatId, uid) { try { return (await D.get(ref(`trustFb/${chatId}/${uid}`))).val(); } catch { return null; } },
     onFriends(uid, cb) {
       return D.onValue(ref(`friends/${uid}`), (snap) => {
         const out = [];
@@ -537,11 +556,12 @@ export async function createFirebaseBackend() {
       await D.update(root, up);
     },
     /** 신고 + 검토 컨텍스트. reportIdx 는 (신고자, 대상) 쌍당 24시간 1회 제한과 '서로 다른 신고자 수' 집계용 */
-    async report({ by, target, why, ctx, msgs }) {
+    async report({ by, target, why, ctx, msgs, d }) {
       const key = D.push(ref('reports')).key;
       const t = ts();
       const rec = { by, target, why: String(why).slice(0, 200), t, c: ctx || {} };
       if (msgs?.length) rec.m = msgs.slice(0, 5);
+      if (d) rec.d = String(d).slice(0, 300);
       await D.update(root, { [`reports/${key}`]: rec, [`reportIdx/${target}/${by}`]: t });
     },
     async getRecentMessages(chatId, peerUid, n = 5) {

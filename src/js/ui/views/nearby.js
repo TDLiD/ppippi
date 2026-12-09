@@ -2,7 +2,7 @@
 import { h, reconcile, setText } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
-import { INTERESTS, LANGUAGES, LIMITS, PRESETS, RADII_M, REPORT_REASONS, COUNTRY_CODES, COUNTRY_ALL, STATUSES } from '../../config/constants.js';
+import { INTERESTS, LANGUAGES, LIMITS, PRESETS, RADII_M, COUNTRY_CODES, COUNTRY_ALL, STATUSES } from '../../config/constants.js';
 import { flagOf } from '../../utils/country.js';
 import { FRESH_FILTERS, isDefaultFilters } from '../../services/filters.js';
 import { t, presetName, interestLabel } from '../../i18n/index.js';
@@ -10,6 +10,7 @@ import { formatAgo, formatRadius } from '../../utils/geo.js';
 import { rafOnce } from '../../utils/throttle.js';
 import { createPersonCard, updatePersonCard } from '../components/person-card.js';
 import { confirmSheet, openSheet } from '../sheet.js';
+import { openReportSheet } from '../report-sheet.js';
 import { toast } from '../toast.js';
 import { avatarText } from '../avatar.js';
 import { createDailyPicks } from '../components/daily-picks.js';
@@ -186,7 +187,7 @@ export function mount(root) {
     openSheet({
       title: `${avatarText(person.e)} ${person.n}`.trim(),
       actions: [
-        { label: t('common.report'), run: () => openSheet({ title: t('report.title'), actions: REPORT_REASONS.map((r) => ({ label: t(`rr.${r}`), run: () => actions.report(person.uid, r, 'nearby') })) }) },
+        { label: t('common.report'), run: () => openReportSheet(person.uid, 'nearby') },
         { label: t('common.blockDo'), danger: true, run: async () => {
           if (await confirmSheet({ title: t('block.confirmTitle', { name: person.n }), message: t('block.msgList'), confirmLabel: t('common.block'), danger: true })) actions.block(person.uid);
         } },

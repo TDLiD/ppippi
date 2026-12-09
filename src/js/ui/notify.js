@@ -7,6 +7,7 @@ import { store } from '../core/state.js';
 import { actions } from '../core/actions.js';
 import { t } from '../i18n/index.js';
 import { avatarEl } from './avatar.js';
+import { load } from '../utils/storage.js';
 import { showLocalNotification } from '../services/install.js';
 
 const MSG_MS = 7000;
@@ -80,7 +81,7 @@ export function initNotify() {
       const newer = prev === undefined ? true : c.t > prev;
       if (!newer || !c.lu || c.lu === me()) continue;
       const viewing = location.hash.startsWith(`#/chat/${c.id}`) && !document.hidden;
-      if (!viewing) messageCard(c);
+      if (!viewing && !(load('prefs', {}).mutedChats || []).includes(c.id)) messageCard(c); // v5.6.0 대화 알림 끄기(이 기기에서 팝업/알림만 끈다. 메시지는 그대로 받는다)
     }
   }
 

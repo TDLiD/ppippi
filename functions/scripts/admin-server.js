@@ -69,6 +69,9 @@ if (require.main === module) {
   const { AdminError } = require('../lib/admin-core');
   const allowed = String(process.env.ADMIN_ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const port = Number(process.env.PORT) || 8787;
+  // v5.6.0: 이 서버가 켜져 있는 동안 10분마다 신뢰 정산(보상·경고/제재 만료). 꺼져 있으면 `npm run trust-sweep` 로 수동 실행. (제재 만료 자체는 DB 규칙이 exp 를 보고 직접 처리한다)
+  const sweep = () => mod._core.trustSweep({ uid: 'system', id: 'admin-server', role: 'admin' }).then((r) => console.log(`[trust] 정산 회원 ${r.members}명 · 보상 ${r.rewards}`), (e) => console.error('[trust] 정산 실패', e.message));
+  setTimeout(sweep, 15000); setInterval(sweep, 10 * 60 * 1000).unref?.();
   http.createServer(makeHandler({ core: mod._core, auth: admin.auth(), sendReset: mod._sendReset, AdminError, allowedOrigins: allowed }))
     .listen(port, '127.0.0.1', () => console.log(`PPIPPI 관리자 서버 실행 중: http://127.0.0.1:${port}  (허용 사이트: localhost${allowed.length ? ', ' + allowed.join(', ') : ''})  종료: Ctrl+C`));
 }

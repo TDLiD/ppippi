@@ -1,11 +1,11 @@
 'use strict';
 // 테스트용 메모리 RTDB/Auth (Admin SDK 의 필요한 부분만 흉내). 규칙은 적용하지 않는다(Admin SDK 와 동일).
-function mkDb(init = {}) {
-  let root = JSON.parse(JSON.stringify(init)); let pid = 0;
+function mkDb(init = {}, onWrite = null) { // onWrite(path, value): 규칙 재생 검증용 쓰기 추적(선택)
+  let root = JSON.parse(JSON.stringify(init)); let pid = 0; let grp = 0;
   const parts = (p) => String(p || '').split('/').filter(Boolean);
   const get = (p) => parts(p).reduce((o, k) => (o == null ? undefined : o[k]), root);
   const clean = (o) => { if (o && typeof o === 'object') { for (const k of Object.keys(o)) { clean(o[k]); if (o[k] == null || (typeof o[k] === 'object' && !Object.keys(o[k]).length)) delete o[k]; } } return o; };
-  const put = (p, v) => { const ks = parts(p); if (!ks.length) { root = v == null ? {} : JSON.parse(JSON.stringify(v)); return; } let o = root; ks.slice(0, -1).forEach((k) => { if (typeof o[k] !== 'object' || o[k] == null) o[k] = {}; o = o[k]; }); if (v == null) delete o[ks.at(-1)]; else o[ks.at(-1)] = JSON.parse(JSON.stringify(v)); clean(root); };
+  const put = (p, v) => { onWrite?.(p, v === undefined ? null : v, grp); const ks = parts(p); if (!ks.length) { root = v == null ? {} : JSON.parse(JSON.stringify(v)); return; } let o = root; ks.slice(0, -1).forEach((k) => { if (typeof o[k] !== 'object' || o[k] == null) o[k] = {}; o = o[k]; }); if (v == null) delete o[ks.at(-1)]; else o[ks.at(-1)] = JSON.parse(JSON.stringify(v)); clean(root); };
   const snap = (key, v) => ({ key, val: () => (v === undefined ? null : JSON.parse(JSON.stringify(v))), exists: () => v != null,
     hasChild: (k) => v != null && typeof v === 'object' && parts(k).reduce((o, x) => (o == null ? undefined : o[x]), v) != null,
     child: (k) => snap(k, v == null ? undefined : parts(k).reduce((o, x) => (o == null ? undefined : o[x]), v)),
@@ -31,10 +31,10 @@ function mkDb(init = {}) {
         const s = snap(api.key, Object.fromEntries(arr.map((x) => [x[0], x[1]])));
         s.forEach = (fn) => { for (const k of keys) { if (fn(snap(k, v[k])) === true) break; } }; return s;
       },
-      set: async (v) => put(path, v), remove: async () => put(path, null),
-      update: async (u) => { for (const [k, v] of Object.entries(u)) put(`${path}/${k}`, v); },
+      set: async (v) => { grp += 1; put(path, v); }, remove: async () => { grp += 1; put(path, null); },
+      update: async (u) => { grp += 1; for (const [k, v] of Object.entries(u)) put(`${path}/${k}`, v); },
       push: () => ref(`${path}/-p${String(++pid).padStart(6, '0')}`),
-      transaction: async (fn) => { const nv = fn(get(path) ?? null); if (nv !== undefined) put(path, nv); return { committed: true, snapshot: snap(api.key, get(path)) }; },
+      transaction: async (fn) => { const nv = fn(get(path) ?? null); grp += 1; if (nv !== undefined) put(path, nv); return { committed: nv !== undefined, snapshot: snap(api.key, get(path)) }; }, // 실제 RTDB 와 같이 undefined 반환 = 중단(committed:false)
       orderByChild: (c) => { q.ob = c; return api; }, equalTo: (v) => { q.eq = v; return api; }, startAt: (v) => { q.s = v; return api; }, endAt: (v) => { q.e = v; return api; },
       limitToFirst: (n) => { q.lf = n; return api; }, limitToLast: (n) => { q.ll = n; return api; },
       startAfter: (v, k = '') => { q.sa = { v, k }; return api; }, endBefore: (v, k = '') => { q.eb = { v, k }; return api; },

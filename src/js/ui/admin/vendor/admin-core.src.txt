@@ -5,6 +5,7 @@
 // 원칙: ① 모든 권한 판정은 여기(서버)에서 ② 개인 비밀(비밀번호·토큰·서비스계정)은 응답/로그/DB 에 절대 넣지 않는다
 //       ③ 쓰기·민감 조회는 반드시 감사 로그(adminAudit)에 남긴다.
 const crypto = require('node:crypto');
+const { makeTrust } = require('./trust-core');
 
 class AdminError extends Error {
   constructor(code, message) { super(message || code); this.code = code; }
@@ -21,17 +22,20 @@ const MIN_ROLE = {
   listChats: 'admin', listEvents: 'moderator', eventAction: 'moderator',
   listReports: 'moderator', reportAction: 'moderator', listPhotos: 'moderator', photoAction: 'moderator',
   sendNotification: 'admin', listNotifications: 'admin',
+  trustMember: 'moderator', trustAdjust: 'admin', trustReverse: 'admin', trustWarn: 'admin', warnAction: 'admin', listCases: 'moderator', caseAction: 'moderator', listAppeals: 'moderator', appealDecide: 'admin',
+  trustPolicyGet: 'admin', trustPolicySet: 'super', trustSummary: 'moderator', trustQueueList: 'moderator', trustQueueClose: 'moderator', runSweep: 'admin',
   getSettings: 'admin', setSettings: 'super', system: 'admin', audit: 'admin', listAdmins: 'super', manageAdmin: 'super',
 };
 const WRITE_ACTIONS = new Set(['updateMember', 'createMember', 'deleteMember', 'accountAction', 'moderate', 'locationAction', 'socialAction', 'eventAction',
-  'reportAction', 'photoAction', 'sendNotification', 'setSettings', 'manageAdmin']);
-const SENSITIVE_READS = new Set(['getMember', 'listChats', 'audit']); // 읽기라도 감사 기록
+  'reportAction', 'photoAction', 'sendNotification', 'setSettings', 'manageAdmin',
+  'trustAdjust', 'trustReverse', 'trustWarn', 'warnAction', 'caseAction', 'appealDecide', 'trustPolicySet', 'trustQueueClose', 'runSweep']);
+const SENSITIVE_READS = new Set(['getMember', 'listChats', 'audit', 'trustMember', 'listCases']); // 읽기라도 감사 기록
 const RATE = { read: [120, 60000], write: [30, 60000], heavy: [8, 60000] };
 // 브라우저 직접 모드(Admin SDK 없음)에서 실행할 수 없는 동작 — 일부만 실행되어 DB/Auth 가 어긋나는 것을 막기 위해 통째로 거부한다.
 const SERVER_ONLY = new Set(['createMember', 'deleteMember', 'accountAction', 'manageAdmin', 'sendNotification']);
 const HEAVY = new Set(['deleteMember', 'createMember', 'sendNotification', 'setSettings', 'manageAdmin']);
 
-const MOD_STATES = ['review', 'restricted', 'suspended', 'banned'];
+const MOD_STATES = ['review', 'restricted', 'muted', 'suspended', 'banned'];
 const DEFAULT_SETTINGS = {
   public: { maint: false, maintMsg: '', banner: { on: false, text: '', lvl: 'info' }, reg: true, guest: true, events: true, loc: true,
     minV: '', radiusDef: 3000, radiusMax: 20000, refreshSec: 60, onlineTtl: 300, waveCd: 600, friendReqDaily: 30, groupMax: 8 },
@@ -750,8 +754,12 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
   }
   async function whoami(ctx) { const r = (await val(`adminRoster/${ctx.uid}`)) || {}; return { uid: ctx.uid, role: ctx.role, id: r.id || ctx.id || '', mustChange: false, pwAt: r.pwAt || 0 }; }
 
+  // ─────────── 회원 신뢰·안전(v5.6.0) ───────────
+  const trust = makeTrust({ db, now, val, entries, audit, fail, clip, applyModeration, regUids, ROLE_RANK, TS });
+
   // ─────────── 디스패처(권한·속도제한·감사의 단일 관문) ───────────
-  const HANDLERS = { whoami, dashboard, analytics, listMembers, memberStats, getMember, updateMember, createMember, deleteMember, accountAction, moderate, listLocations, locationAction, listSocial, socialAction,
+  const { trustSweep, _x: trustX, ...trustH } = trust;
+  const HANDLERS = { ...trustH, whoami, dashboard, analytics, listMembers, memberStats, getMember, updateMember, createMember, deleteMember, accountAction, moderate, listLocations, locationAction, listSocial, socialAction,
     listChats, listEvents, eventAction, listReports, reportAction, listPhotos, photoAction, sendNotification, listNotifications, getSettings, setSettings, system, audit: auditList, listAdmins, manageAdmin };
   async function call(action, tokenInfo, data) {
     const h = HANDLERS[action]; if (!h || !MIN_ROLE[action] && action !== 'listNotifications') fail('not-found', 'NO_SUCH_ACTION');
@@ -779,7 +787,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     }
   }
 
-  return { call, adminSignIn, adminRecover, adminChangePassword, audit, sysLog, eraseMember, computeSummary, applyModeration, loginBlocked,
+  return { call, trustSweep, trustX, adminSignIn, adminRecover, adminChangePassword, audit, sysLog, eraseMember, computeSummary, applyModeration, loginBlocked,
     _h: HANDLERS, DEFAULT_SETTINGS };
 }
 

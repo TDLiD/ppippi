@@ -34,6 +34,7 @@ export const store = createStore({
   waves: [], // 받은 인사
   chats: [], // 채팅방 요약
   blocked: [],
+  trust: null, trustTx: [], trustWarns: [], trustNotes: [], trustAppeals: {}, trustPolicy: null, trustPub: {}, // v5.6.0 신뢰·평판(읽기 전용 미러)
   sentWaves: {}, // {uid: timestamp}
   online: true,
   invites: [], countryPick: '', countryCounts: [], // v3.5.0: 국가별 전체 목록에서 칩으로 고른 국가 / 국가별 인원

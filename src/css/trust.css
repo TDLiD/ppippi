@@ -1,0 +1,55 @@
+/* v5.6.0 회원 신뢰·평판: 상단 칩 · 로그아웃 · 내 평판 화면 · 배지. 초록=긍정, 빨강=확정 경고, 회색=보통. 과한 애니메이션 없음. */
+.trust-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); text-decoration: none; font-size: .78rem; font-weight: 600; white-space: nowrap; min-height: 32px; }
+.trust-chip[hidden], .logout-btn[hidden] { display: none; }
+.trust-chip:hover { border-color: var(--brand); }
+.trust-chip:focus-visible, .logout-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.trust-chip .tc-g { color: #1a9d55; }
+.trust-chip[data-lv="caution"] .tc-g, .trust-chip[data-lv="low"] .tc-g { color: #c77a00; }
+.trust-chip[data-lv="low"] .tc-g { color: #d33; }
+.trust-chip .tc-lv { color: var(--muted, #667); font-weight: 500; }
+.trust-chip .tc-w { color: var(--muted, #667); }
+.trust-chip[data-warn="1"] .tc-w { color: #d33; }
+.trust-chip .tc-v { color: #1a9d55; }
+.trust-chip[data-res="1"] { border-color: #d33; }
+.logout-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; min-height: 32px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); font-size: .78rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.logout-btn:hover { border-color: #d33; color: #d33; }
+@media (max-width: 700px) { .trust-chip .tc-lv { display: none; } .logout-btn .logout-t { display: none; } .logout-btn { padding: 4px 8px; } .trust-chip { padding: 4px 8px; gap: 4px; } }
+@media (max-width: 420px) { .me-chip .me-txt small { display: none; } .me-chip { max-width: 34vw; } }
+.rep-view { display: grid; gap: 12px; padding-bottom: 24px; }
+.rp-head { display: grid; gap: 10px; }
+.rp-score { display: flex; align-items: baseline; gap: 6px; }
+.rp-score b { font-size: 2.6rem; line-height: 1; color: #1a9d55; }
+.rp-score[data-lv="caution"] b { color: #c77a00; } .rp-score[data-lv="low"] b { color: #d33; }
+.rp-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-badge, .tb { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700; background: var(--surface-2); border: 1px solid var(--line); }
+.rp-badge[data-lv="excellent"], .tb[data-lv="excellent"] { background: #e6f7ee; color: #14804a; border-color: #b9e6cd; }
+.rp-badge[data-lv="good"], .tb[data-lv="good"] { background: #eef8f1; color: #1a9d55; border-color: #cdebd9; }
+.rp-badge[data-lv="caution"], .rp-badge[data-lv="low"], .tb[data-lv="caution"], .tb[data-lv="low"] { background: #fff4e0; color: #a56200; border-color: #f2d9a8; }
+.rp-badge.ok, .tb.ok { background: #e8f1ff; color: #2058b8; border-color: #c4d8f7; }
+.rp-badge.bad { background: #fde8e8; color: #b52a2a; border-color: #f3bcbc; }
+.rp-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; } .rp-dl dt { color: var(--muted, #667); } .rp-dl dd { margin: 0; font-weight: 600; } .rp-dl dd.bad, .bad { color: #d33; } .good { color: #1a9d55; }
+.rp-res { border-color: #f3bcbc; background: #fff7f7; }
+.rp-list { display: grid; gap: 8px; } .rp-row { padding: 8px 0; border-top: 1px solid var(--line); } .rp-row:first-child { border-top: 0; }
+.rp-row.tx { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.rp-pill { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: .7rem; background: #fde8e8; color: #b52a2a; } .rp-pill.expired, .rp-pill.reversed { background: var(--surface-2); color: var(--muted, #667); }
+.rp-pts { margin-left: 8px; font-weight: 700; color: #d33; }
+.rp-earn { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .rp-earn li { display: flex; justify-content: space-between; } .rp-earn b { color: #1a9d55; }
+.rp-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sheet .input { width: 100%; margin: 6px 0; }
+.tb-row { display: inline-flex; gap: 4px; margin-left: 4px; vertical-align: middle; }
+.tb { padding: 0 8px; font-size: .68rem; }
+.chat-res { margin: 0; padding: 8px 12px; background: #fde8e8; color: #b52a2a; border-top: 1px solid #f3bcbc; }
+/* 좁은 화면: 상단바에 칩·로그아웃이 늘어난 만큼 넘치지 않게 정리(버전·로그아웃·점수 칩은 항상 유지) */
+@media (max-width: 430px) {
+  .topbar .me-chip .me-txt { display: none; }
+  .topbar .me-chip { padding: 3px; max-width: none; flex: none; }
+  .topbar .brand-mark { height: 20px; width: auto; }
+  .topbar { gap: 3px; padding: 0 8px; }
+  .trust-chip { font-size: 11px; padding: 4px 6px; }
+  .topbar .admin-link, .logout-btn { padding: 4px 5px; }
+  .topbar .version { font-size: 11px; }
+  .topbar .pill-demo { font-size: 9px; padding: 2px 5px; }
+  .topbar .brand-mark { height: 18px; }
+  .topbar .lang-switch button { padding: 4px 3px; font-size: 11px; }
+  .topbar .me-chip .avatar { width: 26px; height: 26px; }
+}

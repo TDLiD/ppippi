@@ -4,3 +4,5 @@
 const fs = require('fs'); const path = require('path');
 const from = path.join(__dirname, '../lib/admin-core.js'); const to = path.join(__dirname, '../../src/js/ui/admin/vendor/admin-core.src.txt');
 fs.copyFileSync(from, to); console.log('복사 완료 →', to);
+const from2 = path.join(__dirname, '../lib/trust-core.js'); const to2 = path.join(__dirname, '../../src/js/ui/admin/vendor/trust-core.src.txt');
+fs.copyFileSync(from2, to2); console.log('복사 완료 →', to2);

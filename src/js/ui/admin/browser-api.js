@@ -13,10 +13,10 @@ const cryptoShim = {
   randomInt: (n) => { const a = new Uint32Array(1); const lim = 4294967296 - (4294967296 % n); let x; do { crypto.getRandomValues(a); x = a[0]; } while (x >= lim); return x % n; },
 };
 export async function loadCore() {
-  const src = await (await fetch(new URL('./vendor/admin-core.src.txt', import.meta.url), { cache: 'no-cache' })).text();
-  const mod = { exports: {} };
-  new Function('require', 'module', 'exports', 'process', src)((id) => { if (id === 'node:crypto' || id === 'crypto') return cryptoShim; throw new Error(`NO_MODULE:${id}`); }, mod, mod.exports, { version: 'browser' });
-  return mod.exports;
+  const run = (src, req) => { const mod = { exports: {} }; new Function('require', 'module', 'exports', 'process', src)(req, mod, mod.exports, { version: 'browser' }); return mod.exports; };
+  const [src, tsrc] = await Promise.all(['admin-core', 'trust-core'].map(async (n) => (await fetch(new URL(`./vendor/${n}.src.txt`, import.meta.url), { cache: 'no-cache' })).text()));
+  const trust = run(tsrc, (id) => { throw new Error(`NO_MODULE:${id}`); });
+  return run(src, (id) => { if (id === 'node:crypto' || id === 'crypto') return cryptoShim; if (id === './trust-core') return trust; throw new Error(`NO_MODULE:${id}`); });
 }
 
 const unavailable = () => Object.assign(new Error('AUTH_ADMIN_UNAVAILABLE'), { code: 'unavailable' });

@@ -41,23 +41,19 @@ exports.expireLocations = onSchedule({ schedule: "every 5 minutes", region: "asi
   if (Object.keys(updates).length) await db.ref().update(updates);
 });
 
-// ───── v3.4.0 모더레이션 스캐폴드 (⚠ 미배포·미검증) ─────
-// 서로 다른 신고자 수(reportIdx/{target}/*)를 세어 기준 초과 시 노출을 제한한다. 기준표는 docs/V3.4.0_SAFETY_MEET.md.
-//  3명 이상 → moderation/{uid}.state='review'  : 근처/국가 목록에서 숨김(locations·online 삭제) + 운영자 검토 대기
-//  5명 이상 → moderation/{uid}.state='suspended': 위와 동일 + 앱에서 새 인사/친구요청 불가(클라이언트 규칙 연동은 운영 단계에서 추가)
+// ───── 신고 접수 처리 (v5.6.0 변경) ─────
+// ★ 신고 접수만으로 제재·점수 변동을 하지 않는다. (이전 버전: 서로 다른 신고자 3명→노출 숨김, 5명→정지 자동 적용 → 제거)
+//   서로 다른 신고자가 기준(trustPolicy.limits.massReports, 기본 5명/24시간) 이상이면 '관리자 검토 대기열(trustQueue)'에 우선 검토 항목만 추가한다.
+//   경고·제한은 관리자가 신고 사례를 검토·확정(caseAction confirm)해야 생긴다. 근거 없는 신고·대량 허위 신고는 대상에게 영향이 없다.
 exports.onReportIndexed = onValueCreated({ ref: '/reportIdx/{target}/{by}', region: 'asia-southeast1' }, async (event) => {
   const target = event.params.target;
-  const [snap, cfg, cur] = await Promise.all([db.ref(`reportIdx/${target}`).get(), db.ref('settings/private').get(), db.ref(`moderation/${target}`).get()]);
-  const thReview = cfg.val()?.reportReview ?? 3; const thSuspend = cfg.val()?.reportSuspend ?? 5;
-  const dayAgo = Date.now() - 24 * 3600 * 1000; let n = 0;
+  const [snap, pol] = await Promise.all([db.ref(`reportIdx/${target}`).get(), db.ref('trustPolicy/limits/massReports').get()]);
+  const th = pol.val() ?? 5; const dayAgo = Date.now() - 24 * 3600 * 1000; let n = 0;
   snap.forEach((c) => { if (Number(c.val()) > dayAgo) n += 1; });
-  if (n < thReview) return;
-  if ((await db.ref(`adminRoster/${target}`).get()).exists()) return; // 관리자는 자동 제재 대상 아님
-  const state = n >= thSuspend ? 'suspended' : 'review';
-  const prev = cur.val()?.state; if (prev === 'banned' || prev === 'suspended' || (prev === 'review' && state === 'review')) return; // 더 강한/수동 제재를 덮어쓰지 않음
-  await db.ref(`moderation/${target}`).set({ state, n, by: 'system', rs: `auto: ${n} reports/24h`, t: admin.database.ServerValue.TIMESTAMP });
-  await db.ref().update({ [`locations/${target}`]: null, [`online/${target}`]: null });
-  await core.audit({ uid: 'system', id: 'system' }, { a: `moderation.${state}`, tg: target, rs: `auto: ${n} reports/24h` });
+  if (n < th) return;
+  if ((await db.ref(`adminRoster/${target}`).get()).exists()) return;
+  const open = await db.ref('trustQueue').orderByChild('t').startAt(dayAgo).get(); let dup = false; open.forEach((c) => { const v = c.val(); if (v?.uid === target && v?.k === 'mass' && v?.st === 'open') dup = true; });
+  if (!dup) await db.ref('trustQueue').push({ k: 'mass', uid: target, t: Date.now(), x: `${n} reports/24h — review`, st: 'open', pts: n });
 });
 
 // ───── v3.15.0 푸시 알림 스캐폴드 (⚠ 미배포·미검증) ─────

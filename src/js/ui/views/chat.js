@@ -6,7 +6,11 @@ import { LIMITS, MEET, MAX_GROUP_INVITES } from '../../config/constants.js';
 import { formatClock } from '../../utils/geo.js';
 import { rafOnce } from '../../utils/throttle.js';
 import { confirmSheet, openSheet } from '../sheet.js';
-import { REPORT_REASONS } from '../../config/constants.js';
+import { openReportSheet } from '../report-sheet.js';
+import { toast } from '../toast.js';
+import { activeRes, canMessage, restrictionText } from '../../services/trust.js';
+import { FEEDBACK_CATS } from '../../config/trust-defaults.js';
+import { load, save } from '../../utils/storage.js';
 import { t, getLang } from '../../i18n/index.js';
 import { setAvatar, avatarText, avatarEl } from '../avatar.js';
 import { scan, needsSendConfirm } from '../../services/msgguard.js';
@@ -81,6 +85,7 @@ export function mount(root, { id }) {
   });
   function setPanel(on) { panel.hidden = !on; emoBtn.setAttribute('aria-expanded', String(on)); }
   emoBtn.addEventListener('click', () => setPanel(panel.hidden));
+  const resBar = h('p', { class: 'chat-res small', id: 'chat-res', role: 'status', hidden: true }); // v5.6.0 메시지 제한 안내(실제 차단은 서버 규칙)
   const form = h('form', { class: 'composer' }, meetBtn, emoBtn, input, send);
   // v4.0.0: 공통 관심사·목적이 있으면 그것을 소재로 한 첫 마디를 앞에 추천한다(정해진 4개는 뒤에 그대로)
   const iceTexts = () => {
@@ -105,7 +110,7 @@ export function mount(root, { id }) {
       h('header', { class: 'chat-head' },
         h('a', { class: 'icon-btn', href: '#/inbox', 'aria-label': t('common.back') , text: '←' }),
         avatar, title, h('span', { class: 'spacer' }), callBtn, addBtn, moreBtn),
-      list, ice, notice, panel, form,
+      list, ice, notice, resBar, panel, form,
     ),
   );
 
@@ -118,6 +123,8 @@ export function mount(root, { id }) {
   };
   paintHead();
   const unsubStore = store.subscribe(['chats'], paintHead);
+  const paintRes = () => { const res = activeRes(store.get().trust?.res); const bad = !canMessage(res); resBar.hidden = !bad; if (bad) resBar.textContent = `⛔ ${restrictionText(res, t)}`; send.disabled = bad; };
+  const unsubRes = store.subscribe(['trust'], paintRes); paintRes();
 
   // ── 메시지 수신: 한 프레임에 모아서 DOM 에 추가 ──
   const seen = new Set();
@@ -228,6 +235,19 @@ export function mount(root, { id }) {
   }
   addBtn.addEventListener('click', openAddSheet);
 
+  // v5.6.0 대화 알림 끄기(이 기기 한정) · 긍정 피드백(대화당 1회, 서버 규칙이 강제)
+  const isMutedChat = () => (load('prefs', {}).mutedChats || []).includes(id);
+  function toggleMuteChat() { const pr = load('prefs', {}); const set = new Set(pr.mutedChats || []); if (set.has(id)) set.delete(id); else set.add(id); save('prefs', { ...pr, mutedChats: [...set] }); toast(set.has(id) ? t('chat.muted') : t('chat.unmuted'), 'ok'); }
+  async function openFeedbackSheet() {
+    const c = chatOf(); if (!c || c.g) return;
+    if (await actions.hasFeedback(id)) { toast(t('trust.fbDone'), 'ok'); return; }
+    const picked = new Set(); const sendBtn = h('button', { class: 'btn btn-primary btn-block', type: 'button', id: 'fb-send', disabled: true, text: t('trust.fbSend') });
+    const dlg = openSheet({ title: t('trust.fbBtn'), message: t('trust.fbMsg'), actions: [] });
+    const chips = h('div', { class: 'chips', id: 'fb-cats' }, FEEDBACK_CATS.map((k) => h('button', { class: 'chip', type: 'button', dataset: { cat: k }, 'aria-pressed': 'false', text: t(`trust.fb.${k}`),
+      onclick: (e) => { const on = !picked.has(k); if (on) picked.add(k); else picked.delete(k); e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.classList.toggle('on', on); sendBtn.disabled = !picked.size; } })));
+    const box = dlg.querySelector('.sheet-actions'); box.before(chips); box.prepend(sendBtn);
+    sendBtn.addEventListener('click', async () => { if (await actions.sendFeedback(id, c.w, [...picked])) dlg.close(); });
+  }
   function openMeetSheet() {
     const c = chatOf();
     if (!c) return;
@@ -266,6 +286,7 @@ export function mount(root, { id }) {
     openSheet({
       title: `${avatarText(c.e)} ${c.n}`.trim(),
       actions: c.g ? [
+        { label: isMutedChat() ? `🔔 ${t('chat.unmute')}` : `🔕 ${t('chat.mute')}`, run: toggleMuteChat },
         { label: `📅 ${t('meet.btn')}`, run: openMeetSheet },
         { label: `👥＋ ${t('grp.add')}`, run: openAddSheet },
         { label: t('grp.leave'), danger: true, run: async () => {
@@ -277,7 +298,10 @@ export function mount(root, { id }) {
         { label: t('chat.leave'), run: async () => {
           if (await confirmSheet({ title: t('chat.leaveTitle', { name: c.n }), message: t('chat.leaveMsg'), confirmLabel: t('chat.leave') })) { if (await actions.leaveChat(id)) location.hash = '#/inbox'; }
         } },
-        { label: t('common.report'), run: () => openSheet({ title: t('report.title'), message: t('report.ctxNote'), actions: REPORT_REASONS.map((r) => ({ label: t(`rr.${r}`), run: () => actions.report(c.w, r, 'chat') })) }) },
+        { label: `🌟 ${t('trust.fbBtn')}`, run: openFeedbackSheet },
+        { label: isMutedChat() ? `🔔 ${t('chat.unmute')}` : `🔕 ${t('chat.mute')}`, run: toggleMuteChat },
+        { label: t('common.report'), run: () => openReportSheet(c.w, 'chat', { withContext: true }) },
+        { label: `🛟 ${t('safe.info')}`, run: () => openSheet({ title: t('safe.info'), message: t('safe.infoMsg'), actions: [{ label: t('trust.guidelines'), run: () => { location.hash = '#/safety'; } }, { label: t('trust.myRep'), run: () => { location.hash = '#/reputation'; } }] }) },
         { label: t('common.blockDo'), danger: true, run: async () => {
           if (await confirmSheet({ title: t('block.confirmTitle', { name: c.n }), message: t('block.msgChat'), confirmLabel: t('common.block'), danger: true })) { await actions.block(c.w); location.hash = '#/nearby'; }
         } },
@@ -293,6 +317,6 @@ export function mount(root, { id }) {
   input.addEventListener('focus', () => setTimeout(toBottom, 300));
 
   return {
-    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubMsgs?.(); queue = []; seen.clear(); },
+    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubRes(); unsubMsgs?.(); queue = []; seen.clear(); },
   };
 }

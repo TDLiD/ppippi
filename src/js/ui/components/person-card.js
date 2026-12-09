@@ -9,12 +9,16 @@ import { INTEREST_BY_ID, STATUS_BY_ID } from '../../config/constants.js';
 import { t, interestLabel } from '../../i18n/index.js';
 import { setAvatar } from '../avatar.js';
 import { verifiedEl, setVerified } from '../verified.js';
+import { store } from '../../core/state.js';
+import { actions } from '../../core/actions.js';
+import { badgeKey } from '../../services/trust.js';
 
 export function createPersonCard() {
   const avatar = h('div', { class: 'avatar', 'aria-hidden': 'true' });
   const name = h('strong', { class: 'person-name' });
   const gender = genderEl('');
   const vb = verifiedEl(false);
+  const tb = h('span', { class: 'tb-row', hidden: true }); // v5.6.0 공개 신뢰 배지(등급 배지만. 정확한 점수·경고 정보는 공개되지 않는다)
   const dist = h('span', { class: 'dist' });
   const bio = h('p', { class: 'bio' });
   const qline = h('p', { class: 'qline small', hidden: true });
@@ -29,10 +33,10 @@ export function createPersonCard() {
     'article',
     { class: 'card person' },
     avatar,
-    h('div', { class: 'person-main' }, h('div', { class: 'person-top' }, h('span', { class: 'name-row' }, name, gender, vb), dist), h('div', { class: 'person-pills' }, cty, score, status), bio, qline, why, tags),
+    h('div', { class: 'person-main' }, h('div', { class: 'person-top' }, h('span', { class: 'name-row' }, name, gender, vb, tb), dist), h('div', { class: 'person-pills' }, cty, score, status), bio, qline, why, tags),
     h('div', { class: 'person-actions' }, action, more),
   );
-  el._r = { vb, avatar, name, gender, dist, cty, bio, qline, tags, action, status, score, why, tagsKey: null };
+  el._r = { tb, vb, avatar, name, gender, dist, cty, bio, qline, tags, action, status, score, why, tagsKey: null };
   return el;
 }
 
@@ -40,6 +44,7 @@ export function createPersonCard() {
 export function updatePersonCard(el, p, ctx) {
   const r = el._r;
   el.dataset.uid = p.uid;
+  paintTrustBadge(el); if (!(p.uid in store.get().trustPub)) pendingPub.add(p.uid); schedulePub();
   setAvatar(r.avatar, p.e, p.uid);
   setText(r.name, p.n || t('person.noName'));
   setGender(r.gender, p.gd);
@@ -76,3 +81,14 @@ export function updatePersonCard(el, p, ctx) {
   r.action.disabled = mode === 'waved';
   setText(r.action, mode === 'chat' ? t('person.chat') : mode === 'waved' ? t('person.waved') : t('person.wave'));
 }
+
+// v5.6.0: 신뢰 배지. 공개 노드(trustPub)의 등급만 표시하며, 조회가 끝나면 화면의 모든 카드에 반영한다.
+const pendingPub = new Set(); let pubTimer = 0;
+function schedulePub() { if (pubTimer || !pendingPub.size) return; pubTimer = setTimeout(() => { pubTimer = 0; const uids = [...pendingPub]; pendingPub.clear(); actions.loadTrustPub?.(uids); }, 250); }
+function paintTrustBadge(el) {
+  const pub = store.get().trustPub[el.dataset.uid]; const tb = el._r?.tb; if (!tb) return;
+  if (!pub || !pub.lv) { tb.hidden = true; return; }
+  const key = `${pub.lv}`; if (tb.dataset.k === key) { tb.hidden = false; return; } tb.dataset.k = key; tb.hidden = false;
+  const b = h('span', { class: 'tb', dataset: { lv: pub.lv }, title: t('trust.pubTitle'), text: t(`trust.badge.${badgeKey(pub.lv)}`) }); tb.replaceChildren(b);
+}
+if (!globalThis.__ppippiTbSub) { globalThis.__ppippiTbSub = true; store.subscribe(['trustPub'], () => document.querySelectorAll('.card.person[data-uid]').forEach(paintTrustBadge)); }

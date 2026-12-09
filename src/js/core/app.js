@@ -30,6 +30,7 @@ import { validId, validEmail, normalizeId, passwordChecks } from '../utils/valid
 import { FRESH_FILTERS, DEFAULT_FILTERS } from '../services/filters.js';
 import { load, save, remove } from '../utils/storage.js';
 import { toast } from '../ui/toast.js';
+import { noteText, restrictionText, canMessage, activeRes } from '../services/trust.js';
 
 /** Firebase/데모 인증 오류 → 사용자 메시지 키 (계정 존재 여부를 구분하지 않는 일반 문구를 쓴다) */
 export function authErrorKey(e) {
@@ -126,6 +127,16 @@ export async function startApp() {
     store.set({ chats: rawChats.filter((c) => !b.has(c.w) && !(c.h && c.t <= c.h)) });
   };
 
+  const pubInflight = new Set();
+  // 새 신뢰 알림(보상·경고·제한·이의 결과)을 한 번만 토스트로 알린다. 마지막으로 본 시각은 이 기기에 저장.
+  function announceTrustNotes(uid, notes) {
+    const key = `trustSeen.${uid}`; const seen = load(key, null); const latest = notes.reduce((m, n) => Math.max(m, Number(n.t) || 0), 0);
+    if (seen == null) { save(key, latest); return; } // 첫 로드: 과거 알림은 목록에만 두고 토스트는 띄우지 않는다
+    const fresh = notes.filter((n) => Number(n.t) > seen).sort((a, b) => a.t - b.t).slice(-3);
+    if (latest > seen) save(key, latest);
+    fresh.forEach((n) => toast(noteText(n, t), ['warn', 'restrict', 'deduct'].includes(n.k) ? 'error' : 'ok'));
+  }
+
   function enter(user, profile) {
     rawChats = [];
     session = { unsubs: [], watcher: null };
@@ -139,7 +150,14 @@ export async function startApp() {
       backend.onAlerts?.(user.uid, (alerts) => store.set({ alerts })) ?? (() => {}),
       backend.onFriendRequests(user.uid, (friendRequests) => store.set({ friendRequests })),
       backend.onFriends(user.uid, (friends) => { store.set({ friends }); syncFriendShares(); pruneOutgoing(); }),
+      // v5.6.0 신뢰·평판: 전부 읽기 전용 구독(서버가 쓴 값을 보여 줄 뿐, 클라이언트는 쓸 수 없다)
+      backend.onTrust?.(user.uid, (raw) => store.set({ trust: raw })) ?? (() => {}),
+      backend.onTrustTx?.(user.uid, (trustTx) => store.set({ trustTx })) ?? (() => {}),
+      backend.onTrustWarns?.(user.uid, (trustWarns) => store.set({ trustWarns })) ?? (() => {}),
+      backend.onAppeals?.(user.uid, (trustAppeals) => store.set({ trustAppeals })) ?? (() => {}),
+      backend.onTrustNotes?.(user.uid, (trustNotes) => { store.set({ trustNotes }); announceTrustNotes(user.uid, trustNotes); }) ?? (() => {}),
     );
+    backend.getTrustPolicy?.().then((trustPolicy) => { if (trustPolicy) store.set({ trustPolicy }); }).catch(() => {});
     sharing.start();
     calls.watchInbox(); // v3.18.0: 수신 전화 대기
     store.set({ safety: load(`safety.${user.uid}`, { trusted: [], trip: null }), aff: loadAff(user.uid) });
@@ -313,7 +331,7 @@ export async function startApp() {
       presence.stop();
       countryEngine.stop();
       for (const k of ['sentWaves', 'outgoingReq']) remove(k);
-      store.set({ me: null, nearby: [], friendShares: {}, sentWaves: {}, outgoingReq: {}, share: { m: 'off', x: 0 } });
+      store.set({ me: null, nearby: [], friendShares: {}, sentWaves: {}, outgoingReq: {}, share: { m: 'off', x: 0 }, trust: null, trustTx: [], trustWarns: [], trustNotes: [], trustAppeals: {} });
       try { await backend.signOut(); } catch (e) { console.warn('[logout] signOut failed', e); toast(t('err.generic'), 'error'); return false; }
       if (!clean) toast(t('err.logoutPartial'), 'error');
       return true;
@@ -614,12 +632,31 @@ export async function startApp() {
     findChatWith: (uid) => store.get().chats.find((c) => c.w === uid),
 
     subscribeMessages: (chatId, cb, onError) => backend.onMessages(chatId, cb, onError),
+    /** 상대 평판 배지(공개 노드) 지연 조회. 징계 정보는 공개 노드에 없다. */
+    async loadTrustPub(uids) {
+      const cur = store.get().trustPub; const need = [...new Set(uids)].filter((u) => u && !(u in cur) && !pubInflight.has(u)); if (!need.length || !backend.getTrustPub) return;
+      need.forEach((u) => pubInflight.add(u));
+      const got = await backend.getTrustPub(need).catch(() => ({})); need.forEach((u) => pubInflight.delete(u)); store.set({ trustPub: { ...store.get().trustPub, ...Object.fromEntries(need.map((u) => [u, got[u] || null])) } });
+    },
+    async submitAppeal(wid, why, ev = '') {
+      const s = store.get(); if (!String(why).trim()) return false;
+      const ok = await safe(() => backend.submitAppeal(s.user.uid, wid, { why: String(why).trim(), ev }).then(() => true), t('trust.appealFail'));
+      if (ok) toast(t('trust.appealSent'), 'ok'); return Boolean(ok);
+    },
+    async sendFeedback(chatId, toUid, cats) {
+      const s = store.get(); if (!cats.length) return false;
+      const ok = await safe(() => backend.submitFeedback(chatId, s.user.uid, toUid, cats).then(() => true), t('trust.fbFail'));
+      if (ok) toast(t('trust.fbSent'), 'ok'); return Boolean(ok);
+    },
+    hasFeedback: (chatId) => backend.getFeedback?.(chatId, store.get().user?.uid) ?? null,
     async sendMessage(chatId, text) {
       if (actions.guestGate('chat')) return false;
       const s = store.get();
       const chat = s.chats.find((c) => c.id === chatId);
       const clean = String(text).trim().slice(0, LIMITS.MSG_MAX);
       if (!clean || !chat) return false;
+      const res = activeRes(s.trust?.res); // 안내용 사전 확인 — 실제 차단은 DB 규칙(서버)이 한다. 화면을 조작해도 전송은 서버에서 거부된다.
+      if (!canMessage(res)) { toast(restrictionText(res, t), 'error'); return false; }
       return Boolean(await safe(() => backend.sendMessage(chatId, s.user.uid, clean, chat.w, { group: Boolean(chat.g), name: s.profile?.n }).then(() => true), t('err.send')));
     },
 
@@ -636,7 +673,7 @@ export async function startApp() {
       toast(t('ok.blocked'), 'ok');
     },
     /** 신고: 사유 + 검토용 컨텍스트(프로필 요약, 상대의 최근 메시지 일부)를 함께 기록. 짧은 시간 연속 신고는 막는다 */
-    async report(uid, why, src = 'chat') {
+    async report(uid, why, src = 'chat', desc = '') {
       const now = Date.now();
       const log = (load('reportLog', []) || []).filter((x) => now - x < REPORT.WINDOW_MS);
       if (log.length >= REPORT.MAX_PER_WINDOW) { toast(t('report.limit'), 'error'); return false; }
@@ -652,7 +689,7 @@ export async function startApp() {
       if (known.e && /^p[0-9a-z]{7}$/.test(known.e)) c.ph = true; // 사진 아바타 사용 중(내용은 운영 도구에서 photos/{uid} 로 확인)
       let msgs = [];
       if (chat) msgs = await backend.getRecentMessages(chat.id, uid, REPORT.MAX_MSGS).catch(() => []);
-      const ok = await safe(() => backend.report({ by: s.user.uid, target: uid, why, ctx: c, msgs: msgs.map((m) => ({ x: String(m.x).slice(0, REPORT.MSG_CHARS), t: m.t })) }).then(() => true), t('err.report'));
+      const ok = await safe(() => backend.report({ by: s.user.uid, target: uid, why, d: String(desc || '').trim().slice(0, 300), ctx: c, msgs: msgs.map((m) => ({ x: String(m.x).slice(0, REPORT.MSG_CHARS), t: m.t })) }).then(() => true), t('err.report'));
       if (ok) { save('reportLog', [...log, now]); toast(t('ok.reported'), 'ok'); }
       return Boolean(ok);
     },

@@ -84,7 +84,7 @@ export const INTERESTS = [
 ];
 export const INTEREST_BY_ID = Object.fromEntries(INTERESTS.map((x) => [x.id, x]));
 
-export const REPORT_REASONS = ['spam', 'profile', 'harass', 'scam', 'other']; // 서버에는 이 id 가 저장된다(언어 무관). 라벨은 i18n rr.*
+export const REPORT_REASONS = ['fake', 'impersonate', 'spam', 'unwanted', 'harass', 'inappropriate', 'scam', 'threat', 'sexual', 'suspicious', 'other']; // v5.6.0 확장(예전 'profile' 은 기록으로만 남음) // 서버에는 이 id 가 저장된다(언어 무관). 라벨은 i18n rr.*
 
 // ───── v2: 위치 공유 ─────
 // 기간 키 → 지속시간(ms). 'until' = 중지할 때까지(x = -1). 규칙의 최대값(8시간+1분)과 맞춰야 한다.

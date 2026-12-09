@@ -15,6 +15,7 @@ export const SECTIONS = [
   ['events', '🎉', 'moderator', () => import('./sections/events.js')],
   ['reports', '🚩', 'moderator', () => import('./sections/reports.js')],
   ['photos', '🖼', 'moderator', () => import('./sections/photos.js')],
+  ['trust', '🏅', 'moderator', () => import('./sections/trust.js')],
   ['safety', '🛡', 'moderator', () => import('./sections/safety.js')],
   ['notifications', '🔔', 'admin', () => import('./sections/notifications.js')],
   ['analytics', '📈', 'admin', () => import('./sections/analytics.js')],

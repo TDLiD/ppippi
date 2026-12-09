@@ -14,6 +14,8 @@ import { initGuestGate } from './ui/guest-gate.js';
 import { initEffects } from './ui/effects.js';
 import { $ } from './utils/dom.js';
 import { avatarEl } from './ui/avatar.js';
+import { trustView } from './services/trust.js';
+import { confirmSheet } from './ui/sheet.js';
 import { t, getLang, setLang } from './i18n/index.js';
 import { load } from './utils/storage.js';
 import { initInstall } from './services/install.js';
@@ -165,6 +167,26 @@ function bootMember() {
   }
   store.subscribe(['phase', 'user', 'profile', 'account'], paintMe);
   paintMe(store.get());
+
+  // 3-2) v5.6.0 상단 '내 신뢰 점수' 칩 + 로그아웃 버튼. 점수는 서버가 쓴 값을 보여 줄 뿐이며(클라이언트는 쓸 수 없다) 누르면 '내 평판' 화면으로 이동한다.
+  const trustChip = $('#trust-chip'); const logoutBtn = $('#logout-btn');
+  logoutBtn.querySelector('.logout-t').textContent = t('prof.signOut');
+  logoutBtn.title = t('prof.signOut'); logoutBtn.setAttribute('aria-label', t('prof.signOut'));
+  logoutBtn.addEventListener('click', async () => { if (await confirmSheet({ title: t('top.logoutTitle'), message: t('top.logoutMsg'), confirmLabel: t('prof.signOut') })) { await actions.signOut(); location.hash = '#/welcome'; } });
+  let trustSig = '';
+  function paintTrust(s) {
+    const on = s.phase === 'ready' && s.user && s.profile;
+    logoutBtn.hidden = !on; trustChip.hidden = !on;
+    if (!on) { trustSig = ''; return; }
+    const v = trustView(s.trust, s.trustPolicy); const warn = (s.trustWarns || []).filter((w) => w.st === 'active' && (!w.exp || w.exp > Date.now())).reduce((a, w) => a + (Number(w.p) || 0), 0);
+    const sig = [v.g, v.lv, warn, v.verified, v.res?.s || '', getLang()].join('|'); if (sig === trustSig) return; trustSig = sig;
+    trustChip.dataset.lv = v.lv; trustChip.dataset.res = v.res ? '1' : '0'; trustChip.dataset.warn = warn > 0 ? '1' : '0';
+    trustChip.title = `${t('trust.chipTitle')}: ${t(`trust.lv.${v.lv}`)}`; trustChip.setAttribute('aria-label', `${t('trust.good')} ${v.g}, ${t(`trust.lv.${v.lv}`)}, ${t('trust.warn')} ${warn}${v.res ? `, ${t('trust.restricted')}` : ''}`);
+    const mk = (cls, txt) => { const e = document.createElement('span'); e.className = cls; e.textContent = txt; return e; };
+    trustChip.replaceChildren(mk('tc-g', `★ ${v.g}`), mk('tc-lv', t(`trust.lv.${v.lv}`)), mk('tc-w', `⚠ ${warn}`), ...(v.verified ? [mk('tc-v', '✔')] : []), ...(v.res ? [mk('tc-r', '⛔')] : []));
+  }
+  store.subscribe(['phase', 'user', 'profile', 'trust', 'trustWarns', 'trustPolicy'], paintTrust);
+  paintTrust(store.get());
 
   // 4) 전역 오류 → 토스트(폭주 방지) + 콘솔
   let lastErrAt = 0;

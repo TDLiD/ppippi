@@ -66,6 +66,9 @@ export function createDemoBackend({ count = 24 } = {}) {
   const messages = new Map();
   const blocks = new Set();
   const reportsLog = [];
+  const trustCbs = { trust: new Set(), tx: new Set(), warns: new Set(), notes: new Set(), appeals: new Set() };
+  const tr = { node: { g: 50, lv: 'normal', v: 1 }, tx: [{ id: 'init', k: 'init', p: 50, b: 0, a: 50, r: 'initial', t: Date.now() }], warns: [], notes: [], appeals: {}, policy: null, pub: {}, fb: new Map() };
+  const trEmit = () => { trustCbs.trust.forEach((f) => f(tr.node)); trustCbs.tx.forEach((f) => f(tr.tx)); trustCbs.warns.forEach((f) => f(tr.warns)); trustCbs.notes.forEach((f) => f(tr.notes)); };
   // v3.18.0 음성 통화 데모: 메모리 시그널링 버스 + 가짜 상대(실제 WebRTC 협상을 같은 페이지 안에서 수행, 소리는 무음 톤)
   const callBus = new Map(); // chatId → { log:[{u,m}], subs:Set<{uid,cb}> }
   const inbox = new Map(); // toUid → Map(chatId → entry)
@@ -402,6 +405,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       return () => set.delete(cb);
     },
     async sendMessage(chatId, uid, text, peerUid, opts = {}) {
+      { const r = tr.node.res; if (r && ['muted', 'suspended', 'banned'].includes(r.s) && (!r.until || r.until > Date.now())) throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' }); } // 규칙 흉내
       const m = { id: `m${++seq}`, u: uid, x: text, t: Date.now() };
       if (opts.group && opts.name) m.un = opts.name;
       pushMessage(chatId, m);
@@ -488,6 +492,13 @@ export function createDemoBackend({ count = 24 } = {}) {
       /** 상대가 대화방에 메시지를 보낸다(데모 전용) */
       say(chatId, x) { const w = chats.get(chatId)?.w; pushMessage(chatId, { id: `m${++seq}`, u: w || 'demo-x', x, t: Date.now() }); },
       /** 테스트 전용: 상대가 보낸 메시지를 채팅방에 넣는다 */
+      trustSet(patch) { tr.node = { ...tr.node, ...patch }; trEmit(); },
+      trustTx(row) { tr.tx = [{ id: `t${tr.tx.length}`, t: Date.now(), ...row }, ...tr.tx]; trEmit(); },
+      trustWarn(w) { tr.warns = [{ id: `w${tr.warns.length + 1}`, st: 'active', t: Date.now(), exp: Date.now() + 180 * 86400000, ap: 'none', sev: 'normal', ...w }, ...tr.warns]; trEmit(); },
+      trustNote(n) { tr.notes = [{ id: `n${tr.notes.length + 1}`, t: Date.now(), ...n }, ...tr.notes]; trEmit(); },
+      trustPolicy(p) { tr.policy = p; },
+      trustDecide(wid, s) { tr.appeals = { ...tr.appeals, [wid]: { ...tr.appeals[wid], s, dt: Date.now(), cm: 'demo' } }; trustCbs.appeals.forEach((f) => f(tr.appeals)); },
+      get feedback() { return [...tr.fb.entries()]; },
       incomingMessage(chatId, fromUid, text) { pushMessage(chatId, { id: `m${++seq}`, u: fromUid, x: text, t: Date.now() }); },
       incomingAlert(a) { alertsIn.push({ id: `al${++seq}`, t: Date.now(), ...a }); emitAlerts(); },
       get sentAlerts() { return sentAlerts; },
@@ -500,6 +511,23 @@ export function createDemoBackend({ count = 24 } = {}) {
       get outgoing() { return [...outgoing.keys()]; },
     },
 
+    // ───── v5.6.0 신뢰·평판(데모: 메모리. 서버 정산·규칙은 없으며 _test 훅으로 상태를 주입한다) ─────
+    onTrust(uid, cb) { trustCbs.trust.add(cb); cb(tr.node); return () => trustCbs.trust.delete(cb); },
+    onTrustTx(uid, cb) { trustCbs.tx.add(cb); cb(tr.tx); return () => trustCbs.tx.delete(cb); },
+    onTrustWarns(uid, cb) { trustCbs.warns.add(cb); cb(tr.warns); return () => trustCbs.warns.delete(cb); },
+    onTrustNotes(uid, cb) { trustCbs.notes.add(cb); cb(tr.notes); return () => trustCbs.notes.delete(cb); },
+    onAppeals(uid, cb) { trustCbs.appeals.add(cb); cb(tr.appeals); return () => trustCbs.appeals.delete(cb); },
+    async getTrustPolicy() { return tr.policy; },
+    async getTrustPub(uids) { const out = {}; uids.forEach((u) => { if (tr.pub[u]) out[u] = tr.pub[u]; else if (/^demo-q/.test(u)) { const n = [...u].reduce((a, c) => a + c.charCodeAt(0), 0); out[u] = { lv: ['excellent', 'good', 'normal', 'normal', 'caution'][n % 5], vf: n % 3 === 0 }; } }); return out; },
+    async submitAppeal(uid, wid, { why, ev }) {
+      if (tr.appeals[wid]) throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' }); // 규칙: 경고당 1회
+      tr.appeals = { ...tr.appeals, [wid]: { why, ev, t: Date.now(), s: 'pending' } }; trustCbs.appeals.forEach((f) => f(tr.appeals));
+    },
+    async submitFeedback(chatId, uid, to, cats) {
+      if (tr.fb.has(chatId)) throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' }); // 규칙: 대화당 1회
+      tr.fb.set(chatId, { to, c: cats.join(','), t: Date.now() });
+    },
+    async getFeedback(chatId) { return tr.fb.get(chatId) || null; },
     onBlocks(uid, cb) { blockCbs.add(cb); cb([...blocks]); return () => blockCbs.delete(cb); },
     async block(uid, target, { chatId } = {}) {
       blocks.add(target); emitBlocks();
@@ -509,7 +537,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       emitFriends(); emitReqs(); emitShare(target);
       if (chatId && chats.has(chatId)) { chats.get(chatId).h = Date.now(); emitChats(); }
     },
-    async report(rec) { reportsLog.push({ ...rec, t: Date.now() }); },
+    async report(rec) { reportsLog.push({ ...rec, t: Date.now() }); }, // 신고는 기록만 — 점수·경고에 영향 없음(서버 동작과 동일)
     async getRecentMessages(chatId, peerUid, n = 5) { return (messages.get(chatId) ?? []).filter((m) => m.u === peerUid).slice(-n).map((m) => ({ x: m.x, t: m.t })); },
     async leaveChat(uid, chatId) { const c = chats.get(chatId); if (c) { c.h = Date.now(); emitChats(); } },
     async sendMeetup(chatId, uid, card, peerUid, opts = {}) {
