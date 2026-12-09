@@ -62,7 +62,7 @@ test('규칙·i18n: m 필드 형식, 4개 언어 문구', () => {
   const R = JSON.parse(readFileSync(new URL('../../firebase/database.rules.json', import.meta.url), 'utf8')).rules;
   for (const k of ['users', 'online', 'locations']) assert.match(R[k].$uid.m['.validate'], /<= 40/);
   const keys = ['plan.goals', 'plan.times', 'reason.goal', 'reason.time', 'reason.taste', ...GOALS.map((g) => `goal.${g.id}`), ...TIMES.map((x) => `time.${x.id}`)];
-  for (const l of ['ko', 'en', 'ja', 'zh']) { const s = readFileSync(new URL(`../../src/js/i18n/${l}.js`, import.meta.url), 'utf8'); for (const k of keys) assert.ok(s.includes(`"${k}"`), `${l} ${k}`); }
+  for (const l of ['ko', 'en', 'id', 'ja', 'zh']) { const s = readFileSync(new URL(`../../src/js/i18n/${l}.js`, import.meta.url), 'utf8'); for (const k of keys) assert.ok(s.includes(`"${k}"`), `${l} ${k}`); }
 });
 import { scan, needsSendConfirm } from '../../src/js/services/msgguard.js';
 test('msgguard: 돈·인증번호·외부유도·욕설 탐지(ko/en/id), 평범한 말은 통과', () => {
@@ -81,5 +81,5 @@ test('msgguard: 돈·인증번호·외부유도·욕설 탐지(ko/en/id), 평범
 });
 test('msgguard·icebreaker i18n 키가 4개 언어에 모두 있음', () => {
   const keys = ['ice.common', 'ice.goal', 'mg.out.title', 'mg.out.send', ...['money', 'code', 'link', 'abuse'].flatMap((k) => [`mg.in.${k}`, `mg.out.${k}`])];
-  for (const l of ['ko', 'en', 'ja', 'zh']) { const s = readFileSync(new URL(`../../src/js/i18n/${l}.js`, import.meta.url), 'utf8'); for (const k of keys) assert.ok(s.includes(`"${k}"`), `${l} ${k}`); }
+  for (const l of ['ko', 'en', 'id', 'ja', 'zh']) { const s = readFileSync(new URL(`../../src/js/i18n/${l}.js`, import.meta.url), 'utf8'); for (const k of keys) assert.ok(s.includes(`"${k}"`), `${l} ${k}`); }
 });

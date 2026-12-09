@@ -25,5 +25,5 @@ test('홍보 일러스트 6장: 유효한 SVG, 글자 없음, id 충돌 없음',
 });
 test('i18n: 홍보 카드 문구와 내 정보 칩 문구가 4개 언어에 있다', () => {
   const keys = ['promo.title', ...['hero', 'grid', 'chat', 'street', 'events', 'safety', 'voice', 'daily'].flatMap((i) => [`promo.${i}.t`, `promo.${i}.d`]), 'me.guest', 'me.member', 'me.go'];
-  for (const l of ['ko', 'en', 'ja', 'zh']) { const s = readFileSync(new URL(`../../src/js/i18n/${l}.js`, import.meta.url), 'utf8'); for (const k of keys) assert.ok(s.includes(`"${k}"`), `${l} ${k}`); }
+  for (const l of ['ko', 'en', 'id', 'ja', 'zh']) { const s = readFileSync(new URL(`../../src/js/i18n/${l}.js`, import.meta.url), 'utf8'); for (const k of keys) assert.ok(s.includes(`"${k}"`), `${l} ${k}`); }
 });

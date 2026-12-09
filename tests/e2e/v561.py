@@ -1,4 +1,4 @@
-"""v5.6.7: admin 회원 상세 프로필 이미지/포인트 수정, admin 상단 로그아웃, 회원 앱 링크=대시보드, 지도 배경(지도/위성/어둡게) 전환"""
+"""v5.6.8: admin 회원 상세 프로필 이미지/포인트 수정, admin 상단 로그아웃, 회원 앱 링크=대시보드, 지도 배경(지도/위성/어둡게) 전환"""
 from playwright.sync_api import sync_playwright
 fails = []
 def chk(n, ok, d=''):

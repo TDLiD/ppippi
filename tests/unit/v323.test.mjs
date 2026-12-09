@@ -20,5 +20,5 @@ test('규칙: users/online/locations 에 q 형식 검증', () => {
   for (const k of ['users', 'online', 'locations']) assert.match(R[k].$uid.q['.validate'], /q\[1-5\]/);
 });
 test('i18n: 모든 질문 id 가 4개 언어에 있다', async () => {
-  for (const l of ['ko', 'en', 'ja', 'zh']) { const s = readFileSync(new URL(`../../src/js/i18n/${l}.js`, import.meta.url), 'utf8'); for (const id of QCARD.IDS) assert.ok(s.includes(`"q.${id}"`), `${l} q.${id}`); }
+  for (const l of ['ko', 'en', 'id', 'ja', 'zh']) { const s = readFileSync(new URL(`../../src/js/i18n/${l}.js`, import.meta.url), 'utf8'); for (const id of QCARD.IDS) assert.ok(s.includes(`"q.${id}"`), `${l} q.${id}`); }
 });

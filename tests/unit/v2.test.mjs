@@ -106,7 +106,7 @@ test('규칙: 모든 .validate/.read/.write 식의 괄호가 균형 잡혀 있�
 
 test('i18n: 모든 언어가 한국어 기준 키를 빠짐없이 가진다', async () => {
   const { ko } = await import('../../src/js/i18n/ko.js');
-  for (const l of ['en', 'ja', 'zh']) {
+  for (const l of ['en', 'id', 'ja', 'zh']) {
     const d = (await import(`../../src/js/i18n/${l}.js`))[l];
     assert.deepEqual(Object.keys(d).sort(), Object.keys(ko).sort(), l);
     for (const [k, v] of Object.entries(d)) {
