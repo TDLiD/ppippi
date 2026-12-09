@@ -1,4 +1,4 @@
-"""v5.6.8 E2E: 인물 아바타 목록(남 20/여 20) 선택, 성별 연동, 옵션(피부 등) 제거, 사진 업로드 병행."""
+"""v5.6.9 E2E: 인물 아바타 목록(남 20/여 20) 선택, 성별 연동, 옵션(피부 등) 제거, 사진 업로드 병행."""
 import os, sys
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get("PPIPPI_URL", "http://localhost:5173/")
@@ -9,13 +9,13 @@ def check(n, c, d=""):
 S = "window.__ppippi.store.get()"
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"], headless=True)
-    ctx = b.new_context(viewport={"width": 1440, "height": 900}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR")
+    ctx = b.new_context(viewport={"width": 1440, "height": 900}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR", timezone_id="Asia/Seoul")
     ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
     p = ctx.new_page(); errs = []
     p.on("pageerror", lambda e: errs.append(str(e)))
     p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "아바타")
-    check("버전 v5.6.8", p.inner_text("#app-version") == "v5.6.8")
+    check("버전 v5.6.9", p.inner_text("#app-version") == "v5.6.9")
     check("피부/머리/옷 옵션 행이 없다", p.locator(".av-opt, .av-row").count() == 0)
     check("전체 56개 중 현재 탭 27개만 표시", p.locator(".av-pick").count() == 56 and p.locator(".av-pick:visible").count() in (27, 29))
     p.click("[data-gd=f]")

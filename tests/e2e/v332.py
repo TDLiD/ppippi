@@ -9,7 +9,7 @@ def check(n, c, d=""):
 S = "window.__ppippi.store.get()"
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"], headless=True)
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR")
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR", timezone_id="Asia/Seoul")
     ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
     # iOS Safari 흉내: 허용돼 있어도 항상 'prompt'
     ctx.add_init_script("if (navigator.permissions) navigator.permissions.query = async () => ({ state: 'prompt' });")

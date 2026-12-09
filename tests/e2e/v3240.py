@@ -5,7 +5,7 @@ def check(n,ok,d=''):
     print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
     if not ok: fails.append(n)
 with sync_playwright() as pw:
-    b=pw.chromium.launch(); ctx=b.new_context(viewport={"width":1440,"height":900},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation"],locale="ko-KR")
+    b=pw.chromium.launch(); ctx=b.new_context(viewport={"width":1440,"height":900},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation"],locale="ko-KR", timezone_id="Asia/Seoul")
     p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
     p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector(".pcard")
     check("로그인 전에는 내 정보 칩 없음", p.is_hidden("#me-chip"))

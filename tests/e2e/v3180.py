@@ -6,7 +6,7 @@ def check(n,ok,d=''):
     if not ok: fails.append(n)
 with sync_playwright() as pw:
     b=pw.chromium.launch(args=["--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream"])
-    ctx=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation","microphone"],locale="ko-KR")
+    ctx=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation","microphone"],locale="ko-KR", timezone_id="Asia/Seoul")
     p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
     p.goto("http://localhost:5173/?demo=1&member=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","통화"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar",state="visible")

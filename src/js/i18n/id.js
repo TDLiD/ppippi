@@ -1,4 +1,4 @@
-// id 번역 사전 (Bahasa Indonesia) — v5.6.8 에서 화면 언어로 복구. 국가 이름은 Intl.DisplayNames('id') 로 생성했다.
+// id 번역 사전 (Bahasa Indonesia) — v5.6.9 에서 화면 언어로 복구. 국가 이름은 Intl.DisplayNames('id') 로 생성했다.
 export const id = {
   "tab.map": "Peta",
   "tab.friends": "Teman",

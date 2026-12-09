@@ -5,7 +5,7 @@ def check(n,ok,d=''):
     print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
     if not ok: fails.append(n)
 with sync_playwright() as pw:
-    b=pw.chromium.launch(); ctx=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation","notifications"],locale="ko-KR")
+    b=pw.chromium.launch(); ctx=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation","notifications"],locale="ko-KR", timezone_id="Asia/Seoul")
     # 헤드리스 크롬은 알림 권한이 항상 denied → 권한 API 를 모의
     ctx.add_init_script("""(()=>{let perm=sessionStorage.getItem('mp')||'default';const N=function(t,o){window.__notes=(window.__notes||[]);window.__notes.push([t,o&&o.body])};Object.defineProperty(N,'permission',{get:()=>perm});N.requestPermission=async()=>{perm='granted';sessionStorage.setItem('mp',perm);return perm};window.Notification=N;})()""")
     p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))

@@ -16,7 +16,7 @@ def chk(n, c, d=''):
     global ok; print(('PASS ' if c else 'FAIL ') + n + (f' [{d}]' if d else '')); ok = ok and bool(c)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-    ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, locale='ko-KR')
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, locale='ko-KR', timezone_id='Asia/Seoul')
     pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     t0 = time.time(); pg.goto(f'http://127.0.0.1:{PORT}/index.html?demo=24', wait_until='commit')
     pg.wait_for_selector('#agree', state='attached', timeout=30000); t1 = time.time() - t0
@@ -35,7 +35,7 @@ with sync_playwright() as p:
     except Exception: chk('연결되면 자동으로 게스트 진행(프로필 만들기)', False)
     chk('페이지 오류 없음', not errs, str(errs[:1]))
     # 3D 지연: 첫 화면 직후엔 없고, 유휴 시 생성
-    pg2 = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, locale='ko-KR').new_page(); pg2.goto(f'http://127.0.0.1:{PORT}/index.html?demo=24', wait_until='commit'); pg2.wait_for_selector('#agree', state='attached')
+    pg2 = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, locale='ko-KR', timezone_id='Asia/Seoul').new_page(); pg2.goto(f'http://127.0.0.1:{PORT}/index.html?demo=24', wait_until='commit'); pg2.wait_for_selector('#agree', state='attached')
     pg2.wait_for_timeout(2500)
     chk('지구본 캔버스가 유휴 시 생성됨', pg2.evaluate("!!document.querySelector('.globe-fig canvas')"))
     b.close()

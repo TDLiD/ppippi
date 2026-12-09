@@ -8,7 +8,7 @@ def check(n,ok,d=''):
 with sync_playwright() as pw:
     b=pw.chromium.launch()
     # 1) 백엔드 로딩을 2.5초 늦춰도 시작 화면이 먼저 뜨고, 준비되면 버튼이 켜진다
-    ctx=b.new_context(viewport={"width":390,"height":844},locale="ko-KR"); p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
+    ctx=b.new_context(viewport={"width":390,"height":844},locale="ko-KR", timezone_id="Asia/Seoul"); p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
     def slow(route): p.wait_for_timeout(2500); route.continue_()
     p.route("**/services/backend/demo.js", slow)
     t0=time.time(); p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector(".page.welcome .auth-panel",timeout=6000); dt=time.time()-t0
@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     check("페이지 오류 없음", not errs, str(errs)); ctx.close()
     # 2) 해상도별: 제목이 상단바에 가려지지 않고 가로 넘침 없음
     for w,h in ((390,844),(768,1024),(820,1180),(1024,768),(1280,720),(1366,650),(1440,900),(1920,1080)):
-        ctx=b.new_context(viewport={"width":w,"height":h},locale="ko-KR",has_touch=w<1100,is_mobile=w<1100); p=ctx.new_page()
+        ctx=b.new_context(viewport={"width":w,"height":h},locale="ko-KR", timezone_id="Asia/Seoul",has_touch=w<1100,is_mobile=w<1100); p=ctx.new_page()
         p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector("#agree"); p.wait_for_timeout(500)
         r=p.evaluate("()=>({h1:document.querySelector('.hero h1').getBoundingClientRect().top,tb:document.querySelector('.topbar').getBoundingClientRect().bottom,sw:document.documentElement.scrollWidth,W:document.documentElement.clientWidth})")
         check(f"{w}x{h} 제목이 상단바 아래", r['h1']>=r['tb']-1, str(r)); check(f"{w}x{h} 가로 넘침 없음", r['sw']<=r['W']+1, str(r)); ctx.close()

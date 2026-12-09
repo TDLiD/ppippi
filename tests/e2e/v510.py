@@ -10,7 +10,7 @@ def check(n, ok, d=''):
     if not ok: fails.append(n)
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
-    ctx = b.new_context(viewport={'width': 1280, 'height': 860}, geolocation={'latitude': -6.2088, 'longitude': 106.8456}, permissions=['geolocation'], locale='ko-KR')
+    ctx = b.new_context(viewport={'width': 1280, 'height': 860}, geolocation={'latitude': -6.2088, 'longitude': 106.8456}, permissions=['geolocation'], locale='ko-KR', timezone_id='Asia/Seoul')
     ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
     p = ctx.new_page(); errs = []
     p.on('pageerror', lambda e: errs.append(str(e)))
@@ -60,7 +60,7 @@ with sync_playwright() as pw:
     check('모바일: 탭 폭 충분(>=52px)', min(w) >= 52, str(w))
     p.screenshot(path=f'{OUT}/dash-mobile.png', full_page=False)
     # 모션 줄이기
-    c2 = b.new_context(viewport={'width': 1280, 'height': 860}, reduced_motion='reduce', locale='ko-KR', geolocation={'latitude': -6.2088, 'longitude': 106.8456}, permissions=['geolocation'])
+    c2 = b.new_context(viewport={'width': 1280, 'height': 860}, reduced_motion='reduce', locale='ko-KR', timezone_id='Asia/Seoul', geolocation={'latitude': -6.2088, 'longitude': 106.8456}, permissions=['geolocation'])
     q = c2.new_page(); q.goto(BASE + '?member=1&demo=60'); q.wait_for_selector('#agree'); q.check('#agree'); q.click('text=게스트로 시작하기')
     q.wait_for_selector('#pf-name'); q.fill('#pf-name', 'R'); q.click('[data-gd=f]'); q.click(".chip:has-text('카페')"); q.click("button[type=submit]:has-text('시작하기')")
     q.wait_for_selector('.dash-hero', timeout=8000); q.wait_for_timeout(800)

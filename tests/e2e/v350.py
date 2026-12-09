@@ -8,7 +8,7 @@ def check(n, c, d=""):
 S = "window.__ppippi.store.get()"
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"], headless=True)
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR")
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR", timezone_id="Asia/Seoul")
     ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', { get: () => false });")  # 팝업은 자동화 브라우저에서 꺼지므로 실사용처럼 보이게 함
     ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
     p = ctx.new_page(); errs = []; p.on("pageerror", lambda e: errs.append(str(e)))

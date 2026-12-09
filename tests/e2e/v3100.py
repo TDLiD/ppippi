@@ -5,7 +5,7 @@ def check(n,ok,d=''):
     print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
     if not ok: fails.append(n)
 with sync_playwright() as p:
-    b=p.chromium.launch(); c=b.new_context(viewport={'width':1366,'height':900},locale='ko-KR'); pg=c.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    b=p.chromium.launch(); c=b.new_context(viewport={'width':1366,'height':900},locale='ko-KR', timezone_id='Asia/Seoul'); pg=c.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.goto(BASE + "?member=1"); pg.wait_for_selector('#agree'); pg.check('#agree'); pg.click('text=게스트로 시작하기'); pg.wait_for_selector('#pf-name'); pg.wait_for_timeout(600)
     r=pg.evaluate("""async()=>{const m=await import('/src/js/ui/portraits.js'); return {m:m.PORTRAIT_CODES.m.length,f:m.PORTRAIT_CODES.f.length,svg:typeof m.portraitSvg}}""")
     check('인물 코드 56종, 일러스트(SVG) 생성 함수 없음', r['m']==27 and r['f']==29 and r['svg']=='undefined', str(r))

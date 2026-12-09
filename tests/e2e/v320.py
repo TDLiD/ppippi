@@ -1,4 +1,4 @@
-"""v5.6.8 E2E: 성별 필수, 사진 아바타(500KB 제한·미리보기·저장·삭제), 지도 상단 접속자 + 채팅 요청."""
+"""v5.6.9 E2E: 성별 필수, 사진 아바타(500KB 제한·미리보기·저장·삭제), 지도 상단 접속자 + 채팅 요청."""
 import os, sys, io, struct, zlib
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get("PPIPPI_URL", "http://localhost:5173/")
@@ -18,13 +18,13 @@ big = png(500, 400, True); open("/tmp/big.png", "wb").write(big)
 open("/tmp/bad.txt", "wb").write(b"hello")
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"], headless=True)
-    ctx = b.new_context(viewport={"width": 1440, "height": 900}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR")
+    ctx = b.new_context(viewport={"width": 1440, "height": 900}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR", timezone_id="Asia/Seoul")
     ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
     p = ctx.new_page(); errs = []
     p.on("pageerror", lambda e: errs.append(str(e)))
     p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "사진테스터")
-    check("버전 v5.6.8", p.inner_text("#app-version") == "v5.6.8")
+    check("버전 v5.6.9", p.inner_text("#app-version") == "v5.6.9")
     check("성별 선택 항목(필수) 표시", p.locator("[data-gd]").count() == 2)
     p.click("form button[type=submit]"); p.wait_for_timeout(400)
     check("성별 미선택 시 가입 진행 불가", p.evaluate(f"{S}.phase") == "needProfile")

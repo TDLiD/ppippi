@@ -5,7 +5,7 @@ def check(n,ok,d=''):
     print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
     if not ok: fails.append(n)
 with sync_playwright() as pw:
-    b=pw.chromium.launch(); p=b.new_context(viewport={"width":1280,"height":800},locale="ko-KR").new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
+    b=pw.chromium.launch(); p=b.new_context(viewport={"width":1280,"height":800},locale="ko-KR", timezone_id="Asia/Seoul").new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
     p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector("#agree")
     check("📍 핀 제거, 로고 이미지 표시", "📍" not in p.inner_text(".brand") and p.evaluate("(()=>{const i=document.querySelector('.brand img.brand-mark');return !!i&&i.complete&&i.naturalWidth>0})()"))
     check("v4.1.0: 가로형 로고(logo2)에 브랜드명 포함", "logo2" in p.get_attribute(".brand img.brand-mark","src") and p.get_attribute(".brand img.brand-mark","alt")=="ppippi")

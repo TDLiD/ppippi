@@ -1,4 +1,4 @@
-"""v5.6.8 비속어 가리기: 받은 메시지 별표 처리 + 눌러서 보기 + 설정 끄기 + 목록 미리보기"""
+"""v5.6.9 비속어 가리기: 받은 메시지 별표 처리 + 눌러서 보기 + 설정 끄기 + 목록 미리보기"""
 import sys
 from playwright.sync_api import sync_playwright
 fails = []
@@ -7,7 +7,7 @@ def chk(n, ok, d=''):
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     for name, vp in [('mobile', {'width': 390, 'height': 780}), ('desktop', {'width': 1280, 'height': 860})]:
-        ctx = b.new_context(locale='ko-KR', viewport=vp, permissions=['geolocation'], geolocation={'latitude': -6.2088, 'longitude': 106.8456})
+        ctx = b.new_context(locale='ko-KR', timezone_id='Asia/Seoul', viewport=vp, permissions=['geolocation'], geolocation={'latitude': -6.2088, 'longitude': 106.8456})
         p = ctx.new_page(); errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
         p.goto('http://localhost:5173/?member=1&demo=60'); p.wait_for_selector('#agree'); p.check('#agree'); p.click('text=게스트로 시작하기')
         p.wait_for_selector('#pf-name'); p.fill('#pf-name', '테스터'); p.click('[data-gd=m]'); p.fill('#pf-bio', '안녕'); p.click(".chip:has-text('카페')"); p.click("button[type=submit]:has-text('시작하기')")

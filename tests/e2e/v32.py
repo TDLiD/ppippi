@@ -7,7 +7,7 @@ res = []
 def check(n, c, d=""):
     res.append(bool(c)); print(("PASS " if c else "FAIL ") + n + (f" [{d}]" if d else ""))
 def new_page(b, w, h, **kw):
-    ctx = b.new_context(viewport={"width": w, "height": h}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR", **kw)
+    ctx = b.new_context(viewport={"width": w, "height": h}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR", timezone_id="Asia/Seoul", **kw)
     ctx.route(lambda u: any(x in u for x in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
     p = ctx.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e)))
     return ctx, p

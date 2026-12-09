@@ -1,4 +1,4 @@
-"""v5.6.8 신뢰·안전: 상단 칩/로그아웃, 내 평판, 경고·제한 표시, 이의신청, 신고 시트(신고만으로 점수 불변), 관리자 신뢰 화면(데모 백엔드)"""
+"""v5.6.9 신뢰·안전: 상단 칩/로그아웃, 내 평판, 경고·제한 표시, 이의신청, 신고 시트(신고만으로 점수 불변), 관리자 신뢰 화면(데모 백엔드)"""
 from playwright.sync_api import sync_playwright
 fails = []
 def chk(n, ok, d=''):
@@ -7,7 +7,7 @@ U = 'http://localhost:5173/?member=1&demo=60'
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     for name, vp in [('mobile', {'width': 390, 'height': 780}), ('desktop', {'width': 1280, 'height': 860})]:
-        ctx = b.new_context(locale='ko-KR', viewport=vp, permissions=['geolocation'], geolocation={'latitude': -6.2088, 'longitude': 106.8456})
+        ctx = b.new_context(locale='ko-KR', timezone_id='Asia/Seoul', viewport=vp, permissions=['geolocation'], geolocation={'latitude': -6.2088, 'longitude': 106.8456})
         p = ctx.new_page(); errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
         p.goto(U); p.wait_for_selector('#agree'); p.check('#agree'); p.click('text=게스트로 시작하기')
         p.wait_for_selector('#pf-name'); p.fill('#pf-name', '테스터'); p.click('[data-gd=m]'); p.fill('#pf-bio', '안녕'); p.click(".chip:has-text('카페')"); p.click("button:has-text('시작')")
@@ -35,7 +35,7 @@ with sync_playwright() as pw:
         chk(f'{name}: JS 오류 없음', not errs, errs[:2])
         ctx.close()
     # 관리자 신뢰·안전 화면
-    ctx = b.new_context(locale='ko-KR', viewport={'width': 1280, 'height': 860}); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    ctx = b.new_context(locale='ko-KR', timezone_id='Asia/Seoul', viewport={'width': 1280, 'height': 860}); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:5173/index.html?demo#/admin-login'); pg.wait_for_timeout(1500)
     pg.fill('input[name=username]', 'admin'); pg.fill('input[type=password]', 'demo-admin'); pg.keyboard.press('Enter'); pg.wait_for_timeout(1200)
     ins = pg.query_selector_all('input[autocomplete=new-password]')

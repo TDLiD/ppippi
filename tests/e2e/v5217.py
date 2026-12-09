@@ -1,4 +1,4 @@
-# v5.6.8 — 대시보드 프레임 균형 + 내 위치 정보 카드(외부 API 는 모의 응답: 실서비스 응답/가용성은 샌드박스에서 검증 불가)
+# v5.6.9 — 대시보드 프레임 균형 + 내 위치 정보 카드(외부 API 는 모의 응답: 실서비스 응답/가용성은 샌드박스에서 검증 불가)
 import json, sys
 from playwright.sync_api import sync_playwright
 ok = True
@@ -18,7 +18,7 @@ def enter(pg, url):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     for name, vp in [('desktop', {'width': 1280, 'height': 900}), ('tablet', {'width': 800, 'height': 900}), ('mobile', {'width': 390, 'height': 844})]:
-        ctx = b.new_context(locale='ko-KR', viewport=vp, permissions=['geolocation'], geolocation={'latitude': -6.2088, 'longitude': 106.8456}); mock(ctx)
+        ctx = b.new_context(locale='ko-KR', timezone_id='Asia/Seoul', viewport=vp, permissions=['geolocation'], geolocation={'latitude': -6.2088, 'longitude': 106.8456}); mock(ctx)
         pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); reqs = []; pg.on('request', lambda r: reqs.append(r.url))
         enter(pg, 'http://localhost:5173/?member=1&demo=60')
         card = pg.locator('#place-card'); chk(f'{name}: 내 위치 카드 존재', card.count() == 1)
@@ -51,13 +51,13 @@ with sync_playwright() as p:
         chk(f'{name}: 페이지 오류 없음', not errs, str(errs[:2]))
         pg.screenshot(path=f'/tmp/dash_{name}.png', full_page=True); ctx.close()
     # 뉴스만 실패해도 날씨·환율은 표시
-    ctx = b.new_context(locale='ko-KR', viewport={'width': 1280, 'height': 900}, permissions=['geolocation'], geolocation={'latitude': 37.5665, 'longitude': 126.978}); mock(ctx, news_ok=False)
+    ctx = b.new_context(locale='ko-KR', timezone_id='Asia/Seoul', viewport={'width': 1280, 'height': 900}, permissions=['geolocation'], geolocation={'latitude': 37.5665, 'longitude': 126.978}); mock(ctx, news_ok=False)
     pg = ctx.new_page(); enter(pg, 'http://localhost:5173/?member=1&demo=60')
     t = pg.locator('#place-card').inner_text()
     chk('뉴스 실패해도 날씨·환율 유지 + 안내 문구', '31°' in t and 'IDR' in t and ('준비되지 않았어요' in t or '불러오지 못했어요' in t), t.replace('\n', ' | ')[:140])
     ctx.close()
     # 위치 꺼짐: 외부 요청 없음
-    ctx = b.new_context(locale='ko-KR', viewport={'width': 1280, 'height': 900}, permissions=[]); mock(ctx); pg = ctx.new_page(); reqs = []; pg.on('request', lambda r: reqs.append(r.url))
+    ctx = b.new_context(locale='ko-KR', timezone_id='Asia/Seoul', viewport={'width': 1280, 'height': 900}, permissions=[]); mock(ctx); pg = ctx.new_page(); reqs = []; pg.on('request', lambda r: reqs.append(r.url))
     enter(pg, 'http://localhost:5173/?member=1&demo=60')
     chk('위치 꺼짐: 안내만 표시하고 외부 요청 없음', not any(k in u for u in reqs for k in ('open-meteo', 'bigdatacloud', 'er-api', 'gdelt')), str([u for u in reqs if 'meteo' in u][:1]))
     # iOS(코어 수 4 로 보고) 는 lite 로 오판하지 않는다 / 안드로이드 4코어는 그대로 lite

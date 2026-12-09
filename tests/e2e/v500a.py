@@ -11,7 +11,7 @@ def login(p, pw='demo-admin'):
 def go(p, sec, wait='.ax-main .ax-table, .ax-main .ax-card, .ax-main .ax-empty'):
     p.evaluate(f"location.hash='#/admin/{sec}'"); p.wait_for_selector(wait, timeout=8000); p.wait_for_timeout(250)
 with sync_playwright() as pw:
-    b=pw.chromium.launch(); ctx=b.new_context(viewport={'width':1280,'height':860},locale='ko-KR'); p=ctx.new_page(); errs=[]
+    b=pw.chromium.launch(); ctx=b.new_context(viewport={'width':1280,'height':860},locale='ko-KR', timezone_id='Asia/Seoul'); p=ctx.new_page(); errs=[]
     p.on('pageerror',lambda e:errs.append(str(e))); p.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
     # 1) 로그인 전 접근 차단 + 회원 UI 비노출
     p.goto(U+'#/admin/members'); p.wait_for_selector('.ax-login-card')

@@ -1,4 +1,4 @@
-// v5.6.8: 인도네시아어(id) 화면 언어 복구
+// v5.6.9: 인도네시아어(id) 화면 언어 복구
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ test('id 사전: 화면 문구에 한글이 남아 있지 않다(고유명사 �
 test('id 가 화면 언어 목록에 있고 인도네시아어 브라우저는 id 로 시작한다', () => {
   const s = readFileSync(new URL('../../src/js/i18n/index.js', import.meta.url), 'utf8');
   assert.match(s, /code: 'id', label: 'Bahasa Indonesia'/);
-  assert.ok(!/n === 'id' \? 'en'/.test(s), '인도네시아어 브라우저를 영어로 보내던 코드가 남아 있다');
+  assert.ok(!/n === 'id' ? 'en'/.test(s), '인도네시아어 브라우저를 영어로 보내던 코드가 남아 있다');
 });
 
 test('상단 언어 전환에 ID 버튼이 있다', () => {

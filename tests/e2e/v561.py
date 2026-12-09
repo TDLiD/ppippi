@@ -1,11 +1,11 @@
-"""v5.6.8: admin 회원 상세 프로필 이미지/포인트 수정, admin 상단 로그아웃, 회원 앱 링크=대시보드, 지도 배경(지도/위성/어둡게) 전환"""
+"""v5.6.9: admin 회원 상세 프로필 이미지/포인트 수정, admin 상단 로그아웃, 회원 앱 링크=대시보드, 지도 배경(지도/위성/어둡게) 전환"""
 from playwright.sync_api import sync_playwright
 fails = []
 def chk(n, ok, d=''):
     print(('PASS ' if ok else 'FAIL ') + n, d if not ok else ''); (None if ok else fails.append(n))
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-    ctx = b.new_context(locale='ko-KR', viewport={'width': 1280, 'height': 860}); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    ctx = b.new_context(locale='ko-KR', timezone_id='Asia/Seoul', viewport={'width': 1280, 'height': 860}); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:5173/index.html?demo#/admin-login'); pg.wait_for_timeout(1500)
     pg.fill('input[name=username]', 'admin'); pg.fill('input[type=password]', 'demo-admin'); pg.keyboard.press('Enter'); pg.wait_for_timeout(1200)
     ins = pg.query_selector_all('input[autocomplete=new-password]')
@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     chk('admin: JS 오류 없음', not errs, errs[:2]); ctx.close()
     # 지도 배경 전환
     for name, vp in [('mobile', {'width': 390, 'height': 780}), ('desktop', {'width': 1280, 'height': 860})]:
-        ctx = b.new_context(locale='ko-KR', viewport=vp, permissions=['geolocation'], geolocation={'latitude': -6.2088, 'longitude': 106.8456}); D = '/tmp/lf/node_modules/leaflet/dist/'
+        ctx = b.new_context(locale='ko-KR', timezone_id='Asia/Seoul', viewport=vp, permissions=['geolocation'], geolocation={'latitude': -6.2088, 'longitude': 106.8456}); D = '/tmp/lf/node_modules/leaflet/dist/'
         def route(r):
             u = r.request.url
             if 'leaflet.css' in u: r.fulfill(path=D + 'leaflet.css', content_type='text/css')

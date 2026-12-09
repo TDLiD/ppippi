@@ -1,4 +1,4 @@
-# v5.6.8 — 캐시 기반 즉시 부팅(데모 백엔드를 5초 지연시켜 느린 Firebase 를 재현): 재방문 시 스피너 대신 앱 화면이 바로 뜨고,
+# v5.6.9 — 캐시 기반 즉시 부팅(데모 백엔드를 5초 지연시켜 느린 Firebase 를 재현): 재방문 시 스피너 대신 앱 화면이 바로 뜨고,
 # 아직 없는 동작 호출은 대기열로 처리되며, 로그아웃하면 캐시가 지워지고 다음 방문엔 시작 화면이 뜬다. lite 모드(저사양) 정적 표시도 확인.
 import http.server, socketserver, threading, time, os, sys
 from playwright.sync_api import sync_playwright
@@ -18,7 +18,7 @@ def chk(n, c, d=''):
     global ok; print(('PASS ' if c else 'FAIL ') + n + (f' [{d}]' if d else '')); ok = ok and bool(c)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-    ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, locale='ko-KR'); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, locale='ko-KR', timezone_id='Asia/Seoul'); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     # 1) 첫 방문: 게스트로 가입(백엔드 즉시) → 프로필 만들기 → 앱 진입 → 캐시 저장
     pg.goto(URL); pg.wait_for_selector('#agree'); pg.tap('#agree'); pg.tap('.auth-panel .btn-soft.btn-block'); pg.wait_for_selector('text=프로필 만들기', timeout=20000)
     pg.fill('#pf-name', '테스터'); pg.click('[data-gd=m]'); pg.click(".chip:has-text('카페')"); pg.click(".chip:has-text('러닝')"); pg.click("button[type=submit]:has-text('시작하기')"); pg.wait_for_function("window.__ppippi.store.get().phase==='ready'", timeout=20000); pg.wait_for_timeout(800)

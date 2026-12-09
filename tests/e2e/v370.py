@@ -55,7 +55,7 @@ with sync_playwright() as p:
     c.close()
     # 5) 라이트/다크 × PC/모바일: 로그인 후 각 화면 가로 넘침/오류 없음
     for scheme, vp in [('light', {'width': 1440, 'height': 900}), ('dark', {'width': 390, 'height': 844})]:
-        c = ctx(viewport=vp, color_scheme=scheme, geolocation={'latitude': -6.2088, 'longitude': 106.8456}, permissions=['geolocation'], locale='ko-KR')
+        c = ctx(viewport=vp, color_scheme=scheme, geolocation={'latitude': -6.2088, 'longitude': 106.8456}, permissions=['geolocation'], locale='ko-KR', timezone_id='Asia/Seoul')
         pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(BASE + "?member=1"); pg.wait_for_selector('#agree'); pg.check('#agree'); pg.click('text=게스트로 시작하기'); pg.wait_for_selector('#pf-name'); pg.fill('#pf-name', '디자인'); pg.click('[data-gd=m]'); pg.click('form button[type=submit]')
         pg.wait_for_selector('#tabbar a[data-tab=nearby]', state='attached'); pg.wait_for_timeout(800)

@@ -7,7 +7,7 @@ def check(n,ok,d=''):
     if not ok: fails.append(n)
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
-    ctx=b.new_context(viewport={"width":1366,"height":820},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation"],locale="ko-KR")
+    ctx=b.new_context(viewport={"width":1366,"height":820},geolocation={"latitude":-6.2088,"longitude":106.8456},permissions=["geolocation"],locale="ko-KR", timezone_id="Asia/Seoul")
     def route(r):
         u=r.request.url
         if "leaflet.css" in u: r.fulfill(path=D+"leaflet.css",content_type="text/css")

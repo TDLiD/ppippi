@@ -1,4 +1,4 @@
-"""v5.6.8: 인도네시아어 화면 언어 — 브라우저 언어 id-ID 로 시작하면 인도네시아어, ID 버튼, 한글 잔존 점검"""
+"""v5.6.9: 인도네시아어 화면 언어 — 브라우저 언어 id-ID 로 시작하면 인도네시아어, ID 버튼, 한글 잔존 점검"""
 import re
 from playwright.sync_api import sync_playwright
 fails = []
@@ -11,7 +11,7 @@ const w=document.createTreeWalker(document.querySelector('#view'),NodeFilter.SHO
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     for name, vp in [('mobile360', {'width': 360, 'height': 740}), ('desktop', {'width': 1280, 'height': 860})]:
-        ctx = b.new_context(locale='id-ID', viewport=vp, permissions=['geolocation'], geolocation={'latitude': -6.2088, 'longitude': 106.8456}); p = ctx.new_page(); errs = []
+        ctx = b.new_context(locale='id-ID', timezone_id='Asia/Jakarta', viewport=vp, permissions=['geolocation'], geolocation={'latitude': -6.2088, 'longitude': 106.8456}); p = ctx.new_page(); errs = []
         p.on('pageerror', lambda e: errs.append(str(e)))
         p.goto('http://localhost:5173/?member=1&demo=60'); p.wait_for_selector('#agree')
         chk(f'{name}: html lang=id', p.evaluate('document.documentElement.lang') == 'id')

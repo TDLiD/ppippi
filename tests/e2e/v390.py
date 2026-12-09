@@ -22,7 +22,7 @@ with sync_playwright() as p:
         pg.evaluate("location.hash='#/map'"); pg.wait_for_timeout(900)
         check(f'{lang} {vp["width"]}px: 지도 배지', pg.locator('.map-titlechip').count() == 1)
         check(f'{lang} {vp["width"]}px: 오류 없음', not errs, str(errs[:2])); c.close()
-    c = b.new_context(viewport={'width': 1200, 'height': 800}, reduced_motion='reduce', locale='ko-KR', permissions=['geolocation'], geolocation={'latitude': -6.2, 'longitude': 106.8}); pg = c.new_page()
+    c = b.new_context(viewport={'width': 1200, 'height': 800}, reduced_motion='reduce', locale='ko-KR', timezone_id='Asia/Seoul', permissions=['geolocation'], geolocation={'latitude': -6.2, 'longitude': 106.8}); pg = c.new_page()
     pg.goto(BASE + "?member=1"); pg.wait_for_selector('#agree'); pg.check('#agree'); pg.click('text=게스트로 시작하기'); pg.wait_for_selector('#pf-name'); pg.fill('#pf-name', 'R'); pg.click('[data-gd=m]'); pg.click('form button[type=submit]'); pg.wait_for_selector('#tabbar a[data-tab=nearby]', state='attached'); pg.evaluate("location.hash='#/nearby'"); pg.wait_for_selector('.page-hero')
     check('모션 줄이기: 히어로 애니메이션 없음', pg.evaluate("() => getComputedStyle(document.querySelector('.ph-shine')).animationName") == 'none')
     b.close()

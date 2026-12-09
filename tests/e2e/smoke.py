@@ -28,7 +28,7 @@ def run():
             viewport={"width": 390, "height": 844},
             geolocation={"latitude": -6.2088, "longitude": 106.8456},
             permissions=["geolocation"],
-            locale="ko-KR",
+            locale="ko-KR", timezone_id="Asia/Seoul",
         )
         # 외부 CDN/타일은 차단 → 지도 실패 시 우아한 대체 화면 검증
         ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
@@ -40,7 +40,7 @@ def run():
         # 1) 최초 로드: 버전 표시
         page.goto(BASE + "?member=1&demo=60&debug")
         page.wait_for_selector("#app-version")
-        check("버전이 상단에 표시됨 (v5.6.8)", page.inner_text("#app-version") == "v5.6.8", page.inner_text("#app-version"))
+        check("버전이 상단에 표시됨 (v5.6.9)", page.inner_text("#app-version") == "v5.6.9", page.inner_text("#app-version"))
         check("DEMO 배지 표시", page.is_visible("#mode-pill"))
         page.wait_for_selector("#agree")
         check("로그인 전: 동의 전에는 버튼 비활성", page.is_disabled("text=게스트로 시작하기"))
@@ -64,7 +64,7 @@ def run():
         n = page.locator(".person").count()
         check("근처 사용자 카드가 렌더됨", n > 0, f"{n}명")
         check("하단 탭이 보임", page.is_visible("#tabbar"))
-        check("로그인 후에도 버전 유지", page.inner_text("#app-version") == "v5.6.8")
+        check("로그인 후에도 버전 유지", page.inner_text("#app-version") == "v5.6.9")
         page.screenshot(path=f"{OUT}/2-nearby.png")
 
         # 반경 변경
@@ -116,14 +116,14 @@ def run():
         page.wait_for_selector("#vis")
         page.locator("#vis").uncheck()
         check("숨김 모드 전환", page.evaluate("window.__ppippi.store.get().visible === false"))
-        check("프로필 화면에 버전 정보", "v5.6.8" in page.inner_text(".about"))
+        check("프로필 화면에 버전 정보", "v5.6.9" in page.inner_text(".about"))
         page.screenshot(path=f"{OUT}/5-profile.png")
 
         # 7) 부하: 사용자 1500명 → 화면/메모리 상한 유지
         ctx2 = browser.new_context(
             viewport={"width": 390, "height": 844},
             geolocation={"latitude": -6.2088, "longitude": 106.8456},
-            permissions=["geolocation"], locale="ko-KR",
+            permissions=["geolocation"], locale="ko-KR", timezone_id="Asia/Seoul",
         )
         ctx2.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
         page2 = ctx2.new_page()

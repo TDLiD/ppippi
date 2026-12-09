@@ -20,7 +20,7 @@ def start(p, name):
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"], headless=True)
     # ── 1) 위치 거부 안내 ──
-    c0 = b.new_context(viewport={"width": 390, "height": 844}, locale="ko-KR")
+    c0 = b.new_context(viewport={"width": 390, "height": 844}, locale="ko-KR", timezone_id="Asia/Seoul")
     c0.route("**/*", route)
     p = c0.new_page(); errs0 = []; p.on("pageerror", lambda e: errs0.append(str(e)))
     start(p, "거부")
@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     check("거부 화면 페이지 오류 없음", not errs0, str(errs0))
     c0.close()
     # ── 2) 메인 시나리오 ──
-    ctx = b.new_context(viewport={"width": 1280, "height": 860}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR")
+    ctx = b.new_context(viewport={"width": 1280, "height": 860}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR", timezone_id="Asia/Seoul")
     ctx.route("**/*", route)
     p = ctx.new_page(); errs = []; p.on("pageerror", lambda e: (errs.append(str(e)), print("PAGEERR", e)))
     start(p, "만남")

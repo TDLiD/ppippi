@@ -6,7 +6,7 @@ def check(n,ok,d=''):
     if not ok: fails.append(n)
 STAT="""()=>{const c=document.querySelector('.globe-canvas');const x=c.getContext('2d');const d=x.getImageData(0,0,c.width,c.height).data;let pink=0,gold=0,tot=0;for(let i=0;i<d.length;i+=16){tot++;const r=d[i],g=d[i+1],b=d[i+2],a=d[i+3];if(a>200&&r>220&&g<130&&b>80)pink++;if(a>200&&r>150&&g>100&&b<110&&r>g)gold++;}return {pink,gold,tot}}"""
 with sync_playwright() as pw:
-    b=pw.chromium.launch(); c=b.new_context(viewport={"width":1440,"height":900},locale="ko-KR"); p=c.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
+    b=pw.chromium.launch(); c=b.new_context(viewport={"width":1440,"height":900},locale="ko-KR", timezone_id="Asia/Seoul"); p=c.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
     p.goto("http://localhost:5173/?demo=1"); p.wait_for_selector(".globe-canvas"); p.wait_for_timeout(400)
     seek=lambda s:(p.evaluate(f"document.querySelector('.globe-fig')._globe._seek({s})"),p.wait_for_timeout(80))
     seek(0.3); a=p.evaluate(STAT); check("지구본 단계: 서울 신호(핀) 표시", a['pink']>0, str(a))
@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     check("문구가 전국 컨셉(세계 아님)", "전국" in p.inner_text(".globe-fig") and "전 세계" not in p.inner_text(".globe-fig"), p.inner_text(".globe-fig"))
     check("페이지 오류 없음", not errs, str(errs))
     # 모션 줄이기: 핀이 모두 꽂힌 정지 화면
-    c2=b.new_context(viewport={"width":1440,"height":900},locale="ko-KR",reduced_motion="reduce"); q=c2.new_page(); q.goto("http://localhost:5173/?demo=1"); q.wait_for_selector(".globe-canvas"); q.wait_for_timeout(500)
+    c2=b.new_context(viewport={"width":1440,"height":900},locale="ko-KR", timezone_id="Asia/Seoul",reduced_motion="reduce"); q=c2.new_page(); q.goto("http://localhost:5173/?demo=1"); q.wait_for_selector(".globe-canvas"); q.wait_for_timeout(500)
     st=q.evaluate(STAT); d1=q.evaluate("document.querySelector('.globe-canvas').toDataURL()"); q.wait_for_timeout(700); d2=q.evaluate("document.querySelector('.globe-canvas').toDataURL()")
     check("모션 줄이기: 핀이 꽂힌 한반도 정지 화면", d1==d2 and st['pink']>150, str(st))
     b.close()

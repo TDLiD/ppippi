@@ -1,4 +1,4 @@
-"""회원 앱 ↔ 관리자 센터 이동(DEMO 백엔드). v5.6.8: 회원 앱 상단바에는 관리자 버튼이 없고, 관리자는 주소(#/admin)로 직접 들어간다."""
+"""회원 앱 ↔ 관리자 센터 이동(DEMO 백엔드). v5.6.9: 회원 앱 상단바에는 관리자 버튼이 없고, 관리자는 주소(#/admin)로 직접 들어간다."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):
@@ -6,7 +6,7 @@ def check(n,ok,d=''):
     if not ok: fails.append(n)
 PW='Xk9#mQ2$vLw8'
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox']); ctx=b.new_context(viewport={'width':1280,'height':860},locale='ko-KR'); p=ctx.new_page(); errs=[]
+    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox']); ctx=b.new_context(viewport={'width':1280,'height':860},locale='ko-KR', timezone_id='Asia/Seoul'); p=ctx.new_page(); errs=[]
     p.on('pageerror',lambda e:errs.append(str(e)))
     p.goto('http://localhost:5173/?demo=1#/welcome'); p.wait_for_selector('.topbar')
     check('회원 앱 상단바에 관리자 버튼 없음', p.locator('.topbar #admin-link, .topbar .admin-link').count()==0)

@@ -17,7 +17,7 @@ def check(name, cond, detail=""):
 def run():
     with sync_playwright() as pw:
         b = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"], headless=True)
-        ctx = b.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR")
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": -6.2088, "longitude": 106.8456}, permissions=["geolocation"], locale="ko-KR", timezone_id="Asia/Seoul")
         have_lf = os.path.exists(LF + "leaflet.js")
         def handler(route):
             u = route.request.url
@@ -32,8 +32,8 @@ def run():
         p.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errs.append(f"console: {m.text}"))
         p.goto(BASE + "?member=1&demo=10#/friends")
         p.wait_for_selector("#share-card", timeout=8000)
-        check("버전 표시(2.0.0-alpha.1)", p.inner_text("#app-version") == "v5.6.8")
-        check("탭 5개(v5.6.8: 친구는 메시지 탭에 합침)", p.locator("#tabbar a").count() == 5)
+        check("버전 표시(2.0.0-alpha.1)", p.inner_text("#app-version") == "v5.6.9")
+        check("탭 5개(v5.6.9: 친구는 메시지 탭에 합침)", p.locator("#tabbar a").count() == 5)
         p.wait_for_function("window.__ppippi.store.get().me && window.__ppippi.store.get().me.source==='gps'", timeout=8000)
 
         # 친구 없이 공유 시도 → 거부(상태 off 유지)

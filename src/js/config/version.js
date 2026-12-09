@@ -3,6 +3,6 @@
 // 버전을 올릴 때: 이 파일 + index.html(정적 표기, ?v= 캐시 버스터) + package.json
 // tests/unit/core.test.mjs 가 세 곳의 일치 여부를 검사한다.
 export const APP_NAME = 'ppippi';
-export const VERSION = '5.6.8';
+export const VERSION = '5.6.9';
 export const BUILD_DATE = '2026-12-09';
 export const CODENAME = 'trust-safety';

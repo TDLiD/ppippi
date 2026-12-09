@@ -15,7 +15,7 @@ SECS=['dashboard','members','accounts','locations','social','chats','events','re
 with sync_playwright() as pw:
     b=pw.chromium.launch()
     for name,(w,h) in {'phone':(390,800),'tablet':(820,1100),'laptop':(1200,740),'desktop':(1600,900)}.items():
-        ctx=b.new_context(viewport={'width':w,'height':h},locale='ko-KR'); p=ctx.new_page(); errs=[]; p.on('pageerror',lambda e:errs.append(str(e)))
+        ctx=b.new_context(viewport={'width':w,'height':h},locale='ko-KR', timezone_id='Asia/Seoul'); p=ctx.new_page(); errs=[]; p.on('pageerror',lambda e:errs.append(str(e)))
         p.goto('http://localhost:5173/?demo=1#/admin'); p.wait_for_selector('.ax-login-card')
         check(f'{name}: 로그인 가로 넘침 없음', overflow(p)<=1, str(overflow(p)))
         check(f'{name}: 로그인 카드가 화면 안', p.evaluate("(()=>{const r=document.querySelector('.ax-login-card').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})()"))
@@ -35,7 +35,7 @@ with sync_playwright() as pw:
             p.evaluate("location.hash='#/admin/members'"); p.wait_for_selector('.ax-table tbody tr'); check(f'{name}: 표가 카드형으로 전환', p.evaluate("getComputedStyle(document.querySelector('.ax-table thead')).display")=='none')
         check(f'{name}: JS 오류 없음', not errs, str(errs[:2])); ctx.close()
     # 테마/언어/접근성
-    ctx=b.new_context(viewport={'width':1280,'height':860},locale='ko-KR'); p=ctx.new_page(); enter(p)
+    ctx=b.new_context(viewport={'width':1280,'height':860},locale='ko-KR', timezone_id='Asia/Seoul'); p=ctx.new_page(); enter(p)
     bg=lambda: p.evaluate("getComputedStyle(document.querySelector('.ax-root')).backgroundColor")
     d=bg(); p.click('.ax-icon-btn[aria-label="테마 전환"]'); l=bg(); check('라이트 테마 전환', d!=l, f'{d} {l}')
     check('현재 메뉴 aria-current', p.get_attribute('.ax-side a.on','aria-current')=='page')

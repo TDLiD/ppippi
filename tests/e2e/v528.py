@@ -14,10 +14,10 @@ def login(pg):
         pg.fill('input[name=username]', 'admin'); pg.fill('input[type=password]', 'Zx9!qWerty#2026'); pg.keyboard.press('Enter'); pg.wait_for_timeout(1200)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-    pg = b.new_context(locale='ko-KR', viewport={'width': 1280, 'height': 800}).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg = b.new_context(locale='ko-KR', timezone_id='Asia/Seoul', viewport={'width': 1280, 'height': 800}).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     login(pg); pg.evaluate("location.hash='#/admin/members'"); pg.wait_for_timeout(1500)
     ver = pg.evaluate("document.querySelector('.ax-top .ax-ver')?.textContent")
-    chk('관리자 상단에 앱과 같은 버전 표시', ver == 'v5.6.8', str(ver))
+    chk('관리자 상단에 앱과 같은 버전 표시', ver == 'v5.6.9', str(ver))
     opts = pg.evaluate("[...document.querySelector('.ax-toolbar select').options].map(o=>o.textContent)")
     chk('필터 메뉴 앞 3개: 전체/정식 가입 회원/게스트 + 인원수', len(opts) > 3 and opts[0].startswith('전체 (') and opts[1].startswith('정식 가입 회원 (') and opts[2].startswith('게스트 ('), str(opts[:3]))
     nums = [int(o.rsplit('(', 1)[1].rstrip(')')) for o in opts[:3]]

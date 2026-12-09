@@ -6,7 +6,7 @@ def check(n,ok,d=''):
     print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
     if not ok: fails.append(n)
 with sync_playwright() as p:
-    b=p.chromium.launch(); c=b.new_context(viewport={'width':1366,'height':900},locale='ko-KR')
+    b=p.chromium.launch(); c=b.new_context(viewport={'width':1366,'height':900},locale='ko-KR', timezone_id='Asia/Seoul')
     c.route('**/assets/avatars/*.webp', lambda r: r.fulfill(status=404, body=''))  # 나중에 등록한 라우트가 우선
     c.route('**/assets/avatars/*.jpg', lambda r: r.fulfill(status=404, body=''))
     c.route('**/assets/avatars/m01.webp', lambda r: r.fulfill(status=200, content_type='image/png', body=PNG))
