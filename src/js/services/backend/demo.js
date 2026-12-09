@@ -487,6 +487,8 @@ export function createDemoBackend({ count = 24 } = {}) {
       setCheckin(uid, t) { checkins.set(uid, t); },
       /** 상대가 대화방에 메시지를 보낸다(데모 전용) */
       say(chatId, x) { const w = chats.get(chatId)?.w; pushMessage(chatId, { id: `m${++seq}`, u: w || 'demo-x', x, t: Date.now() }); },
+      /** 테스트 전용: 상대가 보낸 메시지를 채팅방에 넣는다 */
+      incomingMessage(chatId, fromUid, text) { pushMessage(chatId, { id: `m${++seq}`, u: fromUid, x: text, t: Date.now() }); },
       incomingAlert(a) { alertsIn.push({ id: `al${++seq}`, t: Date.now(), ...a }); emitAlerts(); },
       get sentAlerts() { return sentAlerts; },
       incomingWave(uid, n, e = 'm01') { if (!waves.some((w) => w.from === uid)) { waves.push({ from: uid, n, e, t: Date.now() }); emitWaves(); } },

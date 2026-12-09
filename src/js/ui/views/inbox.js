@@ -1,6 +1,7 @@
 // 받은 인사 + 채팅 목록
 import { h, reconcile, setText } from '../../utils/dom.js';
 import { previewText } from '../emoticons.js';
+import { maskText, maskEnabled } from '../../services/profanity.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
 import { formatAgo } from '../../utils/geo.js';
@@ -60,7 +61,7 @@ export function mount(root) {
     setAvatar(el._r.avatar, c.e, c.w);
     setText(el._r.name, c.n || '');
     setText(el._r.time, c.t ? formatAgo(c.t) : '');
-    setText(el._r.last, c.l ? previewText(c.l) : t('inbox.start'));
+    setText(el._r.last, c.l ? previewText(maskEnabled() ? maskText(c.l) : c.l) : t('inbox.start'));
   }
 
   const render = rafOnce(() => {

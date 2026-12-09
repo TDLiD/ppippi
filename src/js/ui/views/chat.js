@@ -10,6 +10,7 @@ import { REPORT_REASONS } from '../../config/constants.js';
 import { t, getLang } from '../../i18n/index.js';
 import { setAvatar, avatarText, avatarEl } from '../avatar.js';
 import { scan, needsSendConfirm } from '../../services/msgguard.js';
+import { segments, stars, maskEnabled } from '../../services/profanity.js';
 import { parseM } from '../../services/plan.js';
 import { INTEREST_BY_ID } from '../../config/constants.js';
 import { interestLabel } from '../../i18n/index.js';
@@ -25,9 +26,18 @@ function dayLabel(ts) {
 }
 
 /** 일반 말풍선 — 스티커 토큰이면 그림으로 */
-function bubbleOf(text) {
+function bubbleOf(text, { mask = false } = {}) {
   const i = parseSticker(text);
-  return i >= 0 ? h('div', { class: 'bubble sticker-bubble', dataset: { kind: 'sticker' } }, stickerEl(i)) : h('div', { class: 'bubble', text });
+  if (i >= 0) return h('div', { class: 'bubble sticker-bubble', dataset: { kind: 'sticker' } }, stickerEl(i));
+  // v5.5.0: 받은 메시지의 비속어는 별표로 가리고, 별표를 누르면 원문을 보여 준다(다시 누르면 가림). 설정에서 끌 수 있다.
+  const segs = mask && maskEnabled() ? segments(text) : null;
+  if (!segs || !segs.some((p) => p.bad)) return h('div', { class: 'bubble', text });
+  return h('div', { class: 'bubble has-mask' }, segs.map((p) => {
+    if (!p.bad) return p.s;
+    const b = h('button', { type: 'button', class: 'masked', title: t('mask.tap'), 'aria-label': t('mask.tap'), 'aria-pressed': 'false', text: stars(p.s) });
+    b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('shown', on); b.textContent = on ? p.s : stars(p.s); });
+    return b;
+  }));
 }
 
 /** 만남 제안 카드(시간·장소·메모·지도 링크). 지도 링크는 좌표/장소명만 인코딩해 만든 https 주소 */
@@ -128,8 +138,8 @@ export function mount(root, { id }) {
       if (dk !== lastDay) { lastDay = dk; frag.append(h('div', { class: 'date-sep', text: dayLabel(m.t) })); }
       frag.append(h('div', { class: `msg ${m.u === meUid ? 'mine' : 'theirs'}${m.k === 'meet' ? ' meet' : ''}` },
         chatOf()?.g && m.u !== meUid && m.un
-          ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : bubbleOf(m.x))
-          : (m.k === 'meet' ? meetCard(m) : bubbleOf(m.x)),
+          ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : bubbleOf(m.x, { mask: m.u !== meUid }))
+          : (m.k === 'meet' ? meetCard(m) : bubbleOf(m.x, { mask: m.u !== meUid })),
         h('span', { class: 'time', text: formatClock(m.t) })));
       const risk = m.u !== meUid && m.k !== 'meet' ? scan(m.x) : '';
       if (risk) frag.append(h('div', { class: 'msg-warn', role: 'note', dataset: { risk } },

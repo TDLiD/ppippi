@@ -341,3 +341,7 @@
 
 /* v4.1.0: 태블릿 이상에서는 첫 마디 추천 칩을 줄바꿈해 모두 보이게(폰은 가로 스크롤 유지) */
 @media (min-width: 640px) { .icebreakers { flex-wrap: wrap; overflow-x: visible; } }
+/* v5.5.0 비속어 가리기: 별표를 누르면 원문 보기 */
+.bubble .masked { font: inherit; font-weight: 800; letter-spacing: 1px; padding: 0 5px; margin: 0 1px; border: 0; border-radius: 6px; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; cursor: pointer; }
+.bubble .masked.shown { letter-spacing: 0; background: color-mix(in srgb, var(--danger, #d6336c) 22%, transparent); }
+.bubble .masked:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 1px; }

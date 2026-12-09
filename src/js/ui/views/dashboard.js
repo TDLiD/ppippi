@@ -12,6 +12,7 @@ import { avatarEl } from '../avatar.js';
 import { createDailyPicks } from '../components/daily-picks.js';
 import { createPlaceInfo } from '../components/place-info.js';
 import { buildTodo } from '../../services/todo.js';
+import { maskText, maskEnabled } from '../../services/profanity.js';
 import { parseM } from '../../services/plan.js';
 
 const MAX_PINS = 12;
@@ -219,7 +220,7 @@ export function mount(root) {
           h('button', { class: 'btn btn-primary btn-sm', type: 'button', text: t('dash.accept'), onclick: (e) => { e.currentTarget.disabled = true; actions.acceptWave(x); } })));
       }
       for (const x of c) {
-        rows.push(h('a', { class: 'da-row link', href: `#/chat/${x.id}` }, avatarEl(x.e, 'avatar sm', x.w), h('div', { class: 'da-main' }, h('strong', { class: 'person-name', text: x.n || t('person.noName') }), h('small', { text: x.l ? String(x.l).slice(0, 40) : t('dash.chatEmpty') })), h('small', { class: 'da-time', text: x.t ? formatAgo(x.t) : '' })));
+        rows.push(h('a', { class: 'da-row link', href: `#/chat/${x.id}` }, avatarEl(x.e, 'avatar sm', x.w), h('div', { class: 'da-main' }, h('strong', { class: 'person-name', text: x.n || t('person.noName') }), h('small', { text: x.l ? (maskEnabled() ? maskText(String(x.l)) : String(x.l)).slice(0, 40) : t('dash.chatEmpty') })), h('small', { class: 'da-time', text: x.t ? formatAgo(x.t) : '' })));
       }
       if (!rows.length) rows.push(h('p', { class: 'muted small da-empty', text: t('dash.activityEmpty') }));
       actList.replaceChildren(...rows);

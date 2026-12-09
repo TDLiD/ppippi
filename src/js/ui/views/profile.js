@@ -1,4 +1,5 @@
 // 내 프로필 + 설정(공개/숨김, 로그아웃, 데이터 삭제) + 버전 정보
+import { maskEnabled, setMaskEnabled } from '../../services/profanity.js';
 import { FONT_SIZES, normFs, setDisplay } from '../display.js';
 import { h, setText } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
@@ -76,6 +77,8 @@ export function mount(root) {
     ...FONT_SIZES.map((v) => h('option', { value: v, text: t(`disp.fs.${v}`) })));
   fsSel.value = normFs(load('prefs', {}).fs);
   fsSel.addEventListener('change', () => setDisplay({ fs: fsSel.value }));
+  const maskBox = h('input', { type: 'checkbox', class: 'switch', id: 'mask-bad', role: 'switch', checked: maskEnabled() });
+  maskBox.addEventListener('change', () => setMaskEnabled(maskBox.checked));
   const simpleBox = h('input', { type: 'checkbox', id: 'simple-mode', checked: load('prefs', {}).simple === true });
   simpleBox.addEventListener('change', () => setDisplay({ simple: simpleBox.checked }));
   themeSel.addEventListener('change', () => {
@@ -156,6 +159,7 @@ export function mount(root) {
         h('h2', { text: t('settings.language') }), langSel,
         h('h2', { class: 'sub-h', text: t('settings.theme') }), themeSel,
         h('h2', { class: 'sub-h', text: t('disp.fs') }), fsSel,
+        h('label', { class: 'switch-row', for: 'mask-bad' }, h('div', null, h('strong', { text: t('mask.title') }), h('p', { class: 'muted small', text: t('mask.desc') })), maskBox),
         h('label', { class: 'switch-row', for: 'simple-mode' }, h('div', null, h('strong', { text: t('disp.simple') }), h('p', { class: 'muted small', text: t('disp.simpleDesc') })), simpleBox),
       ),
       h('div', { class: 'panel' },
