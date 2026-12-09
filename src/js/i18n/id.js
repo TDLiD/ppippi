@@ -1,4 +1,4 @@
-// id 번역 사전 (Bahasa Indonesia) — v5.6.9 에서 화면 언어로 복구. 국가 이름은 Intl.DisplayNames('id') 로 생성했다.
+// id 번역 사전 (Bahasa Indonesia) — v5.6.10 에서 화면 언어로 복구. 국가 이름은 Intl.DisplayNames('id') 로 생성했다.
 export const id = {
   "tab.map": "Peta",
   "tab.friends": "Teman",
@@ -147,6 +147,8 @@ export const id = {
   "footer.about": "{name} membangun dan mengelola {service}, layanan yang membantu orang bertemu teman di sekitar dengan aman berdasarkan lokasi.",
   "footer.safety": "Panduan keselamatan",
   "footer.links": "Tautan footer",
+  "footer.wa": "Hubungi kami lewat WhatsApp ({phone})",
+  "footer.waQr": "Pindai kode QR dengan kamera untuk membuka WhatsApp ({phone})",
   "map.toList": "Lihat sebagai daftar",
   "map.noBio": "Tanpa bio",
   "map.needLoc": "Atur lokasi Anda terlebih dahulu.",

@@ -147,6 +147,8 @@ export const en = {
   "footer.about": "{name} builds and operates {service}, a service that helps people meet nearby friends safely, based on location.",
   "footer.safety": "Safety guide",
   "footer.links": "Footer links",
+  "footer.wa": "Chat with us on WhatsApp ({phone})",
+  "footer.waQr": "Scan this QR code with your camera to open WhatsApp ({phone})",
   "map.toList": "View as list",
   "map.noBio": "No bio",
   "map.needLoc": "Set your location first.",

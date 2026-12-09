@@ -1,4 +1,4 @@
-"""회원 앱 ↔ 관리자 센터 이동(DEMO 백엔드). v5.6.9: 회원 앱 상단바에는 관리자 버튼이 없고, 관리자는 주소(#/admin)로 직접 들어간다."""
+"""회원 앱 ↔ 관리자 센터 이동(DEMO 백엔드). v5.6.10: 회원 앱 상단바에는 관리자 버튼이 없고, 관리자는 주소(#/admin)로 직접 들어간다."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):

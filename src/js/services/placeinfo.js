@@ -74,9 +74,25 @@ export function parseNews(j, n = 4, keywords = null) {
     if (!title || !url || seen.has(key)) continue;
     if (keywords && !keywords.some((w) => key.includes(w.toLowerCase()))) continue; // 제목에 나라·수도 키워드가 있는 기사만
     seen.add(key); out.push({ title, url, domain: String(a?.domain || '').slice(0, 40) });
-    if (out.length >= n) break;
+    if (!keywords && out.length >= n) break;
   }
-  return out;
+  return keywords ? balancedByKeyword(out, keywords, n) : out;
+}
+/** 키워드마다 최신 기사를 번갈아 뽑아 n건(원래 순서 유지) — 한 키워드가 최신 n건을 독점해도 '인니'·'자카르타' 기사가 함께 보인다 */
+export function balancedByKeyword(list, keywords, n) {
+  if (!keywords || keywords.length < 2) return list.slice(0, n);
+  const kw = keywords.map((w) => w.toLowerCase());
+  const q = kw.map((w) => list.map((x, i) => [x, i]).filter(([x]) => x.title.toLowerCase().includes(w)));
+  const pick = new Set(); const pos = kw.map(() => 0);
+  while (pick.size < Math.min(n, list.length)) {
+    let moved = false;
+    for (let k = 0; k < kw.length && pick.size < n; k += 1) {
+      while (pos[k] < q[k].length && pick.has(q[k][pos[k]][1])) pos[k] += 1;
+      if (pos[k] < q[k].length) { pick.add(q[k][pos[k]][1]); pos[k] += 1; moved = true; }
+    }
+    if (!moved) break;
+  }
+  return [...pick].sort((x, y) => x - y).map((i) => list[i]);
 }
 export function parseWeather(j) {
   const c = j?.current; const d = j?.daily;

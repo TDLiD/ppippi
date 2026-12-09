@@ -147,6 +147,8 @@ export const ja = {
   "footer.about": "{name} は、位置情報をもとに近くの人と安全に友達になれるサービス {service} を開発・運営しています。",
   "footer.safety": "安全ガイド",
   "footer.links": "フッターリンク",
+  "footer.wa": "WhatsAppで問い合わせる ({phone})",
+  "footer.waQr": "カメラでQRコードを読み取るとWhatsAppにつながります ({phone})",
   "map.toList": "リストで見る",
   "map.noBio": "紹介文なし",
   "map.needLoc": "先に位置を設定してください。",

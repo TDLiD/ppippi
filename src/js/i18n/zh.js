@@ -147,6 +147,8 @@ export const zh = {
   "footer.about": "{name} 开发并运营 {service}，帮助用户基于位置安全地结识附近的朋友。",
   "footer.safety": "安全指南",
   "footer.links": "页脚链接",
+  "footer.wa": "通过 WhatsApp 联系我们 ({phone})",
+  "footer.waQr": "用相机扫描二维码即可打开 WhatsApp ({phone})",
   "map.toList": "查看列表",
   "map.noBio": "暂无简介",
   "map.needLoc": "请先设置你的位置。",
