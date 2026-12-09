@@ -124,7 +124,7 @@ export function mount(root) {
     ghostBtn,
     qa('🗺️', t('dash.qMap'), () => { location.hash = '#/map'; }, 'dq-map'));
 
-  page.append(hero, todoCard, tiles, quick, h('div', { class: 'dash-grid' }, picksBox, place.el), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard));
+  page.append(hero, todoCard, tiles, quick, h('div', { class: 'dash-grid' }, picksBox), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard), place.el); // v5.3.1: 날씨·뉴스 카드는 맨 아래
 
   // ───────── 렌더 ─────────
   const sigs = {};

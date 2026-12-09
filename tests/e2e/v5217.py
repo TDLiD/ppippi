@@ -1,4 +1,4 @@
-# v5.3.0 — 대시보드 프레임 균형 + 내 위치 정보 카드(외부 API 는 모의 응답: 실서비스 응답/가용성은 샌드박스에서 검증 불가)
+# v5.3.1 — 대시보드 프레임 균형 + 내 위치 정보 카드(외부 API 는 모의 응답: 실서비스 응답/가용성은 샌드박스에서 검증 불가)
 import json, sys
 from playwright.sync_api import sync_playwright
 ok = True
