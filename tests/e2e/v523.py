@@ -1,4 +1,4 @@
-# v5.6.10 — 캐시 기반 즉시 부팅(데모 백엔드를 5초 지연시켜 느린 Firebase 를 재현): 재방문 시 스피너 대신 앱 화면이 바로 뜨고,
+# v5.6.11 — 캐시 기반 즉시 부팅(데모 백엔드를 5초 지연시켜 느린 Firebase 를 재현): 재방문 시 스피너 대신 앱 화면이 바로 뜨고,
 # 아직 없는 동작 호출은 대기열로 처리되며, 로그아웃하면 캐시가 지워지고 다음 방문엔 시작 화면이 뜬다. lite 모드(저사양) 정적 표시도 확인.
 import http.server, socketserver, threading, time, os, sys
 from playwright.sync_api import sync_playwright

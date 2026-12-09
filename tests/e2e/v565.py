@@ -1,4 +1,4 @@
-"""v5.6.10: 모든 화면 하단 푸터(회사 소개 + © ppippi-company. All rights reserved.) — 회원 앱 화면들과 관리자 센터"""
+"""v5.6.11: 모든 화면 하단 푸터(회사 소개 + © ppippi-company. All rights reserved.) — 회원 앱 화면들과 관리자 센터"""
 from playwright.sync_api import sync_playwright
 fails = []
 def chk(n, ok, d=''):

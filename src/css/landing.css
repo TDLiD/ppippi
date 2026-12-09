@@ -33,7 +33,7 @@ body:has(.page.welcome)::before {
 .welcome .wl { display: contents; }
 .page.welcome { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'globe' 'panel' 'feat' 'promo'; gap: 18px; align-content: start; }
 .page.welcome .hero { grid-area: hero; padding: 6px 2px 0; }
-.page.welcome .globe-fig { grid-area: globe; }
+.page.welcome .globe-fig { grid-area: globe; justify-self: center; width: min(100%, 440px); margin-inline: auto; } /* 비율(aspect-ratio)이 있는 그리드 항목은 가로로 늘어나지 않고 왼쪽에 붙으므로, 모바일·태블릿에서 항상 가운데 오도록 폭과 정렬을 직접 지정 */
 .page.welcome .panel { grid-area: panel; }
 .page.welcome .features { grid-area: feat; }
 .page.welcome .promo { grid-area: promo; }
@@ -119,7 +119,7 @@ body:has(.page.welcome)::before {
 }
 @media (max-width: 639px) {
   .welcome .hero h1 { font-size: clamp(28px, 8.4vw, 36px); }
-  .welcome .globe-fig { margin: 0 -10px; aspect-ratio: 1 / 1; max-height: 78vw; }
+  .welcome .globe-fig { aspect-ratio: 1 / 1; width: min(100%, 92vw); margin-inline: auto; }
   .welcome .auth-panel { padding: 18px; border-radius: 22px; }
 }
 .page.welcome { overflow-x: clip; }

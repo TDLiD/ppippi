@@ -63,10 +63,10 @@
 .ml-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 @media (max-width: 480px) { .map-layers { top: 64px; right: 8px; } .ml-btn { min-width: 44px; padding: 4px; } }
 
-/* v5.6.10 어두운 지도: 키 없는 OSM 타일을 반전해 어둡게(색상 되돌림 hue-rotate 로 도로·물 색 유지) */
+/* v5.6.11 어두운 지도: 키 없는 OSM 타일을 반전해 어둡게(색상 되돌림 hue-rotate 로 도로·물 색 유지) */
 .leaflet-layer.tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.95) saturate(0.7); }
 
-/* v5.6.10 언어 버튼이 KO/EN/ID 3개가 되어 360px 이하에서 상단바가 넘치지 않게 더 줄인다 */
+/* v5.6.11 언어 버튼이 KO/EN/ID 3개가 되어 360px 이하에서 상단바가 넘치지 않게 더 줄인다 */
 @media (max-width: 380px) {
   .topbar { gap: 2px; padding: 0 6px; }
   .topbar .lang-switch { padding: 1px; gap: 0; }
