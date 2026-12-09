@@ -5,7 +5,10 @@ import { parseQ } from '../../services/qcard.js';
 import { h } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
-import { LIMITS, MAP_CLUSTER } from '../../config/constants.js';
+import { LIMITS, MAP_CLUSTER, RADII_M, DEFAULT_RADIUS_M } from '../../config/constants.js';
+import { COUNTRY_GEO } from '../../config/country-geo.js';
+import { createMiniGlobe } from '../components/mini-globe.js';
+import { flagOf } from '../../utils/country.js';
 import { isDefaultFilters } from '../../services/filters.js';
 import { displayOffsetM, formatDistance, formatRadius } from '../../utils/geo.js';
 import { rafOnce } from '../../utils/throttle.js';
@@ -54,6 +57,7 @@ export async function mount(root) {
 
   const L = window.L;
   let who = null; // 좌측 하단 접속자 패널(아래에서 만든다)
+  let globe = null; let globeFocused = false; // 우측 하단 미니 지구본
   map = L.map(mapEl, { zoomControl: false, preferCanvas: true, attributionControl: true });
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -67,6 +71,7 @@ export async function mount(root) {
   let meMarker = null;
   let radiusCircle = null;
   let fitKey = '';
+  let programmatic = 0; // fitBounds 등 코드가 시킨 이동 횟수(그동안의 zoomend 는 사용자 줌이 아니다)
   // 팝업이 상단 배지/하단 탭·줌 버튼과 겹치지 않도록 자동 패닝 여백을 둔다
   const popup = L.popup({ closeButton: true, offset: [0, -34], maxWidth: 260, autoPanPaddingTopLeft: [12, 64], autoPanPaddingBottomRight: [12, 100] });
   const clusters = L.layerGroup().addTo(map);
@@ -142,6 +147,21 @@ export async function mount(root) {
   }
   map.on('zoomend moveend', rafOnce(layout));
 
+  // ── v5.4.0: 확대/축소에 맞춰 반경(1·3·5·10·20km)이 자동으로 바뀐다. 각 반경을 "화면에 딱 맞게" 보여 주는 줌 단계와 지금 줌을 비교해 가장 가까운 것을 고른다.
+  const fitZoomOf = (ll, r) => map.getBoundsZoom(L.latLng(ll).toBounds(r * 2), false, L.point(24, 24));
+  function radiusForZoom(ll, zoom, cur) {
+    const zs = RADII_M.map((r) => [r, Math.abs(fitZoomOf(ll, r) - zoom)]); const best = Math.min(...zs.map((x) => x[1]));
+    const cand = zs.filter((x) => x[1] === best).map((x) => x[0]);
+    if (cand.includes(cur)) return cur; // 같은 줌 단계에 여러 반경이 걸리면 지금 반경을 유지
+    return cand.sort((a, b) => Math.abs(Math.log(a / DEFAULT_RADIUS_M)) - Math.abs(Math.log(b / DEFAULT_RADIUS_M)))[0];
+  }
+  map.on('zoomend', () => {
+    if (dead || programmatic) return;
+    const s = store.get(); if (!s.me) return;
+    const r = radiusForZoom([s.me.lat, s.me.lng], map.getZoom(), s.radius);
+    if (r !== s.radius) { fitKey = `${r}|${s.me.source}`; actions.setRadius(r); } // 지도는 그대로 두고 반경 원·목록만 바꾼다
+  });
+
   const render = rafOnce(() => {
     if (dead) return;
     const s = store.get();
@@ -153,6 +173,8 @@ export async function mount(root) {
     }
     hint.hidden = true;
     const ll = [s.me.lat, s.me.lng];
+    globe?.setMe(s.me.lat, s.me.lng);
+    if (!globeFocused && globe) { globeFocused = true; globe.focus(s.me.lat, s.me.lng); }
 
     if (!meMarker) meMarker = L.circleMarker(ll, { renderer: canvas, radius: 8, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(map);
     else meMarker.setLatLng(ll);
@@ -163,7 +185,7 @@ export async function mount(root) {
     if (key !== fitKey) {
       fitKey = key;
       // Circle.getBounds() 는 지도 뷰가 정해진 뒤에만 동작하므로, 반경 영역은 좌표에서 직접 계산한다
-      map.fitBounds(L.latLng(ll).toBounds(s.radius * 2), { padding: [24, 24] });
+      programmatic += 1; map.fitBounds(L.latLng(ll).toBounds(s.radius * 2), { padding: [24, 24], animate: false }); programmatic = Math.max(0, programmatic - 1);
     }
 
     const seen = new Set();
@@ -234,14 +256,40 @@ export async function mount(root) {
   const unsubBadge = store.subscribe(['radius', 'nearby', 'friendShares', 'filters'], paintBadge);
   holder.append(badge);
   // v3.13.0: 좌측 하단 접속자 패널(반경 내 / 국가별)
-  who = createWhoPanel({ onLocate: (uid) => openUser(uid) });
+  // v5.4.0: 우측 하단 미니 지구본 — 국가별 접속자가 있는 나라에 핀(인원 비례). 핀을 누르면 그 나라 접속자 목록
+  const globeBox = h('div', { class: 'map-globe', 'aria-label': t('mg.title') }, h('div', { class: 'mg-cap' }, h('b', { class: 'mg-n', text: '0' }), h('span', { text: t('mg.cap') })));
+  holder.append(globeBox);
+  globe = createMiniGlobe(globeBox, { onPick: (cc) => who?.showCountry(cc), label: (pins) => t('mg.label', { c: pins.length, n: pins.reduce((a, p) => a + p.n, 0) }) });
+  const paintGlobe = (list) => {
+    const counts = new Map(); for (const p of list) if (COUNTRY_GEO[p.cc]) counts.set(p.cc, (counts.get(p.cc) || 0) + 1);
+    globe?.update([...counts]); globeBox.querySelector('.mg-n').textContent = String(list.length);
+    globeBox.dataset.countries = String(counts.size); globeBox.title = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([cc, n]) => `${flagOf(cc)} ${t(`cty.${cc}`)} ${n}`).join(' · ');
+  };
+  who = createWhoPanel({ onLocate: (uid) => openUser(uid), onOnline: paintGlobe });
   holder.append(who.el);
+
+  // v5.4.0: 접속자 검색(닉네임·소개·관심사·언어·국가) + 반경 칩(1·3·5·10·20km). 확대/축소하면 칩이 따라 바뀐다.
+  const search = h('input', { class: 'map-search-in', type: 'search', placeholder: t('map.searchPh'), 'aria-label': t('map.search'), autocomplete: 'off', maxlength: '30', id: 'map-search' });
+  let sTimer = 0;
+  search.addEventListener('input', () => { clearTimeout(sTimer); sTimer = setTimeout(() => who?.setQuery(search.value.trim()), 200); });
+  search.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return; e.preventDefault(); clearTimeout(sTimer);
+    const near = who.setQuery(search.value.trim());
+    if (near[0] && markers.has(near[0].uid)) openUser(near[0].uid); // 반경 안 첫 일치자를 지도에서 보여 준다
+  });
+  const scale = h('div', { class: 'map-scale', role: 'radiogroup', 'aria-label': t('map.scale') }, RADII_M.map((m) => h('button', { type: 'button', class: 'ms-chip', role: 'radio', dataset: { radius: m }, text: formatRadius(m), onclick: () => actions.setRadius(m) })));
+  const paintScale = () => { const r = store.get().radius; for (const b of scale.children) { const on = Number(b.dataset.radius) === r; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); } };
+  paintScale(); const unsubScale = store.subscribe(['radius'], paintScale);
+  holder.append(h('div', { class: 'map-tools' }, h('div', { class: 'map-search' }, h('span', { 'aria-hidden': 'true', text: '🔍' }), search), scale));
 
   return {
     unmount() {
       dead = true;
       unsub();
       unsubBadge();
+      unsubScale();
+      clearTimeout(sTimer);
+      globe?.destroy();
       who.destroy();
       clearInterval(ticker);
       markers.clear();

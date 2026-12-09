@@ -199,3 +199,20 @@
 /* v3.23.0 질문 카드 */
 .qline{margin:4px 0 0;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--brand) 9%,transparent);color:var(--text);word-break:keep-all;overflow-wrap:anywhere}
 .qline[hidden]{display:none}
+
+/* v5.4.0 지도: 접속자 검색 + 반경 칩(좌상단), 국가별 접속자 미니 지구본(우하단) */
+.map-tools { position: absolute; left: 10px; top: 50px; z-index: 800; display: flex; flex-direction: column; gap: 6px; max-width: calc(100% - 20px); }
+.map-search { display: flex; align-items: center; gap: 6px; width: min(260px, calc(100vw - 150px)); min-width: 170px; padding: 0 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--shadow-lg); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
+.map-search-in { flex: 1; min-width: 0; height: 34px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
+.map-search:focus-within { border-color: var(--gold-2); }
+.map-scale { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--shadow-lg); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); width: max-content; }
+.ms-chip { font: inherit; font-size: 12px; font-weight: 800; padding: 5px 10px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; font-variant-numeric: tabular-nums; }
+.ms-chip.on { background: var(--gold-grad); color: #2a1d00; }
+.ms-chip:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 1px; }
+.map-globe { position: absolute; right: 10px; bottom: 104px; z-index: 800; width: 176px; height: 176px; border-radius: 50%; pointer-events: auto; touch-action: none; }
+.mg-canvas { width: 100%; height: 100%; display: block; cursor: grab; filter: drop-shadow(0 10px 18px rgb(0 0 0 / 45%)); }
+.mg-canvas:active { cursor: grabbing; }
+.mg-cap { position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); display: flex; align-items: baseline; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; color: #fff; background: rgb(15 14 32 / 82%); border: 1px solid rgb(233 185 73 / 45%); pointer-events: none; }
+.mg-cap b { color: var(--gold-1); font-size: 12px; }
+@media (max-width: 600px) { .map-globe { width: 128px; height: 128px; bottom: 96px; } .mg-cap { font-size: 10px; } }
+@media (max-width: 480px) { .map-search { width: min(240px, calc(100vw - 150px)); } }

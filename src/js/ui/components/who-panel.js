@@ -55,7 +55,7 @@ function row(p, { onLocate }, ctx) {
 }
 
 /** onLocate(uid): 지도에서 그 사용자를 보여 준다 */
-export function createWhoPanel({ onLocate } = {}) {
+export function createWhoPanel({ onLocate, onOnline } = {}) {
   let open = false;
   let tab = 'near'; // near | cty
   let ctyPick = ''; // '' = 모든 국가
@@ -65,6 +65,8 @@ export function createWhoPanel({ onLocate } = {}) {
   let timer = null;
   let dead = false;
   let self = null;
+  let pendingPick = '';
+  let query = ''; // v5.4.0: 검색어(닉네임·소개·관심사·언어·국가)
 
   const countNear = h('b', { class: 'who-n' });
   const countCty = h('b', { class: 'who-n' });
@@ -94,16 +96,24 @@ export function createWhoPanel({ onLocate } = {}) {
   closeBtn.addEventListener('click', () => setOpen(false));
   for (const b of [tabNear, tabCty]) b.addEventListener('click', () => { tab = b.dataset.whotab; paintList(); });
 
+  const norm = (x) => String(x ?? '').toLowerCase().normalize('NFC');
+  function haystack(p) {
+    const ints = String(p.i || '').split(',').map((id) => INTEREST_BY_ID[id]).filter(Boolean).map((x) => `${x.label} ${interestLabel(x.id, x.label)}`).join(' ');
+    const langs = String(p.l || '').split(',').map((id) => LANG_LABEL[id]).filter(Boolean).join(' ');
+    return norm(`${p.n || ''} ${p.b || ''} ${ints} ${langs} ${p.cc || ''} ${p.cc ? t(`cty.${p.cc}`) : ''} ${p.q || ''}`);
+  }
+  /** 검색어의 모든 단어가 들어 있어야 일치(공백 구분). 빈 검색어는 전부 통과 */
+  const matches = (p) => { if (!query) return true; const hay = haystack(p); return query.split(/\s+/).every((w) => hay.includes(w)); };
   function nearList() {
     return store.get().nearby
-      .filter((p) => typeof p.dist === 'number')
+      .filter((p) => typeof p.dist === 'number' && matches(p))
       .slice()
       .sort((a, b) => a.dist - b.dist);
   }
-  function ctyList() { return ctyPick ? online.filter((p) => p.cc === ctyPick) : online; }
+  function ctyList() { return (ctyPick ? online.filter((p) => p.cc === ctyPick) : online).filter(matches); }
 
   function paintCounts() {
-    const n = nearList().length, c = online.length;
+    const n = nearList().length, c = online.filter(matches).length;
     for (const node of el.querySelectorAll('.who-n')) node.textContent = node.closest('[data-whotab="cty"]') || node === countCty ? String(c) : String(n);
   }
   function paintList() {
@@ -114,18 +124,18 @@ export function createWhoPanel({ onLocate } = {}) {
     if (!open) return;
     if (tab === 'near') {
       const rows = nearList();
-      list.replaceChildren(...(rows.length ? rows.map((p) => row(p, { onLocate }, self)) : [h('p', { class: 'who-empty muted', text: t('who.emptyNear') })]));
+      list.replaceChildren(...(rows.length ? rows.map((p) => row(p, { onLocate }, self)) : [h('p', { class: 'who-empty muted', text: query ? t('who.emptySearch', { q: query }) : t('who.emptyNear') })]));
       return;
     }
     // 국가별: 국가 선택기 옵션(인원) 갱신 + 국가별 그룹
     const counts = new Map();
-    for (const p of online) counts.set(p.cc, (counts.get(p.cc) || 0) + 1);
-    const want = ctySel.value;
-    ctySel.replaceChildren(h('option', { value: '', text: `🌐 ${t('ctry.all')} (${online.length})` }), ...ctyNames.filter(([cc]) => counts.has(cc)).map(([cc, n]) => h('option', { value: cc, text: `${flagOf(cc)} ${n} (${counts.get(cc)})` })));
+    for (const p of online) if (matches(p)) counts.set(p.cc, (counts.get(p.cc) || 0) + 1);
+    const want = pendingPick || ctySel.value; if (counts.size) pendingPick = '';
+    ctySel.replaceChildren(h('option', { value: '', text: `🌐 ${t('ctry.all')} (${online.filter(matches).length})` }), ...ctyNames.filter(([cc]) => counts.has(cc)).map(([cc, n]) => h('option', { value: cc, text: `${flagOf(cc)} ${n} (${counts.get(cc)})` })));
     ctySel.value = counts.has(want) ? want : '';
     ctyPick = ctySel.value;
     const rows = ctyList();
-    if (!rows.length) { list.replaceChildren(h('p', { class: 'who-empty muted', text: loading ? t('who.loading') : failed ? t('who.failed') : t('who.emptyCty') })); return; }
+    if (!rows.length) { list.replaceChildren(h('p', { class: 'who-empty muted', text: loading ? t('who.loading') : failed ? t('who.failed') : query ? t('who.emptySearch', { q: query }) : t('who.emptyCty') })); return; }
     const groups = new Map();
     for (const p of rows) { if (!groups.has(p.cc)) groups.set(p.cc, []); groups.get(p.cc).push(p); }
     const order = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length || (a < b ? -1 : 1));
@@ -138,12 +148,13 @@ export function createWhoPanel({ onLocate } = {}) {
   async function loadOnline() {
     if (dead || loading) return;
     loading = true; failed = false;
-    try { online = await actions.loadOnlineAll(); } catch (e) { failed = true; console.warn('[who] online load failed', e); }
+    try { online = await actions.loadOnlineAll(); onOnline?.(online); } catch (e) { failed = true; console.warn('[who] online load failed', e); }
     loading = false;
     paintList();
   }
   const unsub = store.subscribe(['nearby', 'chats', 'sentWaves', 'blocked'], () => { if (open && tab === 'near') paintList(); else paintCounts(); });
-  timer = setInterval(() => { if (!document.hidden && open) loadOnline(); }, COUNTRY_LIMITS.POLL_MS);
+  let tickN = 0; // 열려 있으면 30초마다, 닫혀 있어도(지구본 핀 갱신용) 60초마다 새로 불러온다
+  timer = setInterval(() => { tickN += 1; if (!document.hidden && (open || tickN % 2 === 0)) loadOnline(); }, COUNTRY_LIMITS.POLL_MS);
   loadOnline(); // 처음 한 번은 열기 전에도 불러 와서 버튼에 인원을 보여 준다
   paintList();
 
@@ -151,6 +162,10 @@ export function createWhoPanel({ onLocate } = {}) {
     el,
     isOpen: () => open,
     close: () => setOpen(false),
+    /** 검색어 설정(열려 있지 않으면 연다). 반환: 반경 내 일치 목록(거리순) */
+    setQuery(q, { openPanel = true } = {}) { query = norm(q).trim(); if (openPanel && query && !open) setOpen(true); else paintList(); return nearList(); },
+    /** 국가별 탭에서 한 나라만 보기 */
+    showCountry(cc) { tab = 'cty'; pendingPick = cc || ''; setOpen(true); paintList(); },
     destroy() { dead = true; clearInterval(timer); unsub(); },
   };
   return self;

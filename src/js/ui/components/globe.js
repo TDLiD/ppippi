@@ -33,7 +33,7 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const ease3 = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 const smooth = (u) => u * u * (3 - 2 * u);
 
-function landPoints() {
+export function landPoints() {
   const bin = atob(MASK), pts = [];
   for (let i = 0; i < N; i++) {
     if (!((bin.charCodeAt(i >> 3) >> (i & 7)) & 1)) continue;

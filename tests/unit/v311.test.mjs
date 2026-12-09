@@ -13,7 +13,7 @@ import { VERSION } from '../../src/js/config/version.js';
 
 const tick = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 
-test('버전 단일 출처 = 5.3.1', () => assert.equal(VERSION, '5.3.1'));
+test('버전 단일 출처 = 5.4.0', () => assert.equal(VERSION, '5.4.0'));
 
 test('국가 유틸: 코드 검증/국기/추정/범위 정규화', () => {
   assert.equal(COUNTRY_CODES.length, 249);
