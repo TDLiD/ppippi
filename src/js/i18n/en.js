@@ -842,6 +842,7 @@ export const en = {
   "map.cluster": "{n} people",
   "map.clusterList": "{n} people at this spot",
   "map.filtered": "Filters on",
+  "map.filterOff": "Clear filters",
   "nb.deniedTitle": "Location permission is off",
   "nb.deniedWhy": "We need your location to find people nearby. Exact coordinates are never shown to others — only approximate distance.",
   "nb.howIos": "iPhone: Settings → Privacy & Security → Location Services → Safari Websites → 'While Using'. Then reload this page.",

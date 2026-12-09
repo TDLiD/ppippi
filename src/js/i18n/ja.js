@@ -842,6 +842,7 @@ export const ja = {
   "map.cluster": "{n}人",
   "map.clusterList": "この地点のユーザー {n}人",
   "map.filtered": "フィルター適用中",
+  "map.filterOff": "フィルター解除",
   "nb.deniedTitle": "位置情報の権限がオフです",
   "nb.deniedWhy": "近くの人を探すには現在地が必要です。正確な座標は他の人に表示されず、おおよその距離だけが表示されます。",
   "nb.howIos": "iPhone: 設定 → プライバシーとセキュリティ → 位置情報サービス → Safari の Web サイト → 「App の使用中のみ」。その後このページを再読み込みしてください。",

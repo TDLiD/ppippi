@@ -216,3 +216,5 @@
 .mg-cap b { color: var(--gold-1); font-size: 12px; }
 @media (max-width: 600px) { .map-globe { width: 128px; height: 128px; bottom: 96px; } .mg-cap { font-size: 10px; } }
 @media (max-width: 480px) { .map-search { width: min(240px, calc(100vw - 150px)); } }
+.map-filter-off { align-self: flex-start; font: inherit; font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--gold-2); background: var(--glass); color: var(--text); box-shadow: var(--shadow-lg); cursor: pointer; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.map-filter-off[hidden] { display: none; }

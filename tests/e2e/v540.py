@@ -1,4 +1,4 @@
-"""v5.4.0 지도: 국가별 접속자 미니 지구본 + 줌에 따른 반경(1·3·5·10·20km) + 접속자 검색. 사전: cd /tmp/lf && npm i leaflet@1.9.4 (SRI 가 같은 파일)"""
+"""v5.4.1 지도: 국가별 접속자 미니 지구본 + 줌에 따른 반경(1·3·5·10·20km) + 접속자 검색. 사전: cd /tmp/lf && npm i leaflet@1.9.4 (SRI 가 같은 파일)"""
 import sys, time
 from playwright.sync_api import sync_playwright
 D = "/tmp/lf/node_modules/leaflet/dist/"
@@ -59,6 +59,11 @@ with sync_playwright() as pw:
         time.sleep(0.5); r_a = p.evaluate(f'{S}.radius'); time.sleep(1.2); r_b = p.evaluate(f'{S}.radius')
         chk(f'{name}: 반경이 계속 흔들리지 않음(루프 없음)', r_a == r_b, (r_a, r_b))
         p.click('.ms-chip[data-radius="5000"]'); p.wait_for_timeout(900)
+        # 3b) 필터로 사람이 숨겨졌을 때 지도에서 한 번에 해제
+        p.evaluate("window.__ppippi.actions.setFilter({active:true})"); p.wait_for_timeout(600)
+        chk(f'{name}: 필터 켜면 해제 칩 표시', p.locator('.map-filter-off:visible').count() == 1)
+        p.click('.map-filter-off'); p.wait_for_timeout(600)
+        chk(f'{name}: 해제 칩 → 필터 초기화·칩 사라짐', p.evaluate(f'{S}.filters.active') is False and p.locator('.map-filter-off:visible').count() == 0)
         # 4) 검색
         near = p.evaluate(f'{S}.nearby.filter(u=>typeof u.dist==="number").map(u=>u.n)')
         chk(f'{name}: 검색 대상(반경 내 접속자) 있음', len(near) > 0, near)

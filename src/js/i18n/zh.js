@@ -842,6 +842,7 @@ export const zh = {
   "map.cluster": "{n} 人",
   "map.clusterList": "此处有 {n} 位用户",
   "map.filtered": "已启用筛选",
+  "map.filterOff": "清除筛选",
   "nb.deniedTitle": "位置权限已关闭",
   "nb.deniedWhy": "查找附近的人需要你的位置。精确坐标不会显示给其他人，只显示大致距离。",
   "nb.howIos": "iPhone：设置 → 隐私与安全性 → 定位服务 → Safari 网站 → “使用期间”。然后刷新此页面。",

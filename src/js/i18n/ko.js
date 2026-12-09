@@ -842,6 +842,7 @@ export const ko = {
   "map.cluster": "{n}명",
   "map.clusterList": "이 지점의 사용자 {n}명",
   "map.filtered": "필터 적용 중",
+  "map.filterOff": "필터 해제",
   "nb.deniedTitle": "위치 권한이 꺼져 있어요",
   "nb.deniedWhy": "가까운 사람을 찾으려면 현재 위치가 필요해요. 정확한 좌표는 다른 사람에게 보이지 않고 대략적인 거리만 표시돼요.",
   "nb.howIos": "iPhone: 설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트 → '앱을 사용하는 동안'. 그다음 이 페이지를 새로고침하세요.",

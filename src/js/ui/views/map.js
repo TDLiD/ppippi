@@ -9,7 +9,7 @@ import { LIMITS, MAP_CLUSTER, RADII_M, DEFAULT_RADIUS_M } from '../../config/con
 import { COUNTRY_GEO } from '../../config/country-geo.js';
 import { createMiniGlobe } from '../components/mini-globe.js';
 import { flagOf } from '../../utils/country.js';
-import { isDefaultFilters } from '../../services/filters.js';
+import { isDefaultFilters, DEFAULT_FILTERS } from '../../services/filters.js';
 import { displayOffsetM, formatDistance, formatRadius } from '../../utils/geo.js';
 import { rafOnce } from '../../utils/throttle.js';
 import { loadCss, loadScript } from '../../services/loader.js';
@@ -280,7 +280,11 @@ export async function mount(root) {
   const scale = h('div', { class: 'map-scale', role: 'radiogroup', 'aria-label': t('map.scale') }, RADII_M.map((m) => h('button', { type: 'button', class: 'ms-chip', role: 'radio', dataset: { radius: m }, text: formatRadius(m), onclick: () => actions.setRadius(m) })));
   const paintScale = () => { const r = store.get().radius; for (const b of scale.children) { const on = Number(b.dataset.radius) === r; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); } };
   paintScale(); const unsubScale = store.subscribe(['radius'], paintScale);
-  holder.append(h('div', { class: 'map-tools' }, h('div', { class: 'map-search' }, h('span', { 'aria-hidden': 'true', text: '🔍' }), search), scale));
+  // v5.4.1: 필터(예: '활동 상태가 있는 사람만')가 켜져 있으면 사람이 지도·목록에서 숨겨진다 → 한 번에 해제하는 칩
+  const fltOff = h('button', { type: 'button', class: 'map-filter-off', dataset: { act: 'map-filter-off' }, hidden: true, onclick: () => actions.setFilter({ ...DEFAULT_FILTERS }) }, `🔎 ${t('map.filtered')} · ${t('map.filterOff')}`);
+  const paintFlt = () => { fltOff.hidden = isDefaultFilters(store.get().filters); };
+  paintFlt(); const unsubFlt = store.subscribe(['filters'], paintFlt);
+  holder.append(h('div', { class: 'map-tools' }, fltOff, h('div', { class: 'map-search' }, h('span', { 'aria-hidden': 'true', text: '🔍' }), search), scale));
 
   return {
     unmount() {
@@ -288,6 +292,7 @@ export async function mount(root) {
       unsub();
       unsubBadge();
       unsubScale();
+      unsubFlt();
       clearTimeout(sTimer);
       globe?.destroy();
       who.destroy();
