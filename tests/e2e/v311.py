@@ -1,4 +1,4 @@
-"""v5.6.2 E2E: 국가별 접속자 (위치 권한 없이), 국가 전환, 상호작용(인사/채팅/차단/신고), 정렬·필터, 지도 안전, i18n, 로그아웃 정리, 버전 표시."""
+"""v5.6.3 E2E: 국가별 접속자 (위치 권한 없이), 국가 전환, 상호작용(인사/채팅/차단/신고), 정렬·필터, 지도 안전, i18n, 로그아웃 정리, 버전 표시."""
 import os, sys
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get("PPIPPI_URL", "http://localhost:5173/")
@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "테스터"); p.click("[data-gd=m]")
     check("프로필 폼: 내 국가 자동 감지(Asia/Seoul → KR)", p.input_value("#pf-country") == "KR")
     p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible")
-    check("버전 v5.6.2 상단 표시", p.inner_text("#app-version") == "v5.6.2", p.inner_text("#app-version"))
+    check("버전 v5.6.3 상단 표시", p.inner_text("#app-version") == "v5.6.3", p.inner_text("#app-version"))
     check("내 국가가 프로필에 저장됨", p.evaluate(f"{S}.profile.cc") == "KR")
     # 국가별 접속자 (위치 없이)
     p.click("#tabbar a[data-tab=nearby]"); p.wait_for_selector("[data-scope=country]")

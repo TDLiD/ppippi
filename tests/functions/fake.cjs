@@ -34,7 +34,10 @@ function mkDb(init = {}, onWrite = null) { // onWrite(path, value): 규칙 재�
       set: async (v) => { grp += 1; put(path, v); }, remove: async () => { grp += 1; put(path, null); },
       update: async (u) => { grp += 1; for (const [k, v] of Object.entries(u)) put(`${path}/${k}`, v); },
       push: () => ref(`${path}/-p${String(++pid).padStart(6, '0')}`),
-      transaction: async (fn) => { const nv = fn(get(path) ?? null); grp += 1; if (nv !== undefined) put(path, nv); return { committed: nv !== undefined, snapshot: snap(api.key, get(path)) }; }, // 실제 RTDB 와 같이 undefined 반환 = 중단(committed:false)
+      transaction: async (fn) => { // 실제 RTDB 동작을 흉내: 캐시가 비어 있으면 첫 호출은 null 로 한다. 거기서 undefined 를 돌려주면 서버값을 보지 않고 곧바로 중단된다. 값이 다르면 서버 값으로 다시 호출한다.
+        const actual = get(path) ?? null; let nv = fn(null);
+        if (nv !== undefined && actual !== null) nv = fn(actual);
+        grp += 1; if (nv !== undefined) put(path, nv); return { committed: nv !== undefined, snapshot: snap(api.key, get(path)) }; }, // 실제 RTDB 와 같이 undefined 반환 = 중단(committed:false)
       orderByChild: (c) => { q.ob = c; return api; }, equalTo: (v) => { q.eq = v; return api; }, startAt: (v) => { q.s = v; return api; }, endAt: (v) => { q.e = v; return api; },
       limitToFirst: (n) => { q.lf = n; return api; }, limitToLast: (n) => { q.ll = n; return api; },
       startAfter: (v, k = '') => { q.sa = { v, k }; return api; }, endBefore: (v, k = '') => { q.eb = { v, k }; return api; },

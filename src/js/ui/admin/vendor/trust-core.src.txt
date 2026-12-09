@@ -80,14 +80,17 @@ function makeTrust({ db, now, val, entries, audit, fail, clip, applyModeration, 
     const claim = await txRef.transaction((c) => (c ? undefined : { k, t, pend: true }));
     if (!claim.committed) return { dup: true, id: txId };
     let before = 0; let after = 0; const meta = { id: txId, k, rq: delta, r: clip(r, 120), ref: clip(ref, 40), by: clip(by, 40), t };
-    const apply = (cur) => { // 초기화는 '없을 때만', 그 외 변동은 '이미 있을 때만' 적용(동시 초기화·지급 경쟁 방지)
+    let seed = null; // RTDB 트랜잭션의 첫 호출은 캐시가 비어 null 로 들어온다. 여기서 중단하면 서버 값을 못 보므로, 방금 읽은 값을 첫 후보로 쓴다(서버 값이 다르면 SDK 가 실제 값으로 다시 호출).
+    const apply = (c0) => { // 초기화는 '없을 때만', 그 외 변동은 '이미 있을 때만' 적용(동시 초기화·지급 경쟁 방지)
+      const cur = c0 || seed;
       if (k === 'init') { if (cur) return undefined; before = 0; after = clamp(delta, 0, p.maxGood); return { g: after, lv: levelOf(after, p), v: 1, u: t, last: { ...meta, p: after, b: 0, a: after } }; }
       if (!cur) return undefined; before = cur.g; after = clamp(cur.g + delta, 0, p.maxGood);
       return { ...cur, g: after, lv: levelOf(after, p), v: (cur.v || 0) + 1, u: t, last: { ...meta, p: after - before, b: before, a: after } };
     };
     try {
+      seed = (await db.ref(`trust/${uid}`).get()).val();
       let res = await db.ref(`trust/${uid}`).transaction(apply);
-      for (let i = 0; !res.committed && k !== 'init' && i < 6; i += 1) { await ensureInit(uid, p); await new Promise((ok) => setTimeout(ok, 10)); res = await db.ref(`trust/${uid}`).transaction(apply); }
+      for (let i = 0; !res.committed && k !== 'init' && i < 6; i += 1) { await ensureInit(uid, p); await new Promise((ok) => setTimeout(ok, 10)); seed = (await db.ref(`trust/${uid}`).get()).val(); res = await db.ref(`trust/${uid}`).transaction(apply); }
       if (!res.committed) { if (k === 'init') { await txRef.remove(); return { dup: true, id: txId }; } throw new Error('TRUST_NOT_READY'); }
       const bal = res.snapshot.val();
       await txRef.set({ k, p: after - before, rq: delta, b: before, a: after, r: clip(r, 120), ref: clip(ref, 40), by: clip(by, 40), t });
