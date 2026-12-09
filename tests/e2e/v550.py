@@ -1,4 +1,4 @@
-"""v5.6.4 비속어 가리기: 받은 메시지 별표 처리 + 눌러서 보기 + 설정 끄기 + 목록 미리보기"""
+"""v5.6.7 비속어 가리기: 받은 메시지 별표 처리 + 눌러서 보기 + 설정 끄기 + 목록 미리보기"""
 import sys
 from playwright.sync_api import sync_playwright
 fails = []

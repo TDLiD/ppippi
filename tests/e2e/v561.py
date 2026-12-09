@@ -1,4 +1,4 @@
-"""v5.6.4: admin 회원 상세 프로필 이미지/포인트 수정, admin 상단 로그아웃, 회원 앱 링크=대시보드, 지도 배경(지도/위성/어둡게) 전환"""
+"""v5.6.7: admin 회원 상세 프로필 이미지/포인트 수정, admin 상단 로그아웃, 회원 앱 링크=대시보드, 지도 배경(지도/위성/어둡게) 전환"""
 from playwright.sync_api import sync_playwright
 fails = []
 def chk(n, ok, d=''):
@@ -45,7 +45,9 @@ with sync_playwright() as pw:
         p.click('.ml-btn:has-text("위성")'); p.wait_for_timeout(1200)
         chk(f'{name}: 위성 선택 → 위성 타일 요청', p.get_attribute('.map', 'data-base') == 'sat' and any('World_Imagery' in u for u in reqs))
         p.click('.ml-btn:has-text("어둡게")'); p.wait_for_timeout(800)
-        chk(f'{name}: 어둡게 선택', p.get_attribute('.map', 'data-base') == 'dark' and any('dark_all' in u for u in reqs))
+        chk(f'{name}: 어둡게 선택', p.get_attribute('.map', 'data-base') == 'dark' and p.locator('.leaflet-layer.tiles-dark').count() == 1)
+        chk(f'{name}: CARTO(API 키 필요) 타일 요청 없음', not any('cartocdn' in u for u in reqs))
+        chk(f'{name}: 어두운 필터 적용', 'invert' in p.evaluate("getComputedStyle(document.querySelector('.leaflet-layer.tiles-dark')).filter"))
         p.reload(); p.wait_for_selector('.map-layers', timeout=10000)
         chk(f'{name}: 선택 기억', p.get_attribute('.map', 'data-base') == 'dark')
         p.click('.ml-btn:has-text("지도")'); chk(f'{name}: 지도로 복귀', p.get_attribute('.map', 'data-base') == 'map')

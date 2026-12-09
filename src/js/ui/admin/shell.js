@@ -1,4 +1,5 @@
 // 관리자 셸: 접이식 사이드바 · 상단바(경로/전역 검색/알림/테마/언어/프로필) · 섹션 라우팅. 권한 표시는 편의일 뿐, 실제 차단은 서버가 한다.
+import { siteFooter } from '../footer.js';
 import { h, T, toast, errText, skeleton, errorBox, num } from './ui.js';
 import { LANG_LIST, curLang, switchLang } from './strings.js';
 import { VERSION } from '../../config/version.js';
@@ -52,7 +53,7 @@ export function mountShell(root, api, sess) {
   const top = h('header', { class: 'ax-top' }, burger, crumbs, h('span', { class: 'sp' }), h('span', { class: 'ax-ver', title: `ppippi v${VERSION}`, text: `v${VERSION}` }), h('a', { class: 'ax-btn ax-toapp', href: '#/dashboard', title: T('shell.toApp'), 'aria-label': T('shell.toApp') }, h('span', { 'aria-hidden': 'true', text: '↩' }), h('span', { class: 'ax-toapp-t', text: ` ${T('shell.toApp')}` })), search, api.mode === 'demo' && h('span', { class: 'ax-badge warn', title: 'DEMO', text: 'DEMO' }), bell, theme, lang, prof, h('button', { type: 'button', class: 'ax-btn ax-logout', title: T('shell.logout'), 'aria-label': T('shell.logout'), onclick: () => { api.signOut(); } }, h('span', { 'aria-hidden': 'true', text: '⏻' }), h('span', { class: 'ax-logout-t', text: ` ${T('shell.logout')}` })));
   const shell = h('div', { class: 'ax-shell' }, h('div', { class: 'ax-scrim', onclick: () => shell.classList.remove('nav-open') }),
     h('aside', { class: 'ax-sidewrap' }, h('div', { class: 'ax-side-head' }, h('div', { class: 'ax-logo', text: 'P', 'aria-hidden': 'true' }), h('strong', { text: 'PPIPPI ADMIN' }), collapse), side, h('div', { class: 'ax-side-foot', text: `v${VERSION}` })),
-    h('div', { class: 'ax-content' }, top, api.transport === 'browser' && h('p', { class: 'ax-direct', role: 'note', text: T('shell.direct') }), h('div', { class: 'ax-popbox' }, pop, pmenu), main));
+    h('div', { class: 'ax-content' }, top, api.transport === 'browser' && h('p', { class: 'ax-direct', role: 'note', text: T('shell.direct') }), h('div', { class: 'ax-popbox' }, pop, pmenu), main, siteFooter({ admin: true })));
   try { root.dataset.theme = localStorage.getItem('ppippi-admin-theme') || 'dark'; if (localStorage.getItem('ppippi-admin-collapsed') === '1') shell.classList.add('collapsed'); } catch { root.dataset.theme = 'dark'; }
   root.replaceChildren(shell);
   // 팝오버 열기/닫기

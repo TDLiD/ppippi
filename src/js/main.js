@@ -16,6 +16,7 @@ import { $ } from './utils/dom.js';
 import { avatarEl } from './ui/avatar.js';
 import { trustView } from './services/trust.js';
 import { confirmSheet } from './ui/sheet.js';
+import { siteFooter } from './ui/footer.js';
 import { t, getLang, setLang } from './i18n/index.js';
 import { load } from './utils/storage.js';
 import { initInstall } from './services/install.js';
@@ -127,7 +128,9 @@ function bootMember() {
         if (a.dataset.tab === route.tab) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
       }
-      $('#view').focus({ preventScroll: true });
+      const view = $('#view'); view.querySelector(':scope > .site-footer')?.remove();
+      if (!route.fullscreen && route.path !== '/map') { const f = siteFooter(); view.append(f); requestAnimationFrame(() => { if (f.parentNode === view && view.lastElementChild !== f) view.append(f); }); } // 뷰가 나중에 내용을 덧붙여도 푸터는 맨 아래
+      view.focus({ preventScroll: true });
     },
   });
 

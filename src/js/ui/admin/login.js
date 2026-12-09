@@ -1,4 +1,5 @@
 // 관리자 로그인 · 비밀번호 복구 · 최초 로그인 시 비밀번호 변경(강제). 계정 존재 여부를 구분하는 문구를 쓰지 않는다.
+import { siteFooter } from '../footer.js';
 import { h, T, toast, errText } from './ui.js';
 import { LANG_LIST, curLang, switchLang } from './strings.js';
 import { VERSION } from '../../config/version.js';
@@ -9,7 +10,7 @@ export function mountLogin(root, api, { step = 'login', denied = false, onDenied
   let panel = step; // login | recover | change
   const box = h('div', { class: 'ax-login-card' });
   const lang = h('select', { class: 'ax-input ax-lang', 'aria-label': 'Language', onchange: (e) => switchLang(e.target.value) }, LANG_LIST.map(([c, l]) => h('option', { value: c, selected: c === curLang(), text: l })));
-  const wrap = h('main', { class: 'ax-login' }, h('div', { class: 'ax-login-bg', 'aria-hidden': 'true' }), box, h('div', { class: 'ax-login-foot' }, lang, h('span', { text: `PPIPPI ADMIN v${VERSION}` })));
+  const wrap = h('main', { class: 'ax-login' }, h('div', { class: 'ax-login-bg', 'aria-hidden': 'true' }), box, siteFooter({ admin: true }), h('div', { class: 'ax-login-foot' }, lang, h('span', { text: `PPIPPI ADMIN v${VERSION}` })));
   root.replaceChildren(wrap);
   const brand = () => h('div', { class: 'ax-brand' }, h('div', { class: 'ax-logo', 'aria-hidden': 'true', text: 'P' }), h('div', null, h('h1', { text: 'PPIPPI ADMIN' }), h('p', { class: 'ax-muted', text: T('login.sub') })), api.mode === 'demo' && h('span', { class: 'ax-badge warn', text: 'DEMO' }));
   let busy = false;

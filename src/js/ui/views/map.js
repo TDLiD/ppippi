@@ -68,7 +68,8 @@ export async function mount(root) {
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles © Esri — Esri, Maxar, Earthstar Geographics' }),
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '' }), // 지명·경계선 라벨(하이브리드)
     ],
-    dark: () => [L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: `${OSM} © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>` })],
+    // CARTO 는 키 없는 무료 타일을 중단(API KEY REQUIRED 워터마크)했으므로, 키 없는 OSM 타일에 CSS 반전 필터(.tiles-dark)를 입혀 어둡게 만든다.
+    dark: () => [L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM, className: 'tiles-dark' })],
   };
   let baseKey = 'map'; try { const v = localStorage.getItem('ppippi-map-base'); if (BASES[v]) baseKey = v; } catch { /* 무시 */ }
   let baseLayers = [];
