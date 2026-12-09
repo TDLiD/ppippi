@@ -46,7 +46,7 @@
   .topbar .brand-mark { height: 20px; width: auto; }
   .topbar { gap: 3px; padding: 0 8px; }
   .trust-chip { font-size: 11px; padding: 4px 6px; }
-  .topbar .admin-link, .logout-btn { padding: 4px 5px; }
+  .logout-btn { padding: 4px 5px; }
   .topbar .version { font-size: 11px; }
   .topbar .pill-demo { font-size: 9px; padding: 2px 5px; }
   .topbar .brand-mark { height: 18px; }

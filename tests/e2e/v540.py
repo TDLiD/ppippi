@@ -1,4 +1,4 @@
-"""v5.6.3 지도: 국가별 접속자 미니 지구본 + 줌에 따른 반경(1·3·5·10·20km) + 접속자 검색. 사전: cd /tmp/lf && npm i leaflet@1.9.4 (SRI 가 같은 파일)"""
+"""v5.6.4 지도: 국가별 접속자 미니 지구본 + 줌에 따른 반경(1·3·5·10·20km) + 접속자 검색. 사전: cd /tmp/lf && npm i leaflet@1.9.4 (SRI 가 같은 파일)"""
 import sys, time
 from playwright.sync_api import sync_playwright
 D = "/tmp/lf/node_modules/leaflet/dist/"

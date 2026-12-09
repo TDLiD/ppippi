@@ -85,7 +85,6 @@ function bootMember() {
   $('.brand')?.setAttribute('aria-label', t('html.home'));
   $('#net-status')?.setAttribute('title', t('html.online'));
   $('#tabbar')?.setAttribute('aria-label', t('html.menu'));
-  { const al = $('#admin-link'); if (al) { al.title = t('nav.adminGo'); al.setAttribute('aria-label', t('nav.adminGo')); const tx = al.querySelector('.admin-link-t'); if (tx) tx.textContent = t('nav.admin'); } }
   // 상단 언어 전환(KO/EN). 그 외 언어(ja/zh)는 내 정보 > 언어에서 선택
   const langBox = $('#lang-switch');
   for (const [code, label] of [['ko', 'KO'], ['en', 'EN']]) {
