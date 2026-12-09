@@ -60,10 +60,26 @@ export async function mount(root) {
   let globe = null; let globeFocused = false; // 우측 하단 미니 지구본
   map = L.map(mapEl, { zoomControl: false, preferCanvas: true, attributionControl: true });
   L.control.zoom({ position: 'bottomright' }).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
-  }).addTo(map);
+  // 배경 지도 3종(지도/위성/어둡게). 흰 지도가 너무 밝을 때 위성·어두운 지도로 바꿀 수 있고, 선택은 이 기기에 기억한다.
+  const OSM = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+  const BASES = {
+    map: () => [L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM })],
+    sat: () => [
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles © Esri — Esri, Maxar, Earthstar Geographics' }),
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '' }), // 지명·경계선 라벨(하이브리드)
+    ],
+    dark: () => [L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: `${OSM} © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>` })],
+  };
+  let baseKey = 'map'; try { const v = localStorage.getItem('ppippi-map-base'); if (BASES[v]) baseKey = v; } catch { /* 무시 */ }
+  let baseLayers = [];
+  const layerBtns = {};
+  function setBase(k) {
+    baseLayers.forEach((l) => l.remove());
+    baseKey = k; baseLayers = BASES[k](); baseLayers.forEach((l, i) => { l.addTo(map); l.setZIndex?.(i); });
+    mapEl.dataset.base = k;
+    for (const [id, b] of Object.entries(layerBtns)) { b.classList.toggle('on', id === k); b.setAttribute('aria-pressed', String(id === k)); }
+    try { localStorage.setItem('ppippi-map-base', k); } catch { /* 무시 */ }
+  }
   const canvas = L.canvas({ padding: 0.3 });
 
   const markers = new Map();
@@ -284,6 +300,11 @@ export async function mount(root) {
   const fltOff = h('button', { type: 'button', class: 'map-filter-off', dataset: { act: 'map-filter-off' }, hidden: true, onclick: () => actions.setFilter({ ...DEFAULT_FILTERS }) }, `🔎 ${t('map.filtered')} · ${t('map.filterOff')}`);
   const paintFlt = () => { fltOff.hidden = isDefaultFilters(store.get().filters); };
   paintFlt(); const unsubFlt = store.subscribe(['filters'], paintFlt);
+  holder.append(h('div', { class: 'map-layers', role: 'group', 'aria-label': t('map.layer') }, [['map', '🗺', t('map.layer.map')], ['sat', '🛰', t('map.layer.sat')], ['dark', '🌙', t('map.layer.dark')]].map(([k, ic, lb]) => {
+    const b = h('button', { type: 'button', class: 'ml-btn', title: lb, 'aria-label': lb, onclick: () => setBase(k) }, h('span', { 'aria-hidden': 'true', text: ic }), h('small', { text: lb }));
+    layerBtns[k] = b; return b;
+  })));
+  setBase(baseKey);
   holder.append(h('div', { class: 'map-tools' }, fltOff, h('div', { class: 'map-search' }, h('span', { 'aria-hidden': 'true', text: '🔍' }), search), scale));
 
   return {

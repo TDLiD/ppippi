@@ -112,3 +112,7 @@ textarea.ax-input{resize:vertical}select.ax-input{width:auto;min-width:0}
 @media (max-width:340px){.ax-toolbar{grid-template-columns:minmax(0,1fr)}}
 @media (hover:none){.ax-btn:active,.ax-icon-btn:active{transform:scale(.97)}}
 .ax-profile{min-width:40px;min-height:40px}@media (max-width:700px){.ax-crumbs a{display:inline-block;padding:11px 2px}}
+
+.ax-logout{white-space:nowrap}.ax-logout:hover{border-color:#d33;color:#d33}@media (max-width:760px){.ax-logout-t{display:none}}
+.ax-avatar.avatar-3d{background:transparent;overflow:hidden;padding:0}.ax-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}.ax-avatar.big{width:64px;height:64px;font-size:26px}
+.ax-trust-edit{margin:12px 0;align-items:center}

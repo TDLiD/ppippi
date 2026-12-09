@@ -1,10 +1,20 @@
 // 회원 관리: 서버 페이지네이션·검색·필터·정렬 목록, 상세, 수정(허용 필드), 생성, 완전 삭제, 제재. 모든 쓰기는 서버(adminApi)가 권한·검증·감사를 처리한다.
 import { T as T0, curLang } from '../strings.js';
+import { avatarEl, primePhoto, isPhotoCode } from '../../avatar.js';
+import { trustPanel } from './trust-panel.js';
 import { h, card, btn, table, num, ago, fmtDate, short, loadInto, modBadge, badge, toast, errText, confirmDialog, secretDialog, debounce, sel, downloadCsv, empty } from '../ui.js';
 
 // 윈도우 등 국기 이모지를 못 그리는 환경에서는 국기가 'ID' 같은 글자로 보여 국가 코드와 겹친다 → 캔버스로 지원 여부를 한 번 확인하고, 미지원이면 국기를 생략한다
 const flagOK = (() => { try { const c = document.createElement('canvas'); c.width = 40; c.height = 20; const x = c.getContext('2d', { willReadFrequently: true }); x.font = '16px sans-serif'; x.textBaseline = 'top'; x.fillText('\u{1F1FA}\u{1F1F8}', 0, 0); const d = x.getImageData(0, 0, 40, 20).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) > 40) return true; return false; } catch { return false; } })();
 const flagOf = (cc) => (flagOK && /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map((c) => 0x1F1A5 + c.charCodeAt(0))) : '');
+/** 회원이 마지막으로 저장한 프로필 이미지(사진·인물·3D 아바타·이모지)를 그대로 보여 준다. 이미지가 없으면 이름 첫 글자. */
+function memAvatar(p, uid, photoD) {
+  const code = p?.e;
+  if (!code) return h('div', { class: 'ax-avatar big', text: (p?.n || '?')[0] });
+  if (isPhotoCode(code) && photoD) primePhoto(uid, code, photoD);
+  const el = avatarEl(code, 'ax-avatar big', uid); el.removeAttribute('aria-hidden'); el.setAttribute('role', 'img'); el.setAttribute('aria-label', p?.n || '');
+  return el;
+}
 const FILTERS = ['all', 'member', 'guest', 'online', 'new', 'active', 'inactive', 'unverified', 'phone', 'review', 'suspended'];
 const FB = { // strings.js 에 키가 없을 때(예전 파일이 캐시된 경우)만 쓰는 대체 문구
   ko: { 'mem.f.member': '정식 가입 회원', 'mem.registered': '정식', 'mem.ip': '최근 접속 IP(국가)', 'mem.ipGroup': '동일 IP {n}명', 'mem.noProfile': '프로필 미완성', 'mem.ipFail': '조회 실패', 'role.admin': '관리자' },
@@ -86,9 +96,10 @@ function detail({ api, go, role }, el, uid) {
     };
     box.append(
       h('div', { class: 'ax-grid two' },
-        card(T('mem.profile'), h('div', { class: 'ax-row' }, h('div', { class: 'ax-avatar big', text: (p.n || '?')[0] }), h('div', null, h('h3', { text: p.n || '—' }), h('div', { class: 'ax-tags' }, modBadge(d.moderation?.state), a?.disabled && badge(T('mem.disabled'), 'bad'), isAdm && badge(T('role.admin'), 'warn'), a?.guest && badge(T('mem.guest'))))), form),
+        card(T('mem.profile'), h('div', { class: 'ax-row' }, memAvatar(p, uid, d.photoD), h('div', null, h('h3', { text: p.n || '—' }), h('div', { class: 'ax-tags' }, modBadge(d.moderation?.state), a?.disabled && badge(T('mem.disabled'), 'bad'), isAdm && badge(T('role.admin'), 'warn'), a?.guest && badge(T('mem.guest'))))), form),
         card(T('mem.account'), kv([['ID', d.loginId || '—'], [T('mem.ip'), d.ip?.cc ? `${flagOf(d.ip.cc) ? `${flagOf(d.ip.cc)} ` : ''}${d.ip.cc} · #${(d.ip.h || '').slice(0, 6)} · ${fmtDate(d.ip.t)}` : '—'], [T('mem.email'), a?.email || (role === 'moderator' ? '🔒' : '—')], [T('mem.phone'), a?.phone || '—'], [T('mem.verified'), a ? (a.verified ? '✓' : '✗') : '—'], [T('mem.providers'), (a?.providers || []).join(', ') || '—'],
           [T('mem.joined'), fmtDate(a?.created || p.c)], [T('mem.lastSignIn'), fmtDate(a?.lastSignIn)], [T('mem.lastActive'), ago(a?.lastRefresh)], [T('mem.loc'), d.location.sharing ? `${T('common.onlineNow')} · ${d.location.cc}` : T('mem.locOff')], [T('mem.photo'), d.photo.has ? '✓' : '—']]))),
+      card(T('trust.title'), h('div', { class: 'ax-trust-slot' })),
       h('div', { class: 'ax-grid three' },
         card(T('mem.activity'), kv([[T('nav.social'), num(d.counts.friends)], [T('nav.chats'), `${num(d.counts.chats)} (${T('mem.groups')} ${num(d.counts.groups)})`], [T('mem.hosted'), num(d.counts.hosted)], [T('mem.joinedEv'), num(d.counts.joined)]])),
         card(T('mem.reports'), kv([[T('mem.reportsAgainst'), num(d.counts.reportsAgainst)], [T('mem.reportsBy'), num(d.counts.reportsBy)]]), d.reports.length ? h('ul', { class: 'ax-list' }, d.reports.map((r) => h('li', { text: `${ago(r.t)} · ${r.why}` }))) : null),
@@ -100,6 +111,7 @@ function detail({ api, go, role }, el, uid) {
           const ok = await confirmDialog({ title: T('mem.delete'), body: T('mem.deleteConfirm', { n: p.n || uid }), danger: true, confirmText: uid, reason: true, okLabel: T('mem.delete') }); if (!ok) return;
           const r = await act(() => api.call('deleteMember', { uid, confirmUid: uid, reason: ok.reason }), T('mem.deleted')); if (r) go('members');
         }, 'danger'))));
+    const slot = box.querySelector('.ax-trust-slot'); if (slot) trustPanel({ api, role, uid, go }, slot); // 회원 포인트(표시·수정)
   }
   load();
 }

@@ -2,8 +2,8 @@
 // 모든 변경은 서버(admin-core)의 trust* 핸들러를 통해서만 일어나며, 사유 입력과 감사 기록이 필수다. 신고 접수만으로는 점수가 깎이지 않는다.
 import { h, T, btn, table, card, ago, short, badge, modBadge, toast, errText, confirmDialog, loadInto, seg, num, fmtDate } from '../ui.js';
 import { donut } from '../charts.js';
+import { trustPanel, VT } from './trust-panel.js';
 
-const VT = ['inappropriate', 'spam', 'misleading', 'fake', 'harass', 'fraud', 'sexual', 'threat', 'safety'];
 const stBadge = (s) => badge(T(`trust.st.${s}`), { confirmed: 'bad', rejected: '', closed: '', pending: 'warn', review: 'warn', info: 'warn' }[s] || '');
 
 export function mount({ api, role, go }, el, { query }) {
@@ -29,27 +29,7 @@ export function mount({ api, role, go }, el, { query }) {
   function members(uidArg) {
     const inp = h('input', { class: 'ax-input', placeholder: T('trust.uidPh'), value: uidArg || query?.uid || '', 'aria-label': T('trust.uidPh'), maxlength: 40, onkeydown: (e) => { if (e.key === 'Enter') load(); } });
     const out = h('div'); body.replaceChildren(h('div', { class: 'ax-row' }, inp, btn(T('common.search'), () => load(), 'primary')), out);
-    function load() {
-      const uid = inp.value.trim(); if (!uid) return;
-      loadInto(out, () => api.call('trustMember', { uid }), (m, box) => {
-        const b = m.bal; const refresh = () => load();
-        box.append(card(`${m.profile?.n || '—'} · ${short(uid, 10)}`, h('div', { class: 'ax-kpis' },
-          h('div', { class: 'ax-kpi' }, h('small', { text: T('trust.good') }), h('strong', { text: String(b.g) }), h('em', { text: T(`trust.lv.${b.lv}`) })),
-          h('div', { class: 'ax-kpi' }, h('small', { text: T('trust.warnActive') }), h('strong', { text: String(m.activePts) }), h('em', { text: `${T('trust.warnHist')} ${m.histPts}` })),
-          h('div', { class: 'ax-kpi' }, h('small', { text: T('mem.status') }), modBadge(m.moderation?.state), h('em', { text: m.moderation?.by || '' })),
-          h('div', { class: 'ax-kpi' }, h('small', { text: T('trust.verify') }), h('em', { text: `${b.vp ? '📱 ' : ''}${b.vh ? '📷' : ''}` || '—' }))),
-          h('div', { class: 'ax-row wrap' },
-            btn(T('trust.adjust'), async () => { const v = prompt(T('trust.adjustPrompt')); const d = Number(v); if (!v || !Number.isFinite(d) || !d) return; const ok = await confirmDialog({ title: T('trust.adjust'), body: `${d > 0 ? '+' : ''}${d}`, reason: true, danger: d < 0 }); if (ok && await run('trustAdjust', { uid, delta: d, reason: ok.reason })) refresh(); }),
-            isAdmin && btn(T('trust.warnNow'), async () => { const vt = prompt(`${T('trust.vtPrompt')}\n${VT.join(', ')}`); if (!VT.includes(vt)) return; const ok = await confirmDialog({ title: T('trust.warnNow'), body: T(`trust.vt.${vt}`), reason: true, danger: true }); if (ok && await run('trustWarn', { uid, vt, reason: ok.reason })) refresh(); }),
-            btn(T('trust.openMember'), () => go(`members/${uid}`)))),
-          card(T('trust.warns'), table([{ label: T('audit.time'), render: (w) => ago(w.t) }, { label: T('trust.vtL'), render: (w) => badge(T(`trust.vt.${w.vt}`), w.sev ? 'bad' : 'warn') }, { label: T('trust.pts'), render: (w) => num(w.p) }, { label: T('mem.status'), render: (w) => badge(T(`trust.ws.${w.st}`)) }, { label: T('trust.exp'), render: (w) => (w.exp ? fmtDate(w.exp) : '—') }, { label: T('confirm.reason'), render: (w) => w.r || '' },
-            { label: '', render: (w) => (isAdmin ? btn(w.st === 'reversed' ? T('trust.restore') : T('trust.reverseWarn'), async () => { const ok = await confirmDialog({ title: T('trust.reverseWarn'), reason: true }); if (ok && await run('warnAction', { uid, wid: w.id, action: w.st === 'reversed' ? 'restore' : 'reverse', reason: ok.reason })) refresh(); }) : '') }], m.warns, { empty: T('trust.none') })),
-          card(T('trust.tx'), table([{ label: T('audit.time'), render: (x) => ago(x.t) }, { label: T('trust.kind'), render: (x) => x.k }, { label: T('trust.delta'), render: (x) => `${x.d > 0 ? '+' : ''}${x.d}` }, { label: T('trust.after'), render: (x) => num(x.a) }, { label: T('trust.by'), render: (x) => short(x.by, 10) }, { label: T('confirm.reason'), render: (x) => x.r || '' },
-            { label: '', render: (x) => (isAdmin && x.k !== 'init' && !String(x.k).startsWith('rev') ? btn(T('trust.reverseTx'), async () => { const ok = await confirmDialog({ title: T('trust.reverseTx'), reason: true }); if (ok && await run('trustReverse', { uid, txId: x.id, reason: ok.reason })) refresh(); }) : '') }], m.tx, { empty: T('trust.none') })),
-          card(T('trust.reports'), table([{ label: T('audit.time'), render: (r) => ago(r.t) }, { label: T('rep.why'), render: (r) => r.why }, { label: T('mem.status'), render: (r) => stBadge(r.s) }], m.reports, { empty: T('trust.none') })),
-          m.suspiciousPairs.length ? card(T('trust.suspPairs'), h('p', { text: m.suspiciousPairs.map((p) => `${short(p.from, 8)} ×${p.n}`).join(', ') })) : null);
-      });
-    }
+    function load() { const uid = inp.value.trim(); if (!uid) return; out.replaceChildren(); trustPanel({ api, role, uid, go: null }, out); }
     if (inp.value) load();
   }
 

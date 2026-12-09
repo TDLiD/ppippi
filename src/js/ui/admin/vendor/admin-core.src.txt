@@ -303,7 +303,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
   async function getMember(ctx, { uid }) {
     if (!uid || typeof uid !== 'string') fail('invalid-argument', 'BAD_UID');
     const [p, ur, mod, photo, rv, friendsN, chatsN, hosted] = await Promise.all([
-      val(`users/${uid}`), auth.getUser(uid).catch(() => null), val(`moderation/${uid}`), db.ref(`photos/${uid}/t`).get(), val(`photoReview/${uid}`),
+      val(`users/${uid}`), auth.getUser(uid).catch(() => null), val(`moderation/${uid}`), db.ref(`photos/${uid}`).get(), val(`photoReview/${uid}`),
       db.ref(`friends/${uid}`).get(), db.ref(`userChats/${uid}`).get(), db.ref('events').orderByChild('h').equalTo(uid).get(),
     ]);
     if (!p && !ur) fail('not-found', 'NO_SUCH_MEMBER');
@@ -321,7 +321,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     return {
       uid, profile: p || null, loginId: acc?.id || '', ip: ipRec ? { cc: ipRec.cc || '', h: ipRec.h || '', t: Number(ipRec.t) || 0 } : null,
       auth: a ? { email: pii ? a.email : '', phone: pii ? a.phone : '', verified: a.verified, disabled: a.disabled, providers: a.providers, guest: a.guest, created: a.created, lastSignIn: a.lastSignIn, lastRefresh: a.lastRefresh, isAdmin: a.isAdmin } : null,
-      moderation: mod || null, photo: { has: photo.exists(), review: rv || null },
+      moderation: mod || null, photo: { has: photo.exists(), review: rv || null }, photoD: (() => { const d = photo.exists() ? photo.child('d').val() : ''; return typeof d === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d) && d.length < 400000 ? d : ''; })(), // 회원이 마지막으로 저장한 사진(관리자 화면 표시용)
       location: { sharing: !!loc, cc: loc?.cc || onl?.cc || '', t: loc?.t || onl?.t || 0 },
       counts: { friends: friendsN.numChildren(), chats: chatsN.numChildren(), groups: groups.length, hosted: hosted.numChildren(), joined, reportsAgainst: reportsAgainst.numChildren(), reportsBy: reportsBy.numChildren() },
       reports: entries(reportsAgainst).map(([id, r]) => ({ id, why: r.why, t: r.t, src: r.c?.src || '' })).reverse(),
