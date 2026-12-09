@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     p.goto("http://localhost:5173/?demo=1&member=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","고스트"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar",state="visible")
     p.evaluate("window.__ppippi.backend._test.addFriend('demo-f1','친구A')")
-    p.click("#tabbar a[data-tab=friends]"); p.wait_for_selector("#share-card")
+    p.goto("http://localhost:5173/?demo=1&member=1#/friends"); p.wait_for_selector("#share-card")
     check("고스트 버튼 3종(1시간/8시간/직접)", p.locator("#share-card [data-act=ghost]").count()==3)
     p.click("#share-card [data-act=ghost][data-for='1h']"); p.wait_for_function(S+".visible===false")
     u=p.evaluate(S+".ghostUntil"); import time

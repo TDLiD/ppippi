@@ -11,6 +11,8 @@ import { formatDistance, formatAgo, formatClock } from '../../utils/geo.js';
 import { avatarEl } from '../avatar.js';
 import { createDailyPicks } from '../components/daily-picks.js';
 import { createPlaceInfo } from '../components/place-info.js';
+import { buildTodo } from '../../services/todo.js';
+import { parseM } from '../../services/plan.js';
 
 const MAX_PINS = 12;
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -72,6 +74,10 @@ export function mount(root) {
     h('div', { class: 'dh-text' }, h('span', { class: 'dh-kicker', text: 'PPIPPI · TODAY' }), greet, sub, chips, cta),
     radar, h('span', { class: 'ph-shine', 'aria-hidden': 'true' }));
 
+  // ───────── 지금 할 일 (v5.3.0): 통계보다 먼저 '다음 행동'을 보여 준다 ─────────
+  const todoList = h('div', { class: 'dtd-list' });
+  const todoCard = h('section', { class: 'panel dash-todo', id: 'dash-todo', 'aria-label': t('todo.title') }, h('h2', { text: `🎯 ${t('todo.title')}` }), todoList);
+
   // ───────── KPI 타일 ─────────
   const TILES = [
     { k: 'nearby', ico: '📡', href: '#/nearby', tone: 'cyan' },
@@ -118,7 +124,7 @@ export function mount(root) {
     ghostBtn,
     qa('🗺️', t('dash.qMap'), () => { location.hash = '#/map'; }, 'dq-map'));
 
-  page.append(hero, tiles, quick, h('div', { class: 'dash-grid' }, picksBox, place.el), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard));
+  page.append(hero, todoCard, tiles, quick, h('div', { class: 'dash-grid' }, picksBox, place.el), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard));
 
   // ───────── 렌더 ─────────
   const sigs = {};
@@ -186,7 +192,22 @@ export function mount(root) {
         setText(el.lab, d.lab); setText(el.note, d.note);
         el.el.classList.toggle('hot', typeof d.v === 'number' && d.v > 0 && (k === 'waves' || k === 'reqs'));
       });
+      el.el.hidden = (k === 'friends' || k === 'waves' || k === 'reqs') && d.v === 0; // v5.3.0: 0 이 연달아 보이던 타일은 값이 생길 때만 보인다
     }
+    const shown = TILES.filter((x) => !tileEls[x.k].el.hidden);
+    tiles.dataset.n = String(shown.length);
+    for (const x of TILES) tileEls[x.k].el.classList.toggle('last-odd', shown.length % 2 === 1 && shown.at(-1)?.k === x.k);
+  }
+
+  function paintTodo(s) {
+    const ev = eventsInfo && eventsInfo !== 'err' ? eventsInfo : null;
+    const items = buildTodo({ located: Boolean(s.me && s.locStatus === 'ok'), waves: s.waves.length, reqs: s.friendRequests.length, eventsN: ev ? ev.n : null, hasPlan: parseM(s.profile?.m).goals.length > 0, trusted: s.safety?.trusted?.length || 0, friends: s.friends.length });
+    once('todo', `${items.map((x) => `${x.id}:${x.n ?? ''}`).join(',')}|${getSig()}`, () => {
+      todoList.replaceChildren(...items.map((x) => {
+        const body = [h('span', { class: 'dtd-ico', 'aria-hidden': 'true', text: x.ico }), h('span', { class: 'dtd-t', text: t(x.key, { n: x.n }) }), h('span', { class: 'dtd-go', 'aria-hidden': 'true', text: '›' })];
+        return x.act ? h('button', { class: 'dtd-row', type: 'button', dataset: { todo: x.id }, onclick: () => actions[x.act]?.() }, body) : h('a', { class: 'dtd-row', href: x.href, dataset: { todo: x.id } }, body);
+      }));
+    });
   }
 
   function paintActivity(s) {
@@ -237,7 +258,7 @@ export function mount(root) {
 
   const paint = rafOnce(() => {
     if (dead) return;
-    const s = store.get(); paintHero(s); paintTiles(s); paintActivity(s); paintSafety(s); paintProfile(s); paintQuick(s); place.update(s);
+    const s = store.get(); paintHero(s); paintTodo(s); paintTiles(s); paintActivity(s); paintSafety(s); paintProfile(s); paintQuick(s); place.update(s);
   });
 
   async function loadEvents() {

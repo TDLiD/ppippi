@@ -4,7 +4,8 @@ import { h, setText } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
 import { EVENTS, INTERESTS, INTEREST_BY_ID } from '../../config/constants.js';
-import { headcount, isFull } from '../../services/events.js';
+import { headcount, isFull, relWhen, filterEvents, eventDistance, topicsOf, rehostDraft, EVENT_TEMPLATES } from '../../services/events.js';
+import { formatDistance } from '../../utils/geo.js';
 import { t, interestLabel } from '../../i18n/index.js';
 import { setAvatar } from '../avatar.js';
 import { verifiedEl } from '../verified.js';
@@ -12,18 +13,26 @@ import { confirmSheet } from '../sheet.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
-const when = (ts) => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const clock = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const when = (ts) => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${clock(ts)}`; };
+/** 오늘/내일은 상대 표기, 그 외는 날짜. 시작이 6시간 이내면 "N시간 뒤 시작", 이미 시작했으면 "진행 중" 을 덧붙인다 */
+function whenLabel(ts) {
+  const r = relWhen(ts);
+  const base = r.kind === 'today' ? t('ev.when.today', { t: clock(ts) }) : r.kind === 'tomorrow' ? t('ev.when.tomorrow', { t: clock(ts) }) : when(ts);
+  return r.started ? `${base} · ${t('ev.when.started')}` : r.soon ? `${base} · ${t('ev.when.soon', { n: r.soon })}` : base;
+}
 
 export function mount(root) {
-  let alive = true; let data = { list: [], noLoc: false }; let loading = true;
+  let alive = true; let data = { list: [], noLoc: false }; let loading = true; const flt = { period: 'all', topic: '' };
   const listEl = h('div', { class: 'ev-list' });
   const info = h('p', { class: 'muted small', id: 'ev-info' });
+  const filterBox = h('div', { class: 'ev-filters', id: 'ev-filters' });
   const createBtn = h('button', { class: 'btn btn-primary', type: 'button', id: 'ev-new', text: `＋ ${t('ev.new')}`, onclick: () => openForm() });
   root.append(h('section', { class: 'page page-events' },
     h('h1', { class: 'page-title', text: `🗓️ ${t('ev.title')}` }),
     h('p', { class: 'muted small', text: t('ev.safety') }),
     h('div', { class: 'toolbar' }, createBtn, h('a', { class: 'btn btn-plain btn-sm', href: '#/nearby', text: `← ${t('ev.back')}` })),
-    info, listEl));
+    filterBox, info, listEl));
 
   async function load() {
     loading = true; paint();
@@ -37,12 +46,15 @@ export function mount(root) {
     const av = h('div', { class: 'avatar sm', 'aria-hidden': 'true' }); setAvatar(av, ev.he, ev.h);
     const topic = INTEREST_BY_ID[ev.i];
     const full = isFull(ev);
+    const dist = eventDistance(ev, store.get().me);
     const btns = [];
     if (ev.my === 'host') {
       btns.push(h('button', { class: 'btn btn-danger btn-sm', type: 'button', dataset: { act: 'ev-cancel' }, text: t('ev.cancel'), onclick: async () => { if (await confirmSheet({ title: t('ev.cancelTitle'), message: t('ev.cancelMsg'), confirmLabel: t('ev.cancel'), danger: true })) await act(() => actions.eventCancel(ev))(); } }));
     } else if (ev.my === 'ok') btns.push(h('span', { class: 'pill', dataset: { st: 'ok' }, text: `✅ ${t('ev.approved')}` }));
     else if (ev.my === 'req') btns.push(h('span', { class: 'pill', dataset: { st: 'req' }, text: `⏳ ${t('ev.pending')}` }), h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'ev-leave' }, text: t('ev.withdraw'), onclick: act(() => actions.eventLeave(ev)) }));
     else btns.push(h('button', { class: 'btn btn-primary btn-sm', type: 'button', dataset: { act: 'ev-join' }, disabled: full, text: full ? t('ev.full') : t('ev.join'), onclick: act(() => actions.eventJoin(ev)) }));
+    if ((ev.my === 'host' || ev.my === 'ok') && ev.at > Date.now()) btns.push(h('button', { class: 'btn btn-plain btn-sm', type: 'button', dataset: { act: 'ev-share' }, text: `🧭 ${t('ev.share')}`, onclick: () => actions.tripStart({ place: ev.p, at: ev.at }) }));
+    if (ev.my === 'host') btns.push(h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'ev-rehost' }, text: `🔁 ${t('ev.rehost')}`, onclick: () => openForm(rehostDraft(ev)) }));
     const reqs = (ev.reqs || []).filter((r) => r.s === 'req');
     const reqBox = ev.my === 'host' && reqs.length ? h('div', { class: 'ev-reqs' }, h('strong', { class: 'small', text: t('ev.requests', { n: reqs.length }) }),
       reqs.map((r) => h('div', { class: 'ev-req', dataset: { uid: r.uid } },
@@ -54,18 +66,30 @@ export function mount(root) {
         h('strong', { class: 'ev-title', text: ev.t }),
         h('span', { class: 'muted small' }, `${ev.hn} `, ev.pv ? verifiedEl(true) : '', ` · ${ev.my === 'host' ? t('ev.mine') : t('ev.host')}`)),
         h('span', { class: 'pill', text: `👥 ${headcount(ev)}/${ev.cap}` })),
-      h('p', { class: 'ev-meta', text: `🕒 ${when(ev.at)} · 📍 ${ev.p}${topic ? ` · ${topic.icon} ${interestLabel(topic.id, topic.label)}` : ''}` }),
+      h('p', { class: 'ev-meta', text: `🕒 ${whenLabel(ev.at)} · 📍 ${ev.p}${dist == null ? '' : ` (${t('ev.dist', { d: formatDistance(dist) })})`}${topic ? ` · ${topic.icon} ${interestLabel(topic.id, topic.label)}` : ''}` }),
       ev.d ? h('p', { class: 'small', text: ev.d }) : '',
       h('div', { class: 'ev-actions' }, btns), reqBox);
   }
 
+  function paintFilters() {
+    const topics = topicsOf(data.list);
+    if (flt.topic && !topics.includes(flt.topic)) flt.topic = '';
+    const chip = (on, label, run, key) => h('button', { class: `chip${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on), dataset: { flt: key }, text: label, onclick: run });
+    filterBox.hidden = loading || !data.list.length;
+    filterBox.replaceChildren(
+      h('div', { class: 'ev-fl-row', role: 'group', 'aria-label': t('ev.period.all') }, ['all', 'today', 'week'].map((k) => chip(flt.period === k, t(`ev.period.${k}`), () => { flt.period = k; paint(); }, `p-${k}`))),
+      topics.length ? h('div', { class: 'ev-fl-row', role: 'group', 'aria-label': t('ev.filter.all') }, [chip(!flt.topic, t('ev.filter.all'), () => { flt.topic = ''; paint(); }, 't-all'), ...topics.map((id) => { const x = INTEREST_BY_ID[id]; return x ? chip(flt.topic === id, `${x.icon} ${interestLabel(x.id, x.label)}`, () => { flt.topic = id; paint(); }, `t-${id}`) : null; }).filter(Boolean)]) : '');
+  }
   function paint() {
     setText(info, loading ? t('common.loading') : data.noLoc ? t('ev.needLoc') : '');
-    listEl.replaceChildren(...(loading ? [] : data.list.length ? data.list.map(card) : [h('div', { class: 'empty', id: 'ev-empty', text: t('ev.empty') })]));
+    paintFilters();
+    const shown = filterEvents(data.list, flt);
+    const empty = data.list.length ? h('div', { class: 'empty', id: 'ev-nomatch' }, h('p', { text: t('ev.noMatch') }), h('button', { class: 'btn btn-soft btn-sm', type: 'button', text: t('ev.clearFilter'), onclick: () => { flt.period = 'all'; flt.topic = ''; paint(); } })) : h('div', { class: 'empty', id: 'ev-empty', text: t('ev.empty') });
+    listEl.replaceChildren(...(loading ? [] : shown.length ? shown.map(card) : [empty]));
   }
 
-  function openForm() {
-    const d0 = new Date(Date.now() + 3 * 3600000);
+  function openForm(pre = null) {
+    const d0 = new Date(pre ? Math.max(pre.at, Date.now() + 3600000) : Date.now() + 3 * 3600000);
     const f = {
       t: h('input', { class: 'input', type: 'text', maxlength: EVENTS.TITLE_MAX, placeholder: t('ev.f.title'), 'aria-label': t('ev.f.title'), dataset: { f: 't' } }),
       p: h('input', { class: 'input', type: 'text', maxlength: EVENTS.PLACE_MAX, placeholder: t('ev.f.place'), 'aria-label': t('ev.f.place'), dataset: { f: 'p' } }),
@@ -74,9 +98,11 @@ export function mount(root) {
       i: h('select', { class: 'select', 'aria-label': t('ev.f.topic'), dataset: { f: 'i' } }, h('option', { value: '', text: t('ev.f.noTopic') }), INTERESTS.map((x) => h('option', { value: x.id, text: `${x.icon} ${interestLabel(x.id, x.label)}` }))),
       d: h('textarea', { class: 'input', rows: 3, maxlength: EVENTS.DESC_MAX, placeholder: t('ev.f.desc'), 'aria-label': t('ev.f.desc'), dataset: { f: 'd' } }),
     };
-    f.cap.value = '6';
+    f.cap.value = String(pre?.cap || 6);
+    if (pre) { f.t.value = pre.t; f.p.value = pre.p; f.i.value = pre.i || ''; f.d.value = pre.d || ''; }
+    const tpl = h('div', { class: 'ev-tpl', role: 'group', 'aria-label': t('ev.tpl') }, h('small', { class: 'muted', text: t('ev.tpl') }), EVENT_TEMPLATES.map((x) => h('button', { class: 'chip', type: 'button', dataset: { tpl: x.id }, text: `${x.icon} ${t(`ev.tpl.${x.id}.t`)}`, onclick: () => { f.t.value = t(`ev.tpl.${x.id}.t`).slice(0, EVENTS.TITLE_MAX); f.d.value = t(`ev.tpl.${x.id}.d`).slice(0, EVENTS.DESC_MAX); f.i.value = x.topic; f.cap.value = String(x.cap); } })));
     const dlg = h('dialog', { class: 'sheet' }, h('div', { class: 'sheet-body' },
-      h('h3', { class: 'sheet-title', text: t('ev.new') }), f.t, f.p, f.at, f.cap, f.i, f.d,
+      h('h3', { class: 'sheet-title', text: t('ev.new') }), tpl, f.t, f.p, f.at, f.cap, f.i, f.d,
       h('p', { class: 'muted small', text: t('ev.f.note') }),
       h('div', { class: 'sheet-actions' },
         h('button', { class: 'btn btn-primary btn-block', type: 'button', dataset: { act: 'ev-submit' }, text: t('ev.f.submit'), onclick: async () => {

@@ -72,8 +72,7 @@ function bootMember() {
 
   const tabbar = $('#tabbar');
   const badge = $('#badge-inbox');
-  const badgeFriends = $('#badge-friends');
-  for (const k of ['dashboard', 'map', 'friends', 'nearby', 'inbox', 'profile']) {
+  for (const k of ['dashboard', 'map', 'nearby', 'inbox', 'profile']) {
     const key = { dashboard: 'tab.dashboard', map: 'tab.map', friends: 'tab.friends', nearby: 'tab.discover', inbox: 'tab.messages', profile: 'tab.profile' }[k];
     $(`#t-${k}`).textContent = t(key);
   }
@@ -134,10 +133,9 @@ function bootMember() {
   // 3) 상태 → 크롬(상단/하단) 반영
   function paintChrome(s) {
     tabbar.hidden = s.phase !== 'ready';
-    badge.hidden = s.waves.length === 0;
-    badge.textContent = s.waves.length > 9 ? '9+' : String(s.waves.length);
-    badgeFriends.hidden = s.friendRequests.length === 0;
-    badgeFriends.textContent = s.friendRequests.length > 9 ? '9+' : String(s.friendRequests.length);
+    const unread = s.waves.length + s.friendRequests.length; // v5.3.0: 친구 탭을 메시지 탭으로 합쳐 하단 탭을 5개로 줄였다
+    badge.hidden = unread === 0;
+    badge.textContent = unread > 9 ? '9+' : String(unread);
     netEl.dataset.state = s.online ? 'on' : 'off';
     netEl.title = s.online ? t('common.online') : t('common.offline');
     modeEl.hidden = s.backendKind !== 'demo';

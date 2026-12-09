@@ -1,0 +1,29 @@
+# 네이버 뉴스 캐시(newsCache)를 30분마다 갱신한다. Blaze(유료) 없이 GitHub 무료 실행기에서 동작.
+# 저장소 Settings → Secrets and variables → Actions 에 두 값을 등록해야 한다(코드/저장소에는 넣지 않는다):
+#   FIREBASE_SERVICE_ACCOUNT : 서비스 계정 JSON 파일 내용 전체
+#   FIREBASE_DATABASE_URL    : https://ppippi-b67b0-default-rtdb.asia-southeast1.firebasedatabase.app
+name: refresh-news
+on:
+  schedule: [{ cron: '*/30 * * * *' }]
+  workflow_dispatch: {}
+permissions: { contents: read }
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: 의존성 설치
+        working-directory: functions
+        run: npm install --no-audit --no-fund
+      - name: 뉴스 갱신
+        working-directory: functions
+        env:
+          FIREBASE_DATABASE_URL: ${{ secrets.FIREBASE_DATABASE_URL }}
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          umask 077
+          printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npm run refresh-news
+          rm -f "$RUNNER_TEMP/sa.json"

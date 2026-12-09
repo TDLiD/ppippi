@@ -21,7 +21,7 @@ test('refresh: 키로 네이버 호출 → newsCache 저장(키는 캐시에 넣
   const c = (await db.ref('newsCache/ID').get()).val(); assert.equal(c.list.length, 2); assert.equal(c.q, '인도네시아,인니,자카르타'); assert.ok(c.list.every((x) => /인도네시아|인니|자카르타/.test(x.t))); assert.ok(!JSON.stringify(c).includes('SECret123'));
 });
 test('refresh: 키 없음/오류/빈 결과는 캐시를 건드리지 않고, 최근 캐시는 재호출하지 않는다', async () => {
-  const db = mkDb({ newsCache: { ID: { t: 1e12 - 1000, list: [{ t: 'old' }] } } }); const calls = [];
+  const db = mkDb({ newsCache: { ID: { v: 2, t: 1e12 - 1000, list: [{ t: 'old' }] } } }); const calls = [];
   assert.deepEqual(await mk(db, { ok: true, json: async () => ({ items }) }, calls).refresh('ID', { minAgeMs: 60000 }), { ok: true, cached: true, n: 1 }); assert.equal(calls.length, 0);
   assert.equal((await mk(db, { ok: true, json: async () => ({ items }) }, calls).refresh('ID')).why, 'no-keys');
   const db2 = mkDb({ serverConfig: { naver: { clientId: 'IDabcdefgh', clientSecret: 'SECret123' } }, newsCache: { ID: { t: 1, list: [{ t: 'old' }] } } });
@@ -63,4 +63,12 @@ test('나라별 키워드: 인도네시아=인도네시아·인니·자카르타
   const db = mkDb({ serverConfig: { naver: { clientId: 'IDabcdefgh', clientSecret: 'SECret123' } } });
   const r = await createNews({ db, now: () => 1e12, fetchFn: async (u) => ({ ok: true, json: async () => ({ items: [{ title: '서울 날씨', originallink: 'https://a.test/1', pubDate: 'Tue, 08 Dec 2026 10:00:00 +0900' }, { title: '부산 소식', originallink: 'https://a.test/2' }, { title: '한국 경제', originallink: 'https://a.test/3', pubDate: 'Tue, 08 Dec 2026 11:00:00 +0900' }] }) }) }).refresh('KR');
   assert.equal(r.n, 2); const l = (await db.ref('newsCache/KR/list').get()).val(); assert.deepEqual(l.map((x) => x.t), ['한국 경제', '서울 날씨']); // 최신순, 무관한 제목 제외
+});
+
+test('옛 버전(필터 전) 캐시는 최근이어도 다시 만든다 · 새 캐시는 v=2', async () => {
+  const { NEWS_V } = require('../../functions/lib/news-core'); const ok = { ok: true, json: async () => ({ items }) }; const calls = [];
+  const db = mkDb({ serverConfig: { naver: { clientId: 'IDabcdefgh', clientSecret: 'SECret123' } }, newsCache: { ID: { t: 1e12 - 1000, list: [{ t: '무관한 제목' }] } } });
+  const r = await createNews({ db, now: () => 1e12, fetchFn: async (u) => { calls.push(u); return ok; } }).refresh('ID', { minAgeMs: 600000 });
+  assert.equal(r.cached, undefined); assert.ok(calls.length > 0); const c = (await db.ref('newsCache/ID').get()).val(); assert.equal(c.v, NEWS_V); assert.ok(c.list.every((x) => /인도네시아|인니|자카르타/.test(x.t)));
+  calls.length = 0; assert.equal((await createNews({ db, now: () => 1e12 + 1000, fetchFn: async () => ok }).refresh('ID', { minAgeMs: 600000 })).cached, true);
 });

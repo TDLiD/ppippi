@@ -23,6 +23,7 @@ const KW = require('./news-keywords');
 const keywordsOf = (cc) => (KW[cc] && KW[cc].length ? KW[cc] : [countryKo(cc)].filter(Boolean));
 const countryKo = (cc) => { try { return new Intl.DisplayNames(['ko'], { type: 'region' }).of(cc) || ''; } catch { return ''; } };
 
+const NEWS_V = 2; // 캐시 규칙 버전: 2 = 제목 키워드 필터 적용. 옛 버전(필터 없음) 캐시는 최근이어도 즉시 다시 만든다
 function createNews({ db, fetchFn = globalThis.fetch, now = () => Date.now(), log = () => {} }) {
   async function keys() {
     const v = (await db.ref('serverConfig/naver').get()).val() || {};
@@ -33,7 +34,7 @@ function createNews({ db, fetchFn = globalThis.fetch, now = () => Date.now(), lo
   async function refresh(cc, { minAgeMs = 0 } = {}) {
     if (!/^[A-Z]{2}$/.test(cc || '')) return { ok: false, why: 'bad-cc' };
     const cur = (await db.ref(`newsCache/${cc}`).get()).val();
-    if (cur && now() - (cur.t || 0) < minAgeMs) return { ok: true, cached: true, n: cur.list?.length || 0 };
+    if (cur && cur.v === NEWS_V && now() - (cur.t || 0) < minAgeMs) return { ok: true, cached: true, n: cur.list?.length || 0 };
     const k = await keys(); if (!k) return { ok: false, why: 'no-keys' };
     const kws = keywordsOf(cc); if (!kws.length) return { ok: false, why: 'no-name' };
     // 키워드(나라 이름·별칭·수도)마다 최신순 검색 → 제목에 키워드가 든 기사만 모아 중복 제거·최신순 정렬 → 10건
@@ -48,7 +49,7 @@ function createNews({ db, fetchFn = globalThis.fetch, now = () => Date.now(), lo
     if (!okAny) return { ok: false, why: 'network' };
     const list = parseNaver({ items }, 40, kws).sort((a, b) => b.p - a.p).slice(0, 10); if (!list.length) return { ok: false, why: 'empty' };
     const q = kws.join(',');
-    await db.ref(`newsCache/${cc}`).set({ t: now(), q, list });
+    await db.ref(`newsCache/${cc}`).set({ v: NEWS_V, t: now(), q, list });
     return { ok: true, n: list.length };
   }
   async function refreshAll(opts) {
@@ -58,4 +59,4 @@ function createNews({ db, fetchFn = globalThis.fetch, now = () => Date.now(), lo
   }
   return { refresh, refreshAll, keys };
 }
-module.exports = { createNews, parseNaver, clean, countryKo, keywordsOf };
+module.exports = { NEWS_V, createNews, parseNaver, clean, countryKo, keywordsOf };

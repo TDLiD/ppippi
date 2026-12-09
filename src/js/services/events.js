@@ -21,3 +21,49 @@ export const isLive = (ev, now = Date.now()) => Number(ev?.at) > now - EVENTS.GR
 /** 현재 인원(주최자 포함) */
 export const headcount = (ev) => 1 + Math.max(0, Math.min(EVENTS.CAP_MAX - 1, Number(ev?.m) || 0));
 export const isFull = (ev) => headcount(ev) >= Number(ev?.cap || EVENTS.CAP_MAX);
+
+// ───────── v5.3.0: 목록 탐색(기간·주제 필터) · 상대 시간 · 거리 · 템플릿 ─────────
+import { decodeCenter } from '../utils/geohash.js';
+import { haversine } from '../utils/geo.js';
+
+const DAY = 86400000;
+const startOfDay = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
+/** 'today' | 'tomorrow' | 'date' + 남은 시간(시간 단위, 6시간 이내 시작 전이면 soon). 지역 시간대 기준 */
+export function relWhen(at, now = Date.now()) {
+  const dayDiff = Math.round((startOfDay(at) - startOfDay(now)) / DAY);
+  const hoursLeft = (at - now) / 3600000;
+  const kind = dayDiff === 0 ? 'today' : dayDiff === 1 ? 'tomorrow' : 'date';
+  return { kind, soon: hoursLeft > 0 && hoursLeft <= 6 ? Math.max(1, Math.round(hoursLeft)) : 0, started: hoursLeft <= 0 };
+}
+/** period: 'all' | 'today' | 'week'(오늘 포함 7일 이내) */
+export function matchPeriod(ev, period, now = Date.now()) {
+  if (period === 'today') return startOfDay(ev.at) === startOfDay(now);
+  if (period === 'week') return ev.at < startOfDay(now) + 7 * DAY;
+  return true;
+}
+export function filterEvents(list, { period = 'all', topic = '' } = {}, now = Date.now()) {
+  return (list || []).filter((e) => matchPeriod(e, period, now) && (!topic || e.i === topic));
+}
+/** 모임 격자(약 1km) 중심까지의 거리(m). 내 좌표나 격자가 없으면 null — 정확한 위치가 아니라 '대략'임을 화면에서 "약"으로 표시한다 */
+export function eventDistance(ev, me) {
+  if (!ev?.g || !me || !Number.isFinite(me.lat) || !Number.isFinite(me.lng)) return null;
+  try { const c = decodeCenter(String(ev.g)); return Math.round(haversine(me.lat, me.lng, c.lat, c.lng)); } catch { return null; }
+}
+/** 주제 칩에 쓸 주제 목록(실제로 모임이 있는 주제만, 많은 순) */
+export function topicsOf(list) {
+  const n = new Map();
+  for (const e of list || []) if (e.i) n.set(e.i, (n.get(e.i) || 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+}
+/** 모임 만들기 템플릿: 주제 + 정원 + (제목·설명은 i18n 키 ev.tpl.<id>.t / .d). 부담 없는 일회성 모임을 빨리 열도록 */
+export const EVENT_TEMPLATES = [
+  { id: 'walk', icon: '🥾', topic: 'hike', cap: 6 },
+  { id: 'meal', icon: '🍜', topic: 'food', cap: 4 },
+  { id: 'expo', icon: '🎨', topic: 'art', cap: 4 },
+  { id: 'sport', icon: '🏋️', topic: 'gym', cap: 6 },
+  { id: 'cafe', icon: '☕', topic: 'cafe', cap: 4 },
+];
+/** 같은 모임을 N일 뒤로 다시 열기 위한 폼 초안 */
+export function rehostDraft(ev, days = 7) {
+  return { t: ev.t, p: ev.p, at: Number(ev.at) + days * DAY, cap: ev.cap, i: ev.i || '', d: ev.d || '' };
+}

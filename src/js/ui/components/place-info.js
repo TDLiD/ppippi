@@ -3,6 +3,7 @@
 import { h, setText } from '../../utils/dom.js';
 import { t, getLang } from '../../i18n/index.js';
 import { actions } from '../../core/actions.js';
+import { NEWS_KEYWORDS } from '../../config/news-keywords.js';
 import { fetchGeo, fetchWeather, fetchAir, fetchRates, fetchNews, wmoInfo, aqiLevel, CC_CUR, LANG_CUR, fxPairs, fxRate, pickUnit, localTime, countryName } from '../../services/placeinfo.js';
 
 const nf2 = (v) => new Intl.NumberFormat(getLang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
@@ -56,20 +57,19 @@ export function createPlaceInfo() {
   function loadNews(g, force) {
     const my = seq; const abroadKo = lang === 'ko' && g.cc && g.cc !== 'KR';
     if (!newsMode) newsMode = abroadKo ? 'ko' : 'local'; // 한국어 화면 + 해외: 네이버(한국어) 뉴스를 먼저
-    const fail = () => { if (!dead && my === seq) news.replaceChildren(...sect(`📰 ${t('pl.news')}`, newsTabs(g), msg(t('pl.unavail')))); };
-    if (newsMode === 'ko' && naver) { // 서버(Cloud Function)가 30분마다 채우는 네이버 뉴스 캐시 — 최대 10건
-      paintNews(g, { scope: 'naver', list: naver.list.map((x) => ({ title: x.t, url: x.u, domain: [x.s, x.p ? ago(x.p) : ''].filter(Boolean).join(' · ') })) }); return;
-    }
+    const showNaver = () => paintNews(g, { scope: 'naver', list: [...naver.list].sort((a, b) => (b.p || 0) - (a.p || 0)).map((x) => ({ title: x.t, url: x.u, src: x.s || '', at: x.p || 0 })) });
+    const fail = () => { if (dead || my !== seq) return; if (naver) { showNaver(); return; } news.replaceChildren(...sect(`📰 ${t('pl.news')}`, newsTabs(g), msg(t(newsMode === 'ko' ? 'pl.newsEmpty' : 'pl.unavail')))); };
+    if (newsMode === 'ko' && naver) { showNaver(); return; } // 서버가 채운 네이버 뉴스 캐시 — 최신순, 최대 10건
     fetchNews(g, force, newsMode).then((n) => { if (!dead && my === seq) paintNews(g, n); }).catch(fail);
   }
-  const ago = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`; };
+  const stamp = (ms) => { const d = new Date(ms); const z = (n) => String(n).padStart(2, '0'); return `${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; }; // 발행 시각(기기 시간대)
   const newsTabs = (g) => (lang === 'ko' && g.cc && g.cc !== 'KR'
     ? h('div', { class: 'pl-tabs', role: 'tablist' }, [['local', 'pl.tabLocal'], ['ko', 'pl.tabKo']].map(([m, k]) => h('button', { class: `pl-tab${newsMode === m ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(newsMode === m), text: t(k), onclick: () => { if (newsMode !== m) { newsMode = m; loadNews(g, false); } } })))
     : '');
   function paintNews(geo, n) {
     const place = n.scope === 'city' ? geo.city : countryName(geo.cc, lang);
     news.replaceChildren(...sect(`📰 ${t('pl.news')}`, newsTabs(geo), h('small', { class: 'muted', text: n.scope === 'naver' ? t('pl.newsNaver', { place: countryName(geo.cc, lang), n: n.list.length }) : n.scope === 'ko' ? t('pl.newsKo', { place }) : `${t(n.scope === 'city' ? 'pl.newsCity' : 'pl.newsCountry', { place })} · ${t('pl.newsLang')}` }),
-      h('ul', { class: `pl-news-list${n.list.length > 5 ? ' long' : ''}` }, n.list.map((x) => h('li', {}, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer nofollow', text: x.title }), h('small', { class: 'muted', text: x.domain }))))));
+      h('ul', { class: `pl-news-list${n.list.length > 5 ? ' long' : ''}` }, n.list.map((x) => h('li', {}, h('div', { class: 'pl-news-row' }, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer nofollow', text: x.title }), x.at ? h('time', { class: 'pl-news-at muted', datetime: new Date(x.at).toISOString(), text: stamp(x.at) }) : ''), h('small', { class: 'muted', text: x.src || x.domain || '' }))))));
   }
   const tickClock = () => { const s = tz ? localTime(tz, lang) : ''; setText(clock, s ? `🕒 ${s}` : ''); };
 
@@ -80,7 +80,10 @@ export function createPlaceInfo() {
     geoP.then((g) => { if (!live()) return; where.textContent = [g.city, countryName(g.cc, lang)].filter(Boolean).join(' · ');
       const pd = Promise.resolve(actions.placeData?.(g.cc, `${CC_CUR[g.cc] || 'XXX'}_${LANG_CUR[lang] || 'USD'}`)).catch(() => null).then((x) => x || {}); // 네이버 뉴스 캐시·매매기준율(RTDB). 실패/없음이면 공개 API 로 대체
       fxP.then((r) => pd.then((p) => { if (live()) paintFx(g.cc, r.rates, r.asOf, p.fx); })).catch(() => {});
-      pd.then((p) => { naver = p.news && Array.isArray(p.news.list) && p.news.list.length ? p.news : null; if (live()) loadNews(g, force); });
+      pd.then((p) => { // 표시 직전에 한 번 더 거른다: 제목에 나라 이름·별칭·수도가 없는 기사는 (예전 캐시에 섞여 있어도) 보이지 않는다
+        const kw = (NEWS_KEYWORDS[g.cc] || [countryName(g.cc, 'ko')]).map((w) => w.toLowerCase());
+        const ok = Array.isArray(p.news?.list) ? p.news.list.filter((x) => { const tt = String(x?.t || '').toLowerCase(); return tt && kw.some((w) => tt.includes(w)); }) : [];
+        naver = ok.length ? { ...p.news, list: ok } : null; if (live()) loadNews(g, force); });
     }).catch(() => { if (live()) where.textContent = ''; });
     try { const [w, a] = await Promise.all([wxP, airP]); if (!live()) return; tz = w.tz; paintWx(w, a); tickClock(); } catch { if (live()) wx.replaceChildren(failed()); }
   }

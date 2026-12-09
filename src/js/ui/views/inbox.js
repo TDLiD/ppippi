@@ -24,7 +24,7 @@ export function mount(root) {
   root.append(
     h('section', { class: 'page page-inbox' },
       pageHero('inbox'),
-      h('div', { class: 'toolbar' }, h('div', { class: 'segmented', role: 'tablist' }, tabWaves, tabChats)),
+      h('div', { class: 'toolbar' }, h('div', { class: 'segmented', role: 'tablist' }, tabWaves, tabChats), h('a', { class: 'btn btn-soft btn-sm', id: 'inbox-friends', href: '#/friends', text: `👥 ${t('inbox.friends')}` })),
       waveList, waveEmpty, chatList, chatEmpty,
     ),
   );

@@ -12,7 +12,7 @@
   --surface: #ffffff;
   --surface-2: #f4eeea;
   --text: #1b1e2b;
-  --muted: #666c7e;
+  --muted: #596077; /* v5.3.0: 연한 보라 타일 위에서 4.43:1 이었던 보조 문구를 5.28:1 이상으로 */
   --line: #ebe1db;
   --glass: rgb(255 255 255 / 74%);
   --glass-line: rgb(255 255 255 / 70%);

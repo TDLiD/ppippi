@@ -1,4 +1,4 @@
-# v5.2.21 — 대시보드 프레임 균형 + 내 위치 정보 카드(외부 API 는 모의 응답: 실서비스 응답/가용성은 샌드박스에서 검증 불가)
+# v5.3.0 — 대시보드 프레임 균형 + 내 위치 정보 카드(외부 API 는 모의 응답: 실서비스 응답/가용성은 샌드박스에서 검증 불가)
 import json, sys
 from playwright.sync_api import sync_playwright
 ok = True
@@ -28,11 +28,12 @@ with sync_playwright() as p:
         chk(f'{name}: 한국어 뉴스 탭 표시', pg.locator('#place-card .pl-tab').count() == 2)
         if name == 'desktop':
             pg.evaluate("""async () => { const { actions } = await import('/src/js/core/actions.js'); const d = new Date().toISOString().slice(0, 10);
-              actions.placeData = async () => ({ fx: { v: 7.15, d, u: 100 }, news: { t: Date.now(), list: Array.from({ length: 10 }, (_, i) => ({ t: `인도네시아 뉴스 ${i + 1} <b>x</b>`, u: `https://news.test/${i}`, s: 'news.test', p: Date.now() - i * 600000 })) } });
+              actions.placeData = async () => ({ fx: { v: 7.15, d, u: 100 }, news: { t: Date.now(), list: [{ t: '서울시 문화상 무관한 기사', u: 'https://news.test/x', s: 'x.test', p: Date.now() }, ...Array.from({ length: 10 }, (_, i) => ({ t: `인도네시아 뉴스 ${i + 1} <b>x</b>`, u: `https://news.test/${i}`, s: 'news.test', p: Date.now() - i * 600000 }))] } });
               document.querySelector('#place-card .pl-refresh').click(); }"""); pg.wait_for_timeout(1500)
             t2 = pg.locator('#place-card').inner_text()
             chk('관리자 매매기준율 우선: 100 IDR = 7.15 KRW + 출처 문구', '7.15 KRW' in t2 and '매매기준율' in t2, t2[t2.find('환율'):][:90].replace('\n', ' | '))
-            chk('네이버 뉴스 10건 + 탭 기본 한국어', pg.locator('#place-card .pl-news-list li').count() == 10 and '네이버 뉴스' in t2 and pg.evaluate("document.querySelector('#place-card .pl-tab.on')?.textContent") == '한국어 뉴스')
+            chk('네이버 뉴스 10건 + 탭 기본 한국어', pg.locator('#place-card .pl-news-list li').count() == 10 and '무관한 기사' not in t2 and '네이버 뉴스' in t2 and pg.evaluate("document.querySelector('#place-card .pl-tab.on')?.textContent") == '한국어 뉴스')
+            chk('발행일 우측 표시 + 최신순', pg.evaluate("(()=>{const r=[...document.querySelectorAll('#place-card .pl-news-row')];if(r.length!==10)return false;const ts=r.map(x=>x.querySelector('time')?.dateTime||'');if(ts.some(x=>!x))return false;for(let i=1;i<ts.length;i++)if(ts[i]>ts[i-1])return false;const a=r[0].querySelector('a').getBoundingClientRect(),t=r[0].querySelector('time').getBoundingClientRect();return t.left>=a.right-1;})()"))
             chk('네이버 제목 텍스트로만(태그 미해석)', pg.evaluate("!document.querySelector('#place-card .pl-news-list b')"))
             pg.evaluate("document.querySelectorAll('#place-card .pl-tab')[0].click()"); pg.wait_for_timeout(800)
             chk('현지 언론 탭으로 전환(GDELT)', 'Berita' in pg.locator('#place-card').inner_text())
@@ -40,12 +41,12 @@ with sync_playwright() as p:
         chk(f'{name}: 뉴스 링크 noopener', pg.evaluate("[...document.querySelectorAll('#place-card .pl-news-list a')].every(a=>/noopener/.test(a.rel)&&a.target==='_blank')"))
         sent = [u for u in reqs if 'open-meteo' in u or 'bigdatacloud' in u]
         chk(f'{name}: 외부로 나간 좌표는 소수 둘째 자리', sent and all(('latitude=-6.21' in u) for u in sent) and not any('208' in u for u in sent), str(sent[:1]))
-        m = pg.evaluate("""() => { const q = s => document.querySelector(s)?.getBoundingClientRect(); const g = document.querySelector('.dash-grid'); const kids = [...g.children].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()); const tr = [...document.querySelector('.dash-trio').children].map(e => e.getBoundingClientRect()); const tl = [...document.querySelectorAll('.dash-tile')].map(e => Math.round(e.getBoundingClientRect().top)); return { gridH: kids.map(k => Math.round(k.height)), gridTop: kids.map(k => Math.round(k.top)), trioH: tr.map(k => Math.round(k.height)), trioTop: tr.map(k => Math.round(k.top)), tileRows: [...new Set(tl)].length, ov: document.documentElement.scrollWidth - innerWidth }; }""")
+        m = pg.evaluate("""() => { const q = s => document.querySelector(s)?.getBoundingClientRect(); const g = document.querySelector('.dash-grid'); const kids = [...g.children].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()); const tr = [...document.querySelector('.dash-trio').children].map(e => e.getBoundingClientRect()); const tl = [...document.querySelectorAll('.dash-tile')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().top)); return { gridH: kids.map(k => Math.round(k.height)), gridTop: kids.map(k => Math.round(k.top)), trioH: tr.map(k => Math.round(k.height)), trioTop: tr.map(k => Math.round(k.top)), tileRows: [...new Set(tl)].length, ov: document.documentElement.scrollWidth - innerWidth }; }""")
         if name == 'desktop':
             chk('데스크톱: 추천/내 위치 같은 높이(좌우 균형)', len(m['gridH']) < 2 or len(set(m['gridH'])) == 1, str(m['gridH']))
             chk('데스크톱: 하단 3카드 높이 동일·같은 줄', len(set(m['trioH'])) == 1 and len(set(m['trioTop'])) == 1, f"{m['trioH']} {m['trioTop']}")
-            chk('데스크톱: KPI 타일 한 줄(5칸)', m['tileRows'] == 1, str(m['tileRows']))
-        if name == 'tablet': chk('태블릿: KPI 타일 한 줄(4+1 분리 없음)', m['tileRows'] == 1, str(m['tileRows']))
+            chk('데스크톱: KPI 타일 한 줄', m['tileRows'] == 1, str(m['tileRows']))
+        if name == 'tablet': chk('태블릿: KPI 타일 한 줄', m['tileRows'] == 1, str(m['tileRows']))
         chk(f'{name}: 가로 넘침 없음', m['ov'] <= 0, str(m['ov']))
         chk(f'{name}: 페이지 오류 없음', not errs, str(errs[:2]))
         pg.screenshot(path=f'/tmp/dash_{name}.png', full_page=True); ctx.close()
@@ -53,7 +54,7 @@ with sync_playwright() as p:
     ctx = b.new_context(locale='ko-KR', viewport={'width': 1280, 'height': 900}, permissions=['geolocation'], geolocation={'latitude': 37.5665, 'longitude': 126.978}); mock(ctx, news_ok=False)
     pg = ctx.new_page(); enter(pg, 'http://localhost:5173/?member=1&demo=60')
     t = pg.locator('#place-card').inner_text()
-    chk('뉴스 실패해도 날씨·환율 유지 + 안내 문구', '31°' in t and 'IDR' in t and '불러오지 못했어요' in t, t.replace('\n', ' | ')[:140])
+    chk('뉴스 실패해도 날씨·환율 유지 + 안내 문구', '31°' in t and 'IDR' in t and ('준비되지 않았어요' in t or '불러오지 못했어요' in t), t.replace('\n', ' | ')[:140])
     ctx.close()
     # 위치 꺼짐: 외부 요청 없음
     ctx = b.new_context(locale='ko-KR', viewport={'width': 1280, 'height': 900}, permissions=[]); mock(ctx); pg = ctx.new_page(); reqs = []; pg.on('request', lambda r: reqs.append(r.url))

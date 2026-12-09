@@ -9,6 +9,9 @@ import { confirmSheet } from '../sheet.js';
 import { t, LANGS, getLang, setLang } from '../../i18n/index.js';
 import { load, save } from '../../utils/storage.js';
 import { pageHero } from '../components/page-hero.js';
+import { openQuiz } from '../components/quiz-sheet.js';
+import { toast } from '../toast.js';
+import { parseM } from '../../services/plan.js';
 import { PHONE } from '../../config/constants.js';
 import { installState, promptInstall, onInstallChange, notifyState, enableNotifications, disableNotifications, showLocalNotification } from '../../services/install.js';
 
@@ -48,9 +51,19 @@ export function mount(root) {
   toggle.checked = s.visible;
   toggle.addEventListener('change', () => actions.setVisible(toggle.checked));
   const visHint = h('small', { class: 'muted' });
+  // v5.3.0: 위치 공개 범위 한 화면 — 근처 공개 · 유령 모드 · 친구 공유 상태
+  const ghostSw = h('input', { type: 'checkbox', class: 'switch', id: 'scope-ghost', role: 'switch' });
+  ghostSw.addEventListener('change', () => actions.setGhost(ghostSw.checked, 3600000));
+  const ghostHint = h('small', { class: 'muted' }); const friendsHint = h('small', { class: 'muted' });
+  const paintScope = () => {
+    const st = store.get(); const g = st.share.m === 'ghost';
+    ghostSw.checked = g; setText(ghostHint, g ? t('scope.ghostOn') : t('scope.ghostOff'));
+    setText(friendsHint, `${st.share.m === 'on' ? t('scope.friendsOn') : t('scope.friendsOff')} · `);
+  };
   const paintVis = () => setText(visHint, store.get().visible ? t('prof.visOn') : t('prof.visOff'));
   paintVis();
   const unsub = store.subscribe(['visible'], paintVis);
+  paintScope(); const unsubScope = store.subscribe(['share', 'ghostUntil'], paintScope);
 
   const langSel = h('select', { class: 'select', id: 'lang-select', 'aria-label': t('settings.language') },
     LANGS.map((l) => h('option', { value: l.code, text: l.label })));
@@ -114,6 +127,7 @@ export function mount(root) {
       pageHero('profile'),
       h('div', { class: 'panel' },
         h('h2', { text: t('prof.myProfile') }),
+        h('button', { class: 'btn btn-soft btn-block', type: 'button', id: 'quiz-open', text: t('quiz.open'), onclick: () => startQuiz() }),
         createProfileForm({ initial: s.profile ?? {}, submitLabel: t('common.save'), onSubmit: (p) => actions.saveProfile(p) }),
       ),
       h('div', { class: 'panel', id: 'phone-panel' },
@@ -132,8 +146,10 @@ export function mount(root) {
         appState, installBtn, notifyBtn, notifyMsg, testBtn,
         h('p', { class: 'muted small', text: t('app.notifyNote') })),
       h('div', { class: 'panel' },
-        h('h2', { text: t('prof.privacy') }),
-        h('label', { class: 'switch-row', for: 'vis' }, h('div', null, h('strong', { text: t('prof.showLoc') }), visHint), toggle),
+        h('h2', { text: `🔒 ${t('scope.title')}` }),
+        h('label', { class: 'switch-row', for: 'vis' }, h('div', null, h('strong', { text: t('scope.near') }), visHint), toggle),
+        h('label', { class: 'switch-row', for: 'scope-ghost' }, h('div', null, h('strong', { text: `🕶️ ${t('scope.ghost')}` }), ghostHint), ghostSw),
+        h('div', { class: 'switch-row', id: 'scope-friends' }, h('div', null, h('strong', { text: `🔗 ${t('scope.friends')}` }), h('div', null, friendsHint, h('a', { href: '#/friends', text: t('scope.friendsGo') })))),
         h('p', { class: 'muted small', text: t('prof.privacyNote') }),
       ),
       h('div', { class: 'panel' },
@@ -156,5 +172,16 @@ export function mount(root) {
     ),
   );
 
-  return { unmount() { unsub(); unsubPhone(); unsubApp(); unsubAdm(); } };
+  function startQuiz() {
+    if (/[?&]quiz=1\b/.test(location.hash)) history.replaceState(null, '', `${location.pathname}${location.search}#/profile`); // 새로고침·다시 그리기에서 퀴즈가 또 열리지 않게
+    openQuiz({ onApply: async (m) => {
+      const cur = store.get().profile || {};
+      const ok = await actions.saveProfile({ ...cur, m });
+      if (ok) { toast(t('quiz.applied'), 'ok'); dispatchEvent(new HashChangeEvent('hashchange')); } // 프로필 폼을 새 값으로 다시 그린다
+      return ok;
+    } });
+  }
+  if (/[?&]quiz=1\b/.test(location.hash)) setTimeout(startQuiz, 0);
+
+  return { unmount() { unsubScope(); unsub(); unsubPhone(); unsubApp(); unsubAdm(); } };
 }

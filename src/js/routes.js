@@ -4,7 +4,7 @@
 export const routes = [
   { path: '/welcome', public: true, load: () => import('./ui/views/welcome.js') },
   { path: '/dashboard', tab: 'dashboard', load: () => import('./ui/views/dashboard.js') },
-  { path: '/friends', tab: 'friends', load: () => import('./ui/views/friends.js') },
+  { path: '/friends', tab: 'inbox', load: () => import('./ui/views/friends.js') },
   { path: '/nearby', tab: 'nearby', load: () => import('./ui/views/nearby.js') },
   { path: '/map', tab: 'map', load: () => import('./ui/views/map.js') },
   { path: '/inbox', tab: 'inbox', load: () => import('./ui/views/inbox.js') },

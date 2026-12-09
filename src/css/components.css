@@ -44,7 +44,7 @@
 .row-actions { display: flex; gap: 6px; }
 
 /* ── 툴바/세그먼트/칩 ── */
-.toolbar { display: flex; }
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .toolbar .segmented { flex: 1 1 200px; width: auto; }
 .segmented { display: flex; gap: 4px; padding: 4px; background: var(--surface-2); border-radius: 12px; width: 100%; }
 .seg { flex: 1; border: 0; background: transparent; border-radius: 9px; padding: 7px 4px; font-weight: 700; font-size: 13px; color: var(--muted); }
 .seg[aria-checked='true'], .seg[aria-selected='true'] { background: var(--surface); color: var(--brand); box-shadow: var(--shadow); }
