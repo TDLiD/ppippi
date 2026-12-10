@@ -25,3 +25,10 @@
 .site-footer .sf-copy { font-variant-numeric: tabular-nums; opacity: 0.9; }
 .site-footer-admin { margin-top: 24px; }
 .ax-login .site-footer { position: relative; z-index: 1; border-top: 0; margin-top: 8px; }
+
+/* v5.8.1 푸터는 화면이 짧을 때도 항상 맨 아래: 뷰를 세로 flex 로 두고 푸터를 auto 여백으로 밀어 내린다(PC·태블릿·모바일 공통).
+   내용이 길면 평소처럼 내용 끝에 붙고, 짧으면 스크롤 영역 바닥(탭바 바로 위)에 붙는다. */
+.view { display: flex; flex-direction: column; }
+.view > * { flex-shrink: 0; }
+.view > .site-footer { margin-top: auto; }
+.view > :nth-last-child(2):not(.site-footer) { margin-bottom: 28px; } /* 내용이 길 때 푸터와의 최소 간격 */

@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "테스터"); p.click("[data-gd=m]")
     check("프로필 폼: 내 국가 자동 감지(Asia/Seoul → KR)", p.input_value("#pf-country") == "KR")
     p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible")
-    check("버전 v5.8.0 (version.js)", p.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "5.8.0")
+    check("버전 v5.8.1 (version.js)", p.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "5.8.1")
     check("내 국가가 프로필에 저장됨", p.evaluate(f"{S}.profile.cc") == "KR")
     # 국가별 접속자 (위치 없이)
     p.click("#tabbar a[data-tab=nearby]"); p.wait_for_selector("[data-scope=country]")

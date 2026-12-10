@@ -32,7 +32,7 @@ def run():
         p.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errs.append(f"console: {m.text}"))
         p.goto(BASE + "?member=1&demo=10#/friends")
         p.wait_for_selector("#share-card", timeout=8000)
-        check("버전 v5.8.0 (version.js)", p.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "5.8.0")
+        check("버전 v5.8.1 (version.js)", p.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "5.8.1")
         check("탭 5개(v5.6.12: 친구는 메시지 탭에 합침)", p.locator("#tabbar a").count() == 5)
         p.wait_for_function("window.__ppippi.store.get().me && window.__ppippi.store.get().me.source==='gps'", timeout=8000)
 
