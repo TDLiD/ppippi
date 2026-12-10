@@ -6,7 +6,7 @@ const SDK_CACHE = 'sdk-firebase'; // 'ppippi-' 접두가 아니라 앱 버전이
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'assets/icons/icon.svg'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).then(() => c.put('__installed', new Response(String(Date.now()))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -20,10 +20,13 @@ self.addEventListener('activate', (e) => {
 //  · 이미지/아이콘(assets/): 캐시 우선(바뀔 일이 드묾) + 뒤에서 갱신
 //  · 페이지/JS/CSS: 네트워크 우선이되 일정 시간(느린 망) 안에 못 받으면 캐시로 즉시 표시 → 재방문이 느려지지 않음
 //    (버전이 바뀌면 캐시 이름이 달라 옛 파일이 섞이지 않는다)
+let installedAt = null; // 이 버전이 설치된 시각 — 워커가 재시작돼도 유지되도록 캐시에 기록한다
+const readInstalled = async () => { if (installedAt === null) { try { const r = await (await caches.open(CACHE)).match('__installed'); installedAt = r ? Number(await r.text()) || 0 : 0; } catch { installedAt = 0; } } return installedAt; };
+const FRESH_MS = 20 * 60 * 1000;
 const NET_TIMEOUT = { navigate: 3000, code: 4500 };
-const fromNet = (req, ms) => new Promise((resolve, reject) => {
+const fromNet = (req, ms, init) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error('timeout')), ms);
-  fetch(req).then((res) => { clearTimeout(timer); resolve(res); }, (e) => { clearTimeout(timer); reject(e); });
+  fetch(req, init).then((res) => { clearTimeout(timer); resolve(res); }, (e) => { clearTimeout(timer); reject(e); });
 });
 const store = (req, res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; };
 
@@ -48,15 +51,18 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   const ms = req.mode === 'navigate' ? NET_TIMEOUT.navigate : NET_TIMEOUT.code;
-  e.respondWith(
-    fromNet(req, ms)
+  // v5.9.5: 배포 직후엔 브라우저 HTTP 캐시(GitHub Pages max-age=600)가 옛 모듈을 최대 10분 내줘서 '새 main.js + 옛 화면 파일'이 섞인다.
+  // → 페이지(index.html)는 항상, JS/CSS 는 이 서비스 워커 버전이 설치된 뒤 20분 동안 서버에 재확인(변경 없으면 304 로 가볍게)한다.
+  e.respondWith((async () => {
+    const fresh = req.mode === 'navigate' || Date.now() - (await readInstalled()) < FRESH_MS;
+    return fromNet(req, ms, fresh ? { cache: 'no-cache' } : undefined)
       .then((res) => store(req, res))
       .catch(async () => {
         const hit = (await caches.match(req)) || (req.mode === 'navigate' ? await caches.match('index.html') : null);
         if (hit) { fetch(req).then((res) => store(req, res)).catch(() => {}); return hit; } // 캐시로 먼저 보여 주고 뒤에서 갱신
         return fetch(req).catch(() => Response.error());
-      }),
-  );
+      });
+  })());
 });
 
 // v3.15.0: 푸시(FCM 등) 수신 + 알림 클릭 시 앱 열기/이동

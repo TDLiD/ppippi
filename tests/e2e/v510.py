@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     p.wait_for_selector('.page-dash .dash-hero', timeout=8000); p.wait_for_timeout(1500)
     check('로그인 후 첫 화면 = 대시보드', '#/dashboard' in p.url, p.url)
     tabs = p.eval_on_selector_all('#tabbar a', 'els=>els.map(e=>e.dataset.tab)')
-    check('탭 순서: 대시보드가 지도 위(앞)', tabs[:2] == ['dashboard', 'map'] and len(tabs) == 5, str(tabs))
+    check('탭 순서: 대시보드가 지도 위(앞)', tabs[:2] == ['dashboard', 'map'] and len(tabs) == 6, str(tabs))
     check('대시보드 탭 활성 표시', p.get_attribute('#tabbar a[data-tab=dashboard]', 'aria-current') == 'page')
     check('탭 라벨 번역', p.inner_text('#t-dashboard') == '대시보드', p.inner_text('#t-dashboard'))
     check('인사말에 이름', '테스터' in p.inner_text('.dh-title'), p.inner_text('.dh-title'))

@@ -15,7 +15,7 @@ with sync_playwright() as p:
         enter(pg, 'http://localhost:5173/?member=1&demo=60')
         # 하단 탭 5개
         tabs = pg.evaluate("[...document.querySelectorAll('#tabbar a[data-tab]')].map(a=>a.dataset.tab)")
-        chk(f'{name}: 하단 탭 5개(친구 탭 합침)', tabs == ['dashboard', 'map', 'nearby', 'inbox', 'profile'], tabs)
+        chk(f'{name}: 하단 탭 6개(모임 탭 추가)', tabs == ['dashboard', 'map', 'nearby', 'events', 'inbox', 'profile'], tabs)
         # 지금 할 일
         n = pg.locator('#dash-todo .dtd-row').count()
         chk(f'{name}: 지금 할 일 1~3개', 1 <= n <= 3, n)

@@ -1400,4 +1400,12 @@ export const ko = {
   "hub.d.nearby": "오늘의 추천 · 모임 · 국가별",
   "hub.d.inbox": "인사 · 대화 · 친구",
   "hub.d.profile": "프로필 · 안전 · 설정",
+  "tab.events": "모임",
+  "wel.liveTitle": "지금 접속 중",
+  "wel.liveCount": "{n}명",
+  "wel.liveNear": "내 주변 {n}명",
+  "wel.liveNearOff": "위치를 켜면 내 주변 인원이 보여요",
+  "wel.liveEmpty": "지금은 다른 접속자가 없어요",
+  "wel.liveMore": "접속자 더 보기",
+  "wel.liveErr": "접속자 정보를 불러오지 못했어요",
 };

@@ -42,3 +42,10 @@ test('v5.9.2: 연결이 끊겼다 다시 붙으면(서버가 내 노드를 지�
   assert.equal(loc.length, 2, '재연결 즉시 위치 재게시'); assert.equal(on.length, 2, '재연결 즉시 접속 재게시');
   p.stop(); assert.equal(fire, null, 'stop 에서 해제');
 });
+
+test('v5.9.5: 서비스 워커 — 새 버전 설치 직후엔 HTTP 캐시를 우회해 재확인(옛 모듈 섞임 방지), 설치 시각은 캐시에 보관', () => {
+  const sw = readFileSync(new URL('../../sw.js', import.meta.url), 'utf8');
+  assert.ok(sw.includes("c.put('__installed'"), '설치 시각 기록');
+  assert.ok(sw.includes("{ cache: 'no-cache' }") && sw.includes('FRESH_MS'), '신선 구간 재확인');
+  assert.ok(sw.includes("req.mode === 'navigate' || Date.now()"), '페이지는 항상 재확인');
+});

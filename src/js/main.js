@@ -74,8 +74,8 @@ function bootMember() {
 
   const tabbar = $('#tabbar');
   const badge = $('#badge-inbox');
-  for (const k of ['dashboard', 'map', 'nearby', 'inbox', 'profile']) {
-    const key = { dashboard: 'tab.dashboard', map: 'tab.map', friends: 'tab.friends', nearby: 'tab.discover', inbox: 'tab.messages', profile: 'tab.profile' }[k];
+  for (const k of ['dashboard', 'map', 'nearby', 'events', 'inbox', 'profile']) {
+    const key = { dashboard: 'tab.dashboard', map: 'tab.map', friends: 'tab.friends', nearby: 'tab.discover', events: 'tab.events', inbox: 'tab.messages', profile: 'tab.profile' }[k];
     $(`#t-${k}`).textContent = t(key);
   }
   // index.html 고정 문구도 선택 언어로
@@ -247,7 +247,8 @@ function bootMember() {
 
   // PWA: 서비스 워커 등록(https 또는 localhost 에서만 동작). 버전이 바뀌면 새 캐시로 교체된다.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    addEventListener('load', () => navigator.serviceWorker.register(`sw.js?v=${encodeURIComponent(VERSION)}`).catch((e) => console.warn('[sw] register failed', e)));
+    const regSw = () => navigator.serviceWorker.register(`sw.js?v=${encodeURIComponent(VERSION)}`).catch((e) => console.warn('[sw] register failed', e));
+    if (document.readyState === 'complete') regSw(); else addEventListener('load', regSw); // load 가 이미 지났어도 등록되게(모듈이 늦게 실행되는 경우)
   }
 }
 if (isAdminHash()) import('./ui/admin/boot.js').then((m) => m.bootAdmin()).catch((e) => { console.error('[admin] boot failed', e); document.body.textContent = 'Admin failed to load.'; });

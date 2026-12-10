@@ -1400,4 +1400,12 @@ export const ja = {
   "hub.d.nearby": "おすすめ・集まり・国別",
   "hub.d.inbox": "あいさつ・チャット・友だち",
   "hub.d.profile": "プロフィール・安全・設定",
+  "tab.events": "集まり",
+  "wel.liveTitle": "いまオンライン",
+  "wel.liveCount": "{n}人",
+  "wel.liveNear": "近くに{n}人",
+  "wel.liveNearOff": "位置情報をオンにすると近くの人数が見られます",
+  "wel.liveEmpty": "いまは他にオンラインの人がいません",
+  "wel.liveMore": "オンラインの人を見る",
+  "wel.liveErr": "オンライン情報を読み込めませんでした",
 };

@@ -1400,4 +1400,12 @@ export const zh = {
   "hub.d.nearby": "每日推荐·聚会·按国家",
   "hub.d.inbox": "问候·聊天·好友",
   "hub.d.profile": "资料·安全·设置",
+  "tab.events": "聚会",
+  "wel.liveTitle": "当前在线",
+  "wel.liveCount": "{n}人",
+  "wel.liveNear": "附近{n}人",
+  "wel.liveNearOff": "开启定位后可看到附近人数",
+  "wel.liveEmpty": "目前没有其他人在线",
+  "wel.liveMore": "查看在线的人",
+  "wel.liveErr": "无法加载在线信息",
 };

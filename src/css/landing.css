@@ -173,3 +173,19 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
 .welcome .hub-tx strong { font-size: 16px; }
 .welcome .hub-tx small { font-size: 12.5px; opacity: .75; }
 @media (max-width: 639.98px) { .page.welcome.is-member { grid-template-areas: 'panel' 'hero' 'globe' 'feat' 'promo'; } } /* v5.9.3: 회원이면 바로가기를 맨 위에 */
+
+/* v5.9.4: 메인 화면(회원) — 접속자 요약 + 작은 바로가기 */
+.welcome .live-box { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: rgb(255 255 255 / 7%); border: 1px solid rgb(255 255 255 / 12%); }
+.welcome .live-t { font-size: 13px; font-weight: 700; opacity: .85; }
+.welcome .live-n { font-size: 32px; line-height: 1.1; }
+.welcome .live-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.welcome .live-chip { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: rgb(255 255 255 / 10%); }
+.welcome .live-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.welcome .live-rows li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.welcome .live-e { font-size: 20px; flex: none; }
+.welcome .live-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.welcome .hub-mini { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.welcome .hub-mini .hub-card { flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 2px; text-align: center; }
+.welcome .hub-mini .hub-ic { font-size: 22px; }
+.welcome .hub-mini small { font-size: 11px; line-height: 1.2; word-break: keep-all; }
+@media (min-width: 1000px) { .welcome .live-rows li:nth-child(n+4), .welcome .hub-mini { display: none; } .welcome .live-n { font-size: 28px; } } /* PC: 왼쪽 메뉴가 이미 있고 화면 높이가 고정이라 패널을 작게 */

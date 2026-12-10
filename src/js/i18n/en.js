@@ -1400,4 +1400,12 @@ export const en = {
   "hub.d.nearby": "Daily picks · meetups · by country",
   "hub.d.inbox": "Waves · chats · friends",
   "hub.d.profile": "Profile · safety · settings",
+  "tab.events": "Meetups",
+  "wel.liveTitle": "Online now",
+  "wel.liveCount": "{n} online",
+  "wel.liveNear": "{n} near you",
+  "wel.liveNearOff": "Turn on location to see people near you",
+  "wel.liveEmpty": "No one else is online right now",
+  "wel.liveMore": "See who is online",
+  "wel.liveErr": "Could not load who is online",
 };

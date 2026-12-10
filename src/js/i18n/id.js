@@ -1396,4 +1396,12 @@ export const id = {
   "hub.d.nearby": "Pilihan harian · acara · per negara",
   "hub.d.inbox": "Sapaan · obrolan · teman",
   "hub.d.profile": "Profil · keamanan · pengaturan",
+  "tab.events": "Acara",
+  "wel.liveTitle": "Sedang online",
+  "wel.liveCount": "{n} online",
+  "wel.liveNear": "{n} di dekat Anda",
+  "wel.liveNearOff": "Aktifkan lokasi untuk melihat orang di sekitar",
+  "wel.liveEmpty": "Belum ada pengguna lain yang online",
+  "wel.liveMore": "Lihat yang online",
+  "wel.liveErr": "Gagal memuat daftar online",
 };

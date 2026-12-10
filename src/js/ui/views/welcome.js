@@ -7,6 +7,7 @@ import { t } from '../../i18n/index.js';
 import { createGlobe } from '../components/globe.js';
 import { PROMO_ART } from '../promo-art.js';
 import { startOrbit } from '../components/promo-orbit.js';
+import { flagOf } from '../../utils/country.js';
 import { validId, validEmail, passwordChecks } from '../../utils/validate.js';
 
 export function mount(root) {
@@ -240,16 +241,32 @@ export function mount(root) {
         createProfileForm({ initial: { n: s.user?.name || '' }, submitLabel: t('wel.start'), onSubmit: (p) => actions.saveProfile(p) }),
         h('button', { class: 'link-btn', type: 'button', text: t('prof.signOut'), onclick: () => actions.signOut() }),
       );
-    } else if (s.phase === 'ready') {
-      // v5.9.3: 로그인한 뒤에도 로고를 누르면 이 메인 화면이 열린다 → 로그인 패널 대신 '회원 앱 5개 화면' 바로가기
+    } else if (s.phase === 'ready' && s.user && !s.user.anonymous) {
+      // v5.9.4: 정식 회원이 로고를 눌러 연 메인 화면 — 로그인 패널 대신 '접속자 요약' + 5개 화면 바로가기. (게스트는 아래 else 로 로그인 패널을 그대로 본다)
       panel.dataset.mode = 'member';
       wrap.classList.add('is-member');
-      const HUB = [['dashboard', '📊', '/dashboard', 'tab.dashboard'], ['map', '🗺️', '/map', 'tab.map'], ['nearby', '🧭', '/nearby', 'tab.discover'], ['inbox', '💬', '/inbox', 'tab.messages'], ['profile', '🙂', '/profile', 'tab.profile']];
+      const cnt = h('strong', { class: 'live-n', text: '…' });
+      const near = h('span', { class: 'live-near muted small' });
+      const chips = h('div', { class: 'live-chips' });
+      const rows = h('ul', { class: 'live-rows' });
+      const note = h('p', { class: 'muted small live-note', hidden: true });
+      const nearTxt = () => { const c = store.get(); near.textContent = c.me ? t('wel.liveNear', { n: c.nearby.length }) : t('wel.liveNearOff'); };
+      nearTxt(); const unNear = store.subscribe(['nearby', 'me'], nearTxt); unHome = () => unNear();
+      actions.loadOnlineAll().then((all) => {
+        if (!wrap.isConnected) return;
+        cnt.textContent = t('wel.liveCount', { n: all.length });
+        const by = new Map(); for (const r of all) by.set(r.cc, (by.get(r.cc) || 0) + 1);
+        chips.replaceChildren(...[...by].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([cc, n]) => h('span', { class: 'live-chip', text: `${flagOf(cc)} ${cc} ${n}` })));
+        rows.replaceChildren(...all.slice(0, 5).map((r) => h('li', null, h('span', { class: 'live-e', 'aria-hidden': 'true', text: r.e }), h('span', { class: 'live-name', text: r.n }), h('span', { class: 'live-cc', text: flagOf(r.cc) }))));
+        note.hidden = all.length > 0; note.textContent = t('wel.liveEmpty');
+      }).catch(() => { if (!wrap.isConnected) return; cnt.textContent = '–'; note.hidden = false; note.textContent = t('wel.liveErr'); });
+      const HUB = [['dashboard', '📊', '/dashboard', 'tab.dashboard'], ['map', '🗺️', '/map', 'tab.map'], ['nearby', '🧭', '/nearby', 'tab.discover'], ['events', '🗓️', '/events', 'tab.events'], ['inbox', '💬', '/inbox', 'tab.messages'], ['profile', '🙂', '/profile', 'tab.profile']];
       panel.replaceChildren(
         h('h2', { text: t('wel.hubTitle', { name: s.profile?.n || '' }) }),
-        h('p', { class: 'muted', text: t('wel.hubSub') }),
-        h('nav', { class: 'hub-grid', 'aria-label': t('wel.hubSub') }, HUB.map(([id, ic, to, key]) => h('a', { class: 'hub-card', href: `#${to}`, dataset: { hub: id } },
-          h('span', { class: 'hub-ic', 'aria-hidden': 'true', text: ic }), h('span', { class: 'hub-tx' }, h('strong', { text: t(key) }), h('small', { text: t(`hub.d.${id}`) }))))),
+        h('div', { class: 'live-box', 'aria-live': 'polite' }, h('span', { class: 'live-t', text: '🟢 ' + t('wel.liveTitle') }), cnt, near, chips, rows, note),
+        h('a', { class: 'btn btn-primary btn-block', href: '#/nearby', text: t('wel.liveMore') }),
+        h('nav', { class: 'hub-mini', 'aria-label': t('wel.hubSub') }, HUB.map(([id, ic, to, key]) => h('a', { class: 'hub-card', href: `#${to}`, dataset: { hub: id }, 'aria-label': t(key) },
+          h('span', { class: 'hub-ic', 'aria-hidden': 'true', text: ic }), h('small', { text: t(key) })))),
         h('button', { class: 'link-btn', type: 'button', text: t('prof.signOut'), onclick: () => actions.signOut() }),
       );
     } else go('home');
