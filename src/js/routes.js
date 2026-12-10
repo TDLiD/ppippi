@@ -12,5 +12,8 @@ export const routes = [
   { path: '/safety', tab: 'profile', load: () => import('./ui/views/safety.js') },
   { path: '/events', tab: 'nearby', load: () => import('./ui/views/events.js') },
   { path: '/reputation', tab: 'profile', load: () => import('./ui/views/reputation.js') },
+  { path: '/privacy', public: true, load: () => import('./ui/views/legal.js') },
+  { path: '/terms', public: true, load: () => import('./ui/views/legal.js') },
+  { path: '/location-terms', public: true, load: () => import('./ui/views/legal.js') },
   { path: '/profile', tab: 'profile', load: () => import('./ui/views/profile.js') },
 ];

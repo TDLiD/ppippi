@@ -215,3 +215,6 @@ export const QCARD = { IDS: ['q1', 'q2', 'q3', 'q4', 'q5'], ANSWER_MAX: 50 };
 
 // ───── v3.21.0: 안부 확인 ─────
 export const CHECKIN = { QUIET_MS: 2 * 24 * 3600000, MIN_GAP_MS: 3600000 }; // 2일 넘게 안부가 없으면 '조용해요' 표시
+
+/** v5.7.0 신규 계정 제한: 가입 후 24시간 동안 인사 횟수 제한 + 연락처·링크 전송 금지(클라이언트 정책) */
+export const NEWBIE = { WINDOW_MS: 24 * 60 * 60 * 1000, MAX_WAVES: 5 };

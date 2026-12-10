@@ -8,7 +8,10 @@
 //  5. 프로필 카드 정보(n,e,b,i)는 위치 노드에 비정규화해 둠 → 사용자 N명당 추가 읽기 N번(N+1) 제거.
 
 import { affinityScore, recentlyPassed } from './affinity.js';
-import { LIMITS, LOC, POLL } from '../config/constants.js';
+import { LIMITS, LOC, POLL, RADII_M } from '../config/constants.js';
+
+/** 결과가 이 수보다 적으면 반경을 한 단계씩 넓혀 다시 찾는다 */
+export const AUTO_MIN = 3;
 import { decodeCenter } from '../utils/geohash.js';
 import { haversine } from '../utils/geo.js';
 import { debounce } from '../utils/throttle.js';
@@ -34,11 +37,12 @@ export function createNearbyEngine({ backend, store }) {
   const now0 = () => Date.now();
 
   /** 원본 행 → 화면용 목록(거리·호환성 점수·정렬). 네트워크 없이 호출 가능 */
-  function build(now) {
+  function build(now, rad, dry = false) {
     const cur = store.get();
-    if (!cur.me || !cur.user) return;
+    if (!cur.me || !cur.user) return 0;
+    const eff = rad ?? cur.radiusAuto ?? cur.radius;
     const blocked = new Set(cur.blocked);
-    const maxD = cur.radius + LOC.CELL_SLACK_M;
+    const maxD = eff + LOC.CELL_SLACK_M;
     const myCard = { i: cur.profile?.i, l: cur.profile?.l, s: cur.profile?.s, sx: cur.profile?.sx, m: cur.profile?.m, cc: cur.profile?.cc };
     let list = [];
     for (const r of lastRows) {
@@ -49,10 +53,11 @@ export function createNearbyEngine({ backend, store }) {
       if (dist > maxD) continue;
       const u = { uid: r.uid, g: r.g, t: r.t, lat: c.lat, lng: c.lng, dist, n: r.n, e: r.e, cc: r.cc || '', gd: r.gd || '', b: r.b || '', q: r.q || '', m: r.m || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true };
       if (!passesFilters(u, cur.filters, now)) continue;
-      u.compat = compatibility(myCard, u, { radius: cur.radius, now, affinity: (o) => affinityScore(cur.aff, o) });
+      u.compat = compatibility(myCard, u, { radius: eff, now, affinity: (o) => affinityScore(cur.aff, o) });
       if (recentlyPassed(cur.aff, u.uid, now)) u.compat = { ...u.compat, score: Math.max(0, u.compat.score - 25) }; // 최근 패스한 사람은 추천 순서에서 뒤로
       list.push(u);
     }
+    if (dry) return list.length;
     const byDist = (a, b) => a.dist - b.dist;
     const sort = cur.sort;
     if (sort === 'recommended') {
@@ -72,6 +77,7 @@ export function createNearbyEngine({ backend, store }) {
     } else {
       store.set({ nearbyStatus: 'ok', nearbyError: '', updatedAt: now });
     }
+    return list.length;
   }
 
   async function refresh() {
@@ -90,7 +96,20 @@ export function createNearbyEngine({ backend, store }) {
       metrics.queries++;
 
       lastRows = rows;
-      build(now0());
+      // 결과가 적으면 반경을 한 단계씩 넓혀 재조회(최대 RADII_M 끝까지). 끄면 선택 반경 그대로.
+      let eff = s.radius;
+      if (store.get().autoRadius !== false) {
+        let n = build(now0(), eff, true);
+        for (const next of RADII_M.filter((r) => r > s.radius)) {
+          if (n >= AUTO_MIN) break;
+          const more = await backend.queryNearby(s.me.lat, s.me.lng, next);
+          if (id !== reqId) return;
+          lastRows = more; eff = next; metrics.queries++;
+          n = build(now0(), eff, true);
+        }
+      }
+      store.set({ radiusAuto: eff });
+      build(now0(), eff);
       failures = 0;
     } catch (e) {
       failures++;
@@ -130,7 +149,7 @@ export function createNearbyEngine({ backend, store }) {
       running = true;
       hadMe = Boolean(store.get().me);
       unsubs.push(
-        store.subscribe(['radius', 'blocked'], () => refreshSoon()),
+        store.subscribe(['radius', 'blocked', 'autoRadius'], () => refreshSoon()),
         store.subscribe(['sort', 'profile', 'filters'], () => { if (lastRows.length) build(Date.now()); }),
         store.subscribe(['me'], (s) => {
           if (!s.me) { hadMe = false; return; }

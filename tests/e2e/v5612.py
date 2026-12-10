@@ -27,9 +27,9 @@ with sync_playwright() as pw:
     chk('ko 글귀는 한글 · en/id 글귀는 한글 없음', all(any('가' <= c <= '힣' for c in t) for t in seen['ko']) and not any(any('가' <= c <= '힣' for c in t) for t in seen['en'] + seen['id']))
     # 상단 버전 없음, 푸터에만 버전
     ctx, p = page_for(b, 'ko-KR', 'Asia/Seoul', 1366, 800, day(1))
-    chk('상단에 버전 요소 없음', p.locator('#app-version').count() == 0 and 'v5.6.12' not in p.inner_text('header.topbar'), p.inner_text('header.topbar'))
+    chk('상단에 버전 요소 없음', p.locator('#app-version').count() == 0 and 'v5.' not in p.inner_text('header.topbar'), p.inner_text('header.topbar'))
     f = p.locator('#view .site-footer'); f.scroll_into_view_if_needed()
-    chk('하단 푸터에 v5.6.12 표시', 'v5.6.12' in f.inner_text(), f.inner_text())
+    ver = p.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)"); chk('하단 푸터에 현재 버전 표시', f'v{ver}' in f.inner_text(), f.inner_text())
     ctx.close()
     # 날짜가 바뀌면(자정 넘김) 다음 요일 글귀로 — 앱을 켠 채 시계 이동
     ctx, p = page_for(b, 'ko-KR', 'Asia/Seoul', 1366, 800, day(1), fake=True)

@@ -13,7 +13,8 @@ import { FEEDBACK_CATS } from '../../config/trust-defaults.js';
 import { load, save } from '../../utils/storage.js';
 import { t, getLang } from '../../i18n/index.js';
 import { setAvatar, avatarText, avatarEl } from '../avatar.js';
-import { scan, needsSendConfirm } from '../../services/msgguard.js';
+import { scan, needsSendConfirm, hasContactInfo } from '../../services/msgguard.js';
+import { isNewAccount } from '../../services/newaccount.js';
 import { segments, stars, maskEnabled } from '../../services/profanity.js';
 import { parseM } from '../../services/plan.js';
 import { INTEREST_BY_ID } from '../../config/constants.js';
@@ -67,6 +68,11 @@ export function mount(root, { id }) {
   const title = h('strong', { class: 'chat-title' });
   const addBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('grp.add'), title: t('grp.add'), dataset: { act: 'add-people' }, text: '👥＋' });
   const callBtn = h('button', { class: 'icon-btn', type: 'button', id: 'call-btn', 'aria-label': t('call.start'), title: t('call.start'), dataset: { act: 'call' }, text: '📞', onclick: () => actions.callStart(id) });
+  const reportBtn = h('button', { class: 'icon-btn chat-safe-btn', type: 'button', id: 'chat-report', 'aria-label': t('common.report'), title: t('common.report'), text: '🚩', onclick: () => { const c = chatOf(); if (c && !c.g) openReportSheet(c.w, 'chat', { withContext: true }); } });
+  const blockBtn = h('button', { class: 'icon-btn chat-safe-btn', type: 'button', id: 'chat-block', 'aria-label': t('common.blockDo'), title: t('common.blockDo'), text: '🚫', onclick: async () => {
+    const c = chatOf(); if (!c || c.g) return;
+    if (await confirmSheet({ title: t('block.confirmTitle', { name: c.n }), message: t('block.msgChat'), confirmLabel: t('common.block'), danger: true })) { await actions.block(c.w); location.hash = '#/inbox'; }
+  } });
   const moreBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.more'), text: '⋯' });
   const list = h('div', { class: 'msgs', role: 'log', 'aria-live': 'polite' });
   const input = h('input', { class: 'input', type: 'text', maxlength: LIMITS.MSG_MAX, placeholder: t('chat.ph'), autocomplete: 'off', 'aria-label': t('chat.msg') });
@@ -103,14 +109,21 @@ export function mount(root, { id }) {
   const ice = h('div', { class: 'icebreakers', 'aria-label': t('ice.title') });
   const paintIce = () => ice.replaceChildren(...iceTexts().map((x) => h('button', { type: 'button', text: x, onclick: () => { input.value = x; input.focus(); } })));
   paintIce();
+  // v5.7.0 안전 배너: 1:1 대화에서 돈·개인정보 요구 주의를 한 번 안내(닫으면 이 대화에서는 다시 안 보임)
+  const seenKey = `ppippi.chatSafe.${id}`;
+  const bannerSeen = () => { try { return localStorage.getItem(seenKey) === '1'; } catch { return false; } };
+  const safeBanner = h('div', { class: 'chat-safe-banner', id: 'chat-safe-banner', role: 'note', hidden: true },
+    h('span', { 'aria-hidden': 'true', text: '🛡️' }),
+    h('p', { class: 'small', text: t('chat.safeBanner') }),
+    h('button', { class: 'btn btn-soft btn-sm', type: 'button', id: 'chat-safe-ok', text: t('chat.safeOk'), onclick: () => { try { localStorage.setItem(seenKey, '1'); } catch { /* 무시 */ } safeBanner.hidden = true; } }));
   const notice = h('p', { class: 'chat-notice', text: t('chat.notice') });
 
   root.append(
     h('section', { class: 'chat' },
       h('header', { class: 'chat-head' },
         h('a', { class: 'icon-btn', href: '#/inbox', 'aria-label': t('common.back') , text: '←' }),
-        avatar, title, h('span', { class: 'spacer' }), callBtn, addBtn, moreBtn),
-      list, ice, notice, resBar, panel, form,
+        avatar, title, h('span', { class: 'spacer' }), callBtn, addBtn, reportBtn, blockBtn, moreBtn),
+      safeBanner, list, ice, notice, resBar, panel, form,
     ),
   );
 
@@ -119,6 +132,8 @@ export function mount(root, { id }) {
     setAvatar(avatar, c?.e || '💬', c?.w);
     setText(title, c?.n || t('chat.default'));
     callBtn.hidden = Boolean(c?.g); // 음성 통화는 1:1 대화방만
+    reportBtn.hidden = blockBtn.hidden = !c || Boolean(c.g);
+    safeBanner.hidden = !c || Boolean(c.g) || bannerSeen();
     send.disabled = !c;
   };
   paintHead();
@@ -192,6 +207,7 @@ export function mount(root, { id }) {
     const text = input.value.trim();
     if (!text) return;
     if (actions.guestGate('chat')) return;
+    if (isNewAccount(store.get().profile) && hasContactInfo(text)) { toast(t('newbie.noContact'), 'error'); input.focus(); return; } // 가입 24시간 이내: 확인창 없이 바로 안내
     const risk = scan(text);
     if (needsSendConfirm(risk) && !(await confirmSheet({ title: t('mg.out.title'), message: t(`mg.out.${risk}`), confirmLabel: t('mg.out.send') }))) { input.focus(); return; }
     input.value = '';

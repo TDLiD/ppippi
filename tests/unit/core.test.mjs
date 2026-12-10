@@ -138,7 +138,7 @@ test('store: 같은 틱의 여러 set 은 구독자 1회 호출, 관심 키만 �
 
 test('버전: version.js / index.html / package.json / ?v= 캐시버스터가 모두 일치', () => {
   const html = read('index.html');
-  assert.ok(!html.includes('id="app-version"'), 'v5.6.12: 상단바에는 버전을 두지 않는다(하단 푸터에만 표시)');
+  assert.ok(!html.includes('id="app-version"'), 'v5.7.0: 상단바에는 버전을 두지 않는다(하단 푸터에만 표시)');
   assert.match(html, /id="app-quote"/);
   for (const m of html.matchAll(/\?v=([0-9A-Za-z.\-]+)"/g)) assert.equal(m[1], VERSION);
   assert.equal(JSON.parse(read('package.json')).version, VERSION);

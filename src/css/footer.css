@@ -19,7 +19,7 @@
 }
 .site-footer .sf-name { color: var(--text, inherit); font-size: 13px; font-weight: 800; letter-spacing: -0.01em; }
 .site-footer p { margin: 0; }
-.site-footer .sf-links { display: flex; gap: 14px; }
+.site-footer .sf-links { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .site-footer a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .site-footer a:hover, .site-footer a:focus-visible { color: var(--brand, inherit); }
 .site-footer .sf-copy { font-variant-numeric: tabular-nums; opacity: 0.9; }

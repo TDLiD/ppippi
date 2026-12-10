@@ -22,7 +22,9 @@ import { createCalls } from './call.js';
 import { compatibility } from '../services/compat.js';
 import { ensurePicks, markAct, loadState } from '../services/daily.js';
 const loadDailyCard = (me, uid) => loadState(me).picks.find((p) => p.uid === uid) || null;
-import { PHONE, COUNTRY_LIMITS, COUNTRY_ALL, SORTS, LANGUAGES, MAX_LANGS, STATUS_BY_ID, STATUS_DURATIONS, LIMITS, PRESETS, RADII_M, DEFAULT_RADIUS_M, SHARE_DURATIONS, FRIEND_LIMITS, REPORT, MEET, MAX_GROUP_INVITES, GEO, EVENTS, SAFETY } from '../config/constants.js';
+import { isNewAccount, newbieWaveLeft } from '../services/newaccount.js';
+import { hasContactInfo } from '../services/msgguard.js';
+import { NEWBIE, PHONE, COUNTRY_LIMITS, COUNTRY_ALL, SORTS, LANGUAGES, MAX_LANGS, STATUS_BY_ID, STATUS_DURATIONS, LIMITS, PRESETS, RADII_M, DEFAULT_RADIUS_M, SHARE_DURATIONS, FRIEND_LIMITS, REPORT, MEET, MAX_GROUP_INVITES, GEO, EVENTS, SAFETY } from '../config/constants.js';
 import { expiryFor } from '../utils/freshness.js';
 import { t } from '../i18n/index.js';
 import { pairId } from '../utils/geo.js';
@@ -81,6 +83,8 @@ export async function startApp() {
   store.set({
     radius: RADII_M.includes(prefs.radius) ? prefs.radius : DEFAULT_RADIUS_M,
     visible: prefs.visible !== false,
+    autoRadius: prefs.autoRadius !== false,
+    radiusAuto: null,
     sort: SORTS.includes(prefs.sort) ? prefs.sort : 'closest',
     filters: { ...DEFAULT_FILTERS, ...(prefs.filters || {}), fresh: FRESH_FILTERS.includes(prefs.filters?.fresh) ? prefs.filters.fresh : 'any' },
     sentWaves: load('sentWaves', {}),
@@ -118,7 +122,7 @@ export async function startApp() {
   let safetyTimer = 0; let lastSos = 0;
   const calls = createCalls({ store, getBackend: () => backend, toast, t });
 
-  const savePrefs = () => { const s = store.get(); save('prefs', { ...load('prefs', {}), radius: s.radius, visible: s.visible }); };
+  const savePrefs = () => { const s = store.get(); save('prefs', { ...load('prefs', {}), radius: s.radius, visible: s.visible, autoRadius: s.autoRadius }); };
 
   // v3.4.0: 차단한 상대의 채팅방과 '숨긴' 채팅방(새 메시지가 오면 다시 나타남)은 목록에서 뺀다
   let rawChats = [];
@@ -379,7 +383,8 @@ export async function startApp() {
       applyPosition({ lat: preset.lat, lng: preset.lng, acc: 0 }, 'manual');
       save('prefs', { ...load('prefs', {}), manualLoc: id, locOk: false }); // 직접 고른 지역을 우선(다음 접속 때 GPS 로 덮어쓰지 않음)
     },
-    setRadius(m) { store.set({ radius: m }); savePrefs(); },
+    setRadius(m) { store.set({ radius: m, radiusAuto: null }); savePrefs(); },
+    setAutoRadius(on) { store.set({ autoRadius: Boolean(on), radiusAuto: null }); savePrefs(); },
     setFilter(patch) {
       const f = { ...store.get().filters, ...patch };
       if (!FRESH_FILTERS.includes(f.fresh)) f.fresh = 'any';
@@ -613,6 +618,7 @@ export async function startApp() {
       if (actions.guestGate('wave')) return;
       const s = store.get();
       if (PHONE.REQUIRE_FOR_WAVE && !s.user?.phone) { toast(t('phone.needForWave'), 'error'); location.hash = '#/profile'; return; }
+      if (newbieWaveLeft(s.profile, s.sentWaves) <= 0) { toast(t('newbie.waveLimit', { n: NEWBIE.MAX_WAVES }), 'error'); return; }
       const last = s.sentWaves[person.uid];
       if (last && Date.now() - last < LIMITS.WAVE_COOLDOWN_MS) { toast(t('wave.already')); return; }
       const ok = await safe(() => backend.sendWave(person.uid, s.user.uid, { n: s.profile.n, e: s.profile.e }).then(() => true), t('wave.fail'));
@@ -655,6 +661,7 @@ export async function startApp() {
       const chat = s.chats.find((c) => c.id === chatId);
       const clean = String(text).trim().slice(0, LIMITS.MSG_MAX);
       if (!clean || !chat) return false;
+      if (isNewAccount(s.profile) && hasContactInfo(clean)) { toast(t('newbie.noContact'), 'error'); return false; }
       const res = activeRes(s.trust?.res); // 안내용 사전 확인 — 실제 차단은 DB 규칙(서버)이 한다. 화면을 조작해도 전송은 서버에서 거부된다.
       if (!canMessage(res)) { toast(restrictionText(res, t), 'error'); return false; }
       return Boolean(await safe(() => backend.sendMessage(chatId, s.user.uid, clean, chat.w, { group: Boolean(chat.g), name: s.profile?.n }).then(() => true), t('err.send')));

@@ -73,6 +73,7 @@ export function mount(root) {
   const list = h('div', { class: 'list', hidden: true });
   const empty = h('div', { class: 'empty', hidden: true });
   const errBox = h('div', { class: 'note note-error', hidden: true });
+  const autoBox = h('div', { class: 'note note-info auto-radius', hidden: true, role: 'status' });
 
   const daily = createDailyPicks();
   const radioBar = h('div', { class: 'toolbar radiobar' }, h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': t('nb.radius') }, chips));
@@ -86,7 +87,7 @@ export function mount(root) {
       countryBar,
       filterBar,
       h('div', { class: 'statusline' }, statusText, ghost, sortSel, refreshBtn),
-      errBox, gate, skeleton, list, empty,
+      errBox, autoBox, gate, skeleton, list, empty,
     ),
   );
 
@@ -160,6 +161,19 @@ export function mount(root) {
       }, cache);
     }
 
+    const expanded = !inCty && locOk && s.autoRadius && s.radiusAuto && s.radiusAuto > s.radius;
+    autoBox.hidden = !(expanded || (!inCty && locOk && !s.autoRadius));
+    if (!autoBox.hidden) {
+      const k = expanded ? `e${s.radius}>${s.radiusAuto}` : 'off';
+      if (autoBox.dataset.k !== k) {
+        autoBox.dataset.k = k;
+        const km = (m) => `${m / 1000}km`;
+        autoBox.replaceChildren(
+          h('span', { text: expanded ? t('nb.autoT', { from: km(s.radius), to: km(s.radiusAuto) }) : t('nb.autoOffMsg') }),
+          h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: expanded ? 'autoOff' : 'autoOn' }, text: expanded ? t('nb.autoOff') : t('nb.autoOn') }),
+        );
+      }
+    }
     const isEmpty = locOk && !loading && items.length === 0 && status !== 'error' && status !== 'idle';
     empty.hidden = !isEmpty;
     const emptyKey = inCty ? (s.country === COUNTRY_ALL ? 'cA' : 'c1') : 'n';
@@ -171,6 +185,13 @@ export function mount(root) {
         h('h3', { text: t('nb.emptyT') }),
         h('p', { class: 'muted', text: t('nb.emptyD') }),
         h('button', { class: 'btn btn-soft', type: 'button', dataset: { act: 'invite' }, text: t('nb.invite') }),
+        h('h4', { class: 'empty-alt-t', text: t('nb.altT') }),
+        h('div', { class: 'empty-alt' },
+          h('a', { class: 'btn btn-soft', href: '#/events', text: t('nb.altEv') }),
+          h('button', { class: 'btn btn-soft', type: 'button', dataset: { act: 'altCountry' }, text: t('nb.altInt') }),
+        ),
+        h('p', { class: 'muted small', text: t('nb.altCityD') }),
+        h('div', { class: 'chips center-row' }, PRESETS.map((p) => h('button', { class: 'chip', type: 'button', dataset: { preset: p.id }, text: presetName(p) }))),
       );
     }
 
@@ -215,6 +236,9 @@ export function mount(root) {
     if (act === 'refresh' && store.get().scope === 'country') return actions.refreshCountry();
     if (act === 'refresh') return actions.refreshNearby().then((ok) => { if (ok === false) toast(t('nb.later')); });
     if (act === 'invite') return invite();
+    if (act === 'altCountry') return actions.setScope('country');
+    if (act === 'autoOff') return actions.setAutoRadius(false);
+    if (act === 'autoOn') return actions.setAutoRadius(true);
     const card = btn.closest('.person');
     if (!card) return;
     const cur = store.get();
@@ -226,7 +250,7 @@ export function mount(root) {
   };
   root.addEventListener('click', onClick);
 
-  const unsub = store.subscribe(['scope', 'country', 'countryUsers', 'countryCounts', 'countryPick', 'countryStatus', 'countryError', 'countryAt', 'nearby', 'nearbyStatus', 'nearbyError', 'radius', 'locStatus', 'locError', 'visible', 'chats', 'sentWaves', 'updatedAt', 'sort', 'filters'], render);
+  const unsub = store.subscribe(['scope', 'country', 'countryUsers', 'countryCounts', 'countryPick', 'countryStatus', 'countryError', 'countryAt', 'nearby', 'nearbyStatus', 'nearbyError', 'radius', 'radiusAuto', 'autoRadius', 'locStatus', 'locError', 'visible', 'chats', 'sentWaves', 'updatedAt', 'sort', 'filters'], render);
   const tick = setInterval(render, 20000); // "N분 전" 갱신
   render();
 
