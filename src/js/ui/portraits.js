@@ -1,6 +1,6 @@
 // 프리셋 인물 아바타(v3.12.0 부터 실사풍 이미지만 사용). 코드: 'm01'.. / 'f01'.. (3자 → 프로필 e 필드 한도 8자 이내, 규칙 변경 없음).
 // 이미지는 assets/avatars/{코드}.webp. 예전(v3.10 이하)에 저장된 번호가 지금 목록에 없으면 같은 성별의 이미지로 대신 보여 준다.
-export const PORTRAIT_COUNTS = { m: 27, f: 29 }; // assets/avatars 에 넣은 이미지 수와 같아야 한다(tests 가 확인)
+export const PORTRAIT_COUNTS = { m: 29, f: 39 }; // assets/avatars 에 넣은 이미지 수와 같아야 한다(tests 가 확인)
 const pad = (n) => String(n).padStart(2, '0');
 export const PORTRAIT_CODES = {
   m: Array.from({ length: PORTRAIT_COUNTS.m }, (_, i) => `m${pad(i + 1)}`),
