@@ -1,4 +1,4 @@
-"""v5.6.11: 인도네시아어 화면 언어 — 브라우저 언어 id-ID 로 시작하면 인도네시아어, ID 버튼, 한글 잔존 점검"""
+"""v5.6.12: 인도네시아어 화면 언어 — 브라우저 언어 id-ID 로 시작하면 인도네시아어, ID 버튼, 한글 잔존 점검"""
 import re
 from playwright.sync_api import sync_playwright
 fails = []

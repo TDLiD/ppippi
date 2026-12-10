@@ -76,7 +76,7 @@ with sync_playwright() as pw:
         p.wait_for_selector("#pf-name"); p.fill("#pf-name", "T"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible")
         got = p.evaluate("document.documentElement.dataset.layout")
         tb = p.eval_on_selector("#tabbar", "e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }")
-        ver = p.eval_on_selector("#app-version", "e => { const r = e.getBoundingClientRect(); return r.right <= innerWidth && r.left >= 0 && r.width > 0; }")
+        ver = p.eval_on_selector("#app-quote", "e => { const r = e.getBoundingClientRect(); return r.right <= innerWidth && r.left >= 0 && r.width > 0; }")
         overflow = p.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         if layout == "phone": layout_ok = tb["w"] >= w - 2 and tb["y"] > h / 2
         elif layout == "tablet": layout_ok = 70 < tb["w"] < 100 and tb["h"] > h / 2

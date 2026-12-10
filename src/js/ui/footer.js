@@ -2,7 +2,7 @@
 import { h } from '../utils/dom.js';
 import { t } from '../i18n/index.js';
 import { COMPANY, WHATSAPP_URL } from '../config/company.js';
-import { VERSION } from '../config/version.js';
+import { VERSION, BUILD_DATE } from '../config/version.js';
 
 export function siteFooter({ admin = false } = {}) {
   const y = new Date().getFullYear();
@@ -14,7 +14,7 @@ export function siteFooter({ admin = false } = {}) {
           h('strong', { class: 'sf-name', text: COMPANY.name })),
         h('p', { class: 'sf-about', text: t('footer.about', { name: COMPANY.name, service: COMPANY.service }) }),
         !admin && h('nav', { class: 'sf-links', 'aria-label': t('footer.links') }, h('a', { href: '#/safety', text: t('footer.safety') })),
-        h('p', { class: 'sf-copy' }, h('span', { text: `© ${y} ${COMPANY.name}. All rights reserved.` }), h('span', { class: 'sf-ver', text: ` · v${VERSION}` }))),
+        h('p', { class: 'sf-copy' }, h('span', { text: `© ${y} ${COMPANY.name}. All rights reserved.` }), h('span', { class: 'sf-ver', text: ` · v${VERSION}`, title: `v${VERSION} · build ${BUILD_DATE}` }))),
       h('div', { class: 'sf-contact' },
         h('a', { class: 'sf-wa', href: WHATSAPP_URL, target: '_blank', rel: 'noopener noreferrer', 'aria-label': t('footer.wa', { phone: COMPANY.whatsappLabel }), title: COMPANY.whatsappLabel },
           h('img', { src: 'assets/img/whatsapp-64.webp', srcset: 'assets/img/whatsapp-64.webp 1x, assets/img/whatsapp-128.webp 2x', width: '44', height: '44', alt: '', decoding: 'async', loading: 'lazy' })),

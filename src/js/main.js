@@ -1,6 +1,6 @@
 // 진입점. 가장 먼저 버전을 화면에 표시하고, 라우터와 앱 오케스트레이터를 시작한다.
 import { applyDisplay } from './ui/display.js';
-import { VERSION, BUILD_DATE, APP_NAME } from './config/version.js';
+import { VERSION, APP_NAME } from './config/version.js';
 import { store } from './core/state.js';
 import { actions, whenActionsReady } from './core/actions.js';
 import { createRouter } from './core/router.js';
@@ -17,6 +17,7 @@ import { avatarEl } from './ui/avatar.js';
 import { trustView } from './services/trust.js';
 import { confirmSheet } from './ui/sheet.js';
 import { siteFooter } from './ui/footer.js';
+import { initTopQuote } from './ui/quote.js';
 import { t, getLang, setLang } from './i18n/index.js';
 import { load } from './utils/storage.js';
 import { initInstall } from './services/install.js';
@@ -26,10 +27,8 @@ const isAdminHash = () => /^#\/admin(-login)?(\/|$|\?)/.test(location.hash);
 function bootMember() {
   // 회원 앱에서 관리자 주소로 이동하면(예: 내 정보의 링크) 라우터보다 먼저 가로채 전체를 다시 불러와 관리자 앱으로 부팅한다(두 앱의 상태가 섞이지 않는다)
   addEventListener('hashchange', (e) => { if (isAdminHash()) { e.stopImmediatePropagation(); location.reload(); } });
-  // 1) 버전 표시 (항상 상단에 보이는 topbar — 어떤 화면/상태에서도 유지)
-  const verEl = $('#app-version');
-  verEl.textContent = `v${VERSION}`;
-  verEl.title = `${APP_NAME} v${VERSION} · build ${BUILD_DATE}`;
+  // 1) 상단바: 요일별 친구 글귀(v5.6.12부터 버전 표시는 하단 푸터 — ui/footer.js)
+  initTopQuote($('#app-quote'));
   document.title = `${APP_NAME} v${VERSION} · ${t('app.tagline')}`;
 
   const appEl = $('#app');

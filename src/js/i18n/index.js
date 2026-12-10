@@ -1,4 +1,4 @@
-// 경량 i18n. 화면 언어: ko(기본) en id ja zh. (v3.5.1 에서 제거했던 인도네시아어(id)를 v5.6.11 에서 정식 화면 언어로 복구)
+// 경량 i18n. 화면 언어: ko(기본) en id ja zh. (v3.5.1 에서 제거했던 인도네시아어(id)를 v5.6.12 에서 정식 화면 언어로 복구)
 // 범위(2.0.0-alpha): 내비게이션·친구·위치 공유·설정 등 v2 신규 화면. v1 화면(근처/인사/채팅/프로필 폼)의 문자열은 아직 한국어 고정 → docs/V2.0.0_FEATURE_COMPLETION_REPORT.md 에 명시.
 import { load, save } from '../utils/storage.js';
 import { ko } from './ko.js';
@@ -13,7 +13,7 @@ export const LANGS = [
 const CODES = new Set(LANGS.map((l) => l.code));
 
 const ID_TZ = new Set(['Asia/Jakarta', 'Asia/Pontianak', 'Asia/Makassar', 'Asia/Jayapura']);
-/** v5.6.11: 처음 접속(저장된 선택 없음)의 기본 언어 — 접속 지역 기준: 인도네시아 → id, 한국 → ko, 그 밖의 지역 → en.
+/** v5.6.12: 처음 접속(저장된 선택 없음)의 기본 언어 — 접속 지역 기준: 인도네시아 → id, 한국 → ko, 그 밖의 지역 → en.
  *  지역은 기기 시간대로 판단하고(서버·IP 조회 없음), 시간대를 모를 때만 브라우저 언어의 국가(id/ko)로 판단한다. 직접 고른 언어(prefs.lang)는 항상 우선. */
 export function regionLang(tz, navLang) {
   if (ID_TZ.has(tz)) return 'id';

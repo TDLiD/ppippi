@@ -1,4 +1,4 @@
-// v5.6.11: 인도네시아어(id) 화면 언어 복구
+// v5.6.12: 인도네시아어(id) 화면 언어 복구
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
