@@ -37,6 +37,8 @@ export async function createFirebaseBackend() {
     return ids.includes(uid) ? ids : [uid, ...ids];
   };
   const ts = () => D.serverTimestamp();
+  /** geohash '접두 일치' 범위 쿼리의 끝 문자. 반드시 이스케이프로 쓴다(눈에 안 보이는 문자라 직접 붙여 넣으면 편집 중 사라져 접두 조회가 0건이 된다) */
+  const PREFIX_END = '\uf8ff';
 
   // 인증 이벤트 중계: 가입/로그인 같은 다단계 작업 중의 중간 상태(임시 익명 세션)는 앱에 알리지 않는다
   const cbs = new Set();
@@ -208,7 +210,7 @@ export async function createFirebaseBackend() {
     },
     async eventsNearby(lat, lng, radiusM) {
       const { prefixes } = coverPrefixes(lat, lng, radiusM);
-      const snaps = await Promise.all(prefixes.map((p) => D.get(D.query(ref('events'), D.orderByChild('g'), D.startAt(p), D.endAt(p), D.limitToFirst(30)))));
+      const snaps = await Promise.all(prefixes.map((p) => D.get(D.query(ref('events'), D.orderByChild('g'), D.startAt(p), D.endAt(p + PREFIX_END), D.limitToFirst(30)))));
       return this._evRows(snaps);
     },
     async eventsMine(uid) { return this._evRows([await D.get(D.query(ref('events'), D.orderByChild('h'), D.equalTo(uid), D.limitToLast(10)))]); },
@@ -337,6 +339,11 @@ export async function createFirebaseBackend() {
       await D.set(r, { cc, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.m ? { m: card.m } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.l ? { l: card.l } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
       await D.onDisconnect(r).remove();
     },
+    /** 소켓이 끊겼다가 다시 붙을 때마다 cb() — 끊기는 순간 서버가 onDisconnect 로 내 위치·접속 노드를 지우므로, 다시 붙으면 곧바로 다시 게시해야 한다. 처음 연결은 제외. 반환: 해제 함수 */
+    onReconnect(cb) {
+      let was = null;
+      return D.onValue(D.ref(db, '.info/connected'), (snap) => { const on = snap.val() === true; if (on && was === false) { try { cb(); } catch (e) { console.warn('[presence] reconnect handler', e); } } was = on; });
+    },
     async removeOnline(uid) {
       const r = ref(`online/${uid}`);
       await D.onDisconnect(r).cancel();
@@ -374,7 +381,7 @@ export async function createFirebaseBackend() {
       const { prefixes } = coverPrefixes(lat, lng, radiusM);
       // 칸마다 limitToFirst(60) 은 키(=geohash) 순서라, 밀집 지역에서 상한에 걸리면 먼 쪽이 잘린다 → 걸린 칸만 한 단계 더 잘게 조회
       const { rows: snaps, saturated } = await queryWithSplit(async (p) => {
-        const s = await D.get(D.query(ref('locations'), D.orderByChild('g'), D.startAt(p), D.endAt(`${p}`), D.limitToFirst(GEO.PER_CELL_LIMIT)));
+        const s = await D.get(D.query(ref('locations'), D.orderByChild('g'), D.startAt(p), D.endAt(p + PREFIX_END), D.limitToFirst(GEO.PER_CELL_LIMIT)));
         const arr = []; s.forEach((c) => { arr.push(c); }); return arr;
       }, prefixes, GEO.PER_CELL_LIMIT, GEO.STORE_PRECISION);
       if (saturated) console.warn('[nearby] 격자 상한(60)에 걸린 칸:', saturated);

@@ -37,7 +37,7 @@ export const LOC = {
 
 export const PRESENCE = {
   MIN_INTERVAL_MS: 60 * 1000, // 이동으로 인한 위치 업로드 최소 간격
-  HEARTBEAT_MS: 4 * 60 * 1000, // 가만히 있어도 이 주기로 생존 신호
+  HEARTBEAT_MS: 90 * 1000, // 가만히 있어도 이 주기로 생존 신호(국가별 접속자 60초와 비슷하게 — 한쪽만 오래 비는 일을 줄인다)
 };
 
 export const PRESETS = [

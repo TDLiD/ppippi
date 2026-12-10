@@ -91,7 +91,7 @@ export function createPresence({ backend, store }) {
     await busy;
   }
 
-  const onVisible = () => { if (!document.hidden) sync(); };
+  const onVisible = () => { if (!document.hidden) sync(true); }; // 숨겼다 돌아오면(백그라운드에선 하트비트가 멈춤) 즉시 다시 게시
 
   return {
     start() {
@@ -103,6 +103,8 @@ export function createPresence({ backend, store }) {
         sync(keys.has('visible')); // 다시 공개로 전환하면 즉시 업로드
       }));
       document.addEventListener('visibilitychange', onVisible);
+      // 연결이 끊겼다 다시 붙으면 서버가 이미 내 노드를 지웠으므로 하트비트를 기다리지 않고 즉시 다시 게시한다
+      if (typeof backend.onReconnect === 'function') unsubs.push(backend.onReconnect(() => { lastAt = 0; onAt = 0; lastCard = ''; onSig = ''; sync(true); }));
       hb = setInterval(() => sync(), 60 * 1000);
       sync();
     },

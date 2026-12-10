@@ -328,6 +328,7 @@ export function createDemoBackend({ count = 24 } = {}) {
     /** 국가별 접속자 게시/삭제 — 위치와 무관. 데모는 서버가 없으므로 메모리에만 기록 */
     async registerPush() { return { ok: false, reason: 'demo' }; },
     async publishOnline(uid, cc, card) { selfOnline.cc = cc; selfOnline.card = card; },
+    onReconnect() { return () => {}; },
     async removeOnline() { selfOnline.cc = ''; selfOnline.card = null; },
     /** cc === 'ALL' 이면 전체. 서버 쿼리와 동일하게 상한을 적용한다 */
     async queryCountry(cc, limit = 100) {
