@@ -92,7 +92,12 @@ function bootMember() {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = label; b.dataset.lang = code;
     b.setAttribute('aria-pressed', String(getLang() === code));
-    b.addEventListener('click', () => { if (getLang() !== code) setLang(code); });
+    b.addEventListener('click', () => {
+      if (getLang() === code) return;
+      // v6.0.8: 로그인된 상태에서 메인 페이지를 보다가 언어를 바꾸면, 다시 불러온 뒤에도 그 페이지에 머문다(대시보드로 넘기지 않음)
+      try { if (store.get().phase === 'ready' && location.hash.replace(/^#/, '').split('?')[0] === '/welcome') sessionStorage.setItem('ppippi.langStay', '/welcome'); } catch { /* 저장 불가 환경 */ }
+      setLang(code);
+    });
     langBox.append(b);
   }
   // 화면 모드(라이트/다크). 저장값이 없으면 시스템 설정을 따른다.
@@ -105,6 +110,10 @@ function bootMember() {
   // 2) 라우터 (로그인 전에 열린 딥링크는 기억해 두었다가 준비되면 그곳으로 이동)
   let pendingPath = null;
   let homeReq = false; // 로고를 눌러 '메인 페이지'(/welcome)를 일부러 연 경우에는 대시보드로 되돌리지 않는다
+  try { // v6.0.8: 언어 변경으로 다시 불러온 경우, 메인 페이지(/welcome)에 있었다면 그대로 머문다(한 번만)
+    const stay = sessionStorage.getItem('ppippi.langStay'); sessionStorage.removeItem('ppippi.langStay');
+    if (stay === '/welcome') homeReq = true;
+  } catch { /* 저장 불가 환경 */ }
   $('.brand')?.addEventListener('click', () => { if (store.get().phase === 'ready') homeReq = true; });
   const router = createRouter({
     outlet: $('#view'),
