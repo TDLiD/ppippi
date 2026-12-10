@@ -198,3 +198,114 @@
 /* v5.9.9: '지금 할 일' 첫 항목 = 오늘의 한 가지 행동(크게·강조) */
 .dtd-list .dtd-row:first-child { padding-block: 14px; border-color: color-mix(in srgb, var(--brand) 45%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 16%, transparent), color-mix(in srgb, var(--brand-2) 8%, transparent)); font-weight: 800; box-shadow: 0 6px 18px color-mix(in srgb, var(--brand) 18%, transparent); }
 .dtd-row { min-width: 0; overflow-wrap: anywhere; }
+
+/* ═════════ [통합 v6.0.0] 아래는 구 dashboard-lux.css — 대시보드 럭셔리 레이어(기본 규칙 위에 얹는 부분) ═════════ */
+/* ppippi v5.6.7 — 대시보드 럭셔리 레이어 + 풀폭 반응형. dashboard.css 위에 얹는다(마크업·JS 변경 없음).
+   금색 헤어라인 테두리·유리 질감·오로라 배경·골드 숫자, 그리고 PC(≥1100)는 12칸 그리드로 화면을 가득 채우고
+   태블릿(700~1099)은 사이드바 옆 전폭, 모바일은 1~2열로 접힌다. 모션은 transform/opacity/background-position 만, reduced-motion 이면 정지. */
+
+/* ───────── 바탕: 은은한 오로라 ───────── */
+.page-dash {
+  --lux-gold: #e9b949; --lux-gold-2: #f6dc8c; --lux-line: color-mix(in srgb, var(--lux-gold) 42%, var(--line));
+  background:
+    radial-gradient(60% 38% at 8% 0%, color-mix(in srgb, #7c5cff 13%, transparent), transparent 70%),
+    radial-gradient(52% 34% at 96% 6%, color-mix(in srgb, var(--lux-gold) 14%, transparent), transparent 70%),
+    radial-gradient(50% 30% at 50% 100%, color-mix(in srgb, #ff3d7f 8%, transparent), transparent 70%);
+}
+
+/* ───────── 히어로 ───────── */
+.dash-hero {
+  min-height: 250px; padding: 30px 34px 26px; border-radius: 30px;
+  background:
+    radial-gradient(110% 130% at 100% 0%, #4630a8 0%, transparent 56%),
+    radial-gradient(80% 110% at 0% 100%, #1a6aa0 0%, transparent 58%),
+    radial-gradient(40% 60% at 55% 8%, rgb(233 185 73 / 16%), transparent 70%),
+    linear-gradient(135deg, #17142f, #0a0918 72%);
+  box-shadow: 0 34px 60px -30px rgb(20 10 60 / 80%), 0 0 0 1px rgb(233 185 73 / 45%) inset, 0 1px 0 rgb(255 255 255 / 16%) inset, 0 0 60px -20px rgb(233 185 73 / 30%);
+}
+.dash-hero::after { content: ''; position: absolute; left: 6%; right: 6%; top: 0; height: 2px; z-index: 3; pointer-events: none; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--lux-gold-2), var(--lux-gold), var(--lux-gold-2), transparent); opacity: 0.9; }
+.dh-kicker { display: inline-flex; align-items: center; gap: 10px; font-size: 11.5px; letter-spacing: 0.34em; color: var(--lux-gold-2); }
+.dh-kicker::before { content: ''; width: 26px; height: 1px; background: linear-gradient(90deg, transparent, var(--lux-gold)); }
+.dh-title { font-size: clamp(24px, 3.2vw, 44px); line-height: 1.14; letter-spacing: -0.04em;
+  background: linear-gradient(100deg, #f6dc8c 0%, #e9b949 28%, #fff4cf 50%, #e9b949 72%, #f6dc8c 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: lux-shimmer 7s ease-in-out infinite; }
+.dh-sub { font-size: clamp(13.5px, 1.25vw, 16px); max-width: 48ch; }
+.dh-chip { padding: 5px 12px; font-size: 12px; letter-spacing: 0.01em; box-shadow: 0 1px 0 rgb(255 255 255 / 10%) inset; }
+.dash-radar { max-width: 460px; }
+.dr-count { font-size: clamp(30px, 3vw, 42px); filter: drop-shadow(0 4px 14px rgb(233 185 73 / 45%)); }
+.dr-disc { box-shadow: 0 0 0 1.5px rgb(233 185 73 / 70%), 0 0 60px rgb(143 214 255 / 28%) inset, 0 30px 50px rgb(0 0 0 / 60%), 0 0 40px rgb(233 185 73 / 18%); }
+@keyframes lux-shimmer { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+
+/* ───────── KPI 타일 ───────── */
+.dash-tile {
+  padding: 18px 16px; border-radius: 22px;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(145deg, color-mix(in srgb, var(--tc) 70%, #fff), transparent 42%, color-mix(in srgb, var(--lux-gold) 70%, transparent)) border-box;
+  border: 1px solid transparent;
+  box-shadow: var(--shadow), 0 18px 34px -22px var(--tc);
+}
+.dash-tile::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(90% 90% at 0% 0%, color-mix(in srgb, var(--tc) 16%, transparent), transparent 62%); }
+.dash-tile:hover, .dash-tile:focus-visible { transform: translateY(-3px); box-shadow: var(--shadow-lg), 0 22px 38px -20px var(--tc); }
+.dt-num { font-size: clamp(28px, 2.6vw, 38px); background: linear-gradient(180deg, var(--text), color-mix(in srgb, var(--tc) 55%, var(--text))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dt-lab { letter-spacing: 0.01em; }
+
+/* ───────── 퀵 액션 ───────── */
+.dq { padding: 11px 18px 11px 12px; border-color: transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, color-mix(in srgb, var(--lux-gold) 80%, #fff), transparent 55%, color-mix(in srgb, var(--lux-gold) 60%, transparent)) border-box; }
+.dq-ico { width: 32px; height: 32px; background: linear-gradient(145deg, color-mix(in srgb, var(--lux-gold) 40%, var(--surface)), var(--brand-soft)); box-shadow: 0 1px 0 rgb(255 255 255 / 60%) inset; }
+
+/* ───────── 패널(할 일·추천·활동·안전·프로필·내 위치) ───────── */
+.dash-todo, .dash-card, .dash-place, .dash-picks .daily {
+  border: 1px solid transparent; border-radius: 22px;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(150deg, color-mix(in srgb, var(--lux-gold) 75%, transparent), transparent 38%, transparent 62%, color-mix(in srgb, var(--lux-gold) 50%, transparent)) border-box;
+  box-shadow: var(--shadow), 0 24px 40px -30px rgb(120 70 190 / 45%);
+}
+.dash-todo h2, .dash-card h2, .dash-place h2, .dash-picks h2 { display: flex; align-items: center; gap: 8px; letter-spacing: -0.01em; }
+.dash-card h2::before, .dash-place h2::before { content: ''; flex: none; width: 7px; height: 7px; transform: rotate(45deg); background: linear-gradient(135deg, var(--lux-gold-2), var(--lux-gold)); box-shadow: 0 0 10px var(--lux-gold); }
+.dtd-row { border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--lux-gold) 7%, var(--surface)), var(--surface)); }
+.dtd-row:hover, .dtd-row:focus-visible { border-color: var(--lux-gold); box-shadow: var(--shadow), 0 0 0 1px color-mix(in srgb, var(--lux-gold) 45%, transparent); transform: translateY(-1px); }
+.da-row { border-radius: 16px; }
+.dp-ring { width: 96px; height: 96px; box-shadow: 0 14px 26px -12px rgb(233 185 73 / 65%), 0 0 0 1px var(--lux-line); }
+.dp-in { width: 76px; height: 76px; } .dp-num { font-size: 22px; }
+.ds-go { color: var(--lux-gold); filter: brightness(0.85) saturate(1.2); }
+
+/* ───────── PC: 화면을 가득 채우는 12칸 그리드 ───────── */
+@media (min-width: 1100px) {
+  .page-dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; max-width: min(1560px, 100%); padding: 28px clamp(28px, 3.2vw, 56px) 48px; align-items: stretch; align-content: start; }
+  .page-dash > * { grid-column: 1 / -1; min-width: 0; }
+  .page-dash > .dash-hero { order: 0; } .page-dash > .dash-tiles { order: 1; } .page-dash > .dash-quick { order: 2; } .page-dash > .dash-todo { order: 3; } .page-dash > .dash-grid { order: 4; } .page-dash > .dash-trio { order: 5; } .page-dash > .dash-place { order: 6; } /* PC: 숫자 → 바로가기 → (할 일 | 추천) 순으로 한 화면에 */
+  .page-dash > .dash-todo { grid-column: span 5; }
+  .page-dash > .dash-grid { grid-column: span 7; }
+  .page-dash:has(.dash-picks .daily[hidden]) > .dash-todo { grid-column: 1 / -1; }
+  .page-dash:has(.dash-picks .daily[hidden]) > .dash-grid { display: none; }
+  .dash-todo { padding: 20px 22px; } .dtd-list { flex-direction: column; }
+  .dash-hero { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); padding: 40px 52px 34px; min-height: 320px; border-radius: 34px; }
+  .dash-tiles { gap: 16px; }
+  .dash-quick { overflow: visible; flex-wrap: nowrap; gap: 12px; } .dq { flex: 1 1 0; }
+}
+@media (min-width: 1500px) { .page-dash > .dash-trio { gap: 22px; } .dash-hero { min-height: 360px; } .dash-radar { max-width: 520px; } }
+
+/* ───────── 태블릿(사이드바 옆): 전폭 + 3열 타일 ───────── */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .page-dash { max-width: none; padding: 20px clamp(16px, 3vw, 32px) 32px; gap: 16px; }
+  .dash-tiles, .dash-tiles[data-n] { display: flex; flex-wrap: wrap; gap: 14px; }
+  .dash-tile, .dash-tile.last-odd { flex: 1 1 calc(33.333% - 14px); min-width: 150px; grid-column: auto; }
+  .dash-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); padding: 30px 30px 24px; }
+  .dash-trio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-quick { overflow: visible; flex-wrap: wrap; } .dq { flex: 1 1 calc(33.333% - 8px); }
+}
+
+/* ───────── 모바일 ───────── */
+@media (max-width: 699px) {
+  .page-dash { gap: 14px; padding: 12px 12px 24px; }
+  .dash-hero { min-height: 0; padding: 22px 18px 16px; border-radius: 26px; }
+  .dash-radar { max-width: min(340px, 92%); }
+  .dash-tile { padding: 14px 12px; border-radius: 20px; }
+  .dash-todo, .dash-card, .dash-place { border-radius: 20px; }
+  .dq { padding: 9px 14px 9px 10px; }
+}
+@media (max-width: 380px) { .dash-hero { padding: 18px 14px 14px; } .dh-title { font-size: 22px; } .dp-ring { width: 84px; height: 84px; } .dp-in { width: 66px; height: 66px; } }
+
+/* 모션 줄이기 */
+@media (prefers-reduced-motion: reduce) { .dh-title { animation: none; } .dash-tile, .dtd-row { transition: none; } }

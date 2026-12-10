@@ -11,6 +11,7 @@ import { initNotify } from './ui/notify.js';
 import { initCallUi } from './ui/call-ui.js';
 import { initAlertsUi } from './ui/alerts-ui.js';
 import { initGuestGate } from './ui/guest-gate.js';
+import { initOnboarding } from './ui/onboarding.js';
 import { initEffects } from './ui/effects.js';
 import { $ } from './utils/dom.js';
 import { avatarEl } from './ui/avatar.js';
@@ -217,11 +218,20 @@ function bootMember() {
   store.subscribe(['phase'], () => { if (store.get().phase === 'ready') refreshNotice(); });
   setInterval(() => { if (!document.hidden && store.get().phase === 'ready') refreshNotice(); }, 5 * 60 * 1000);
 
+  // v6.0.1: 로그인 직후 한가할 때 지도 라이브러리를 미리 받아 둔다(지도 탭 첫 진입이 즉시 뜨도록). 절약 모드(저사양/데이터 절약)에서는 건너뜀.
+  let leafletPrefetched = false;
+  store.subscribe(['phase'], () => {
+    if (leafletPrefetched || store.get().phase !== 'ready' || document.documentElement.classList.contains('lite')) return;
+    leafletPrefetched = true;
+    setTimeout(() => { for (const [href, as] of [['assets/vendor/leaflet/leaflet.css', 'style'], ['assets/vendor/leaflet/leaflet.js', 'script']]) { const l = document.createElement('link'); l.rel = 'prefetch'; l.as = as; l.href = href; document.head.append(l); } }, 1500);
+  });
+
   // 5) 시작
   initNotify();
   initCallUi();
   initAlertsUi();
   initGuestGate();
+  initOnboarding();
   initEffects();
   // v4.1.0: 이전에 로그인한 기록이 없으면 Firebase 준비를 기다리지 않고 시작 화면을 바로 보여 준다(첫 방문 체감 속도).
   // 로그인 기록이 있으면 기존처럼 로딩 → 결과 화면(깜빡임 방지).

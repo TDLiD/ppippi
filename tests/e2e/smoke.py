@@ -31,7 +31,7 @@ def run():
             locale="ko-KR", timezone_id="Asia/Seoul",
         )
         # 외부 CDN/타일은 차단 → 지도 실패 시 우아한 대체 화면 검증
-        ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
+        ctx.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com", "vendor/leaflet")), lambda r: r.abort())
         page = ctx.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
@@ -40,7 +40,7 @@ def run():
         # 1) 최초 로드: 버전 표시
         page.goto(BASE + "?member=1&demo=60&debug")
         page.wait_for_selector("#app-quote")
-        check("상단에는 요일 글귀(버전 없음), version.js v5.9.9", page.locator("#app-version").count() == 0 and len(page.inner_text("#app-quote").strip()) > 5 and page.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "5.9.9")
+        check("상단에는 요일 글귀(버전 없음), version.js v6.0.1", page.locator("#app-version").count() == 0 and len(page.inner_text("#app-quote").strip()) > 5 and page.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "6.0.1")
         check("DEMO 배지 표시", page.is_visible("#mode-pill"))
         page.wait_for_selector("#agree")
         check("로그인 전: 동의 전에는 버튼 비활성", page.is_disabled("text=게스트로 시작하기"))
@@ -116,7 +116,7 @@ def run():
         page.wait_for_selector("#vis")
         page.locator("#vis").uncheck()
         check("숨김 모드 전환", page.evaluate("window.__ppippi.store.get().visible === false"))
-        check("프로필 화면에 버전 정보", "v5.9.9" in page.inner_text(".about"))
+        check("프로필 화면에 버전 정보", "v6.0.1" in page.inner_text(".about"))
         page.screenshot(path=f"{OUT}/5-profile.png")
 
         # 7) 부하: 사용자 1500명 → 화면/메모리 상한 유지
@@ -125,7 +125,7 @@ def run():
             geolocation={"latitude": -6.2088, "longitude": 106.8456},
             permissions=["geolocation"], locale="ko-KR", timezone_id="Asia/Seoul",
         )
-        ctx2.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com")), lambda r: r.abort())
+        ctx2.route(lambda u: any(h in u for h in ("unpkg.com", "openstreetmap.org", "gstatic.com", "vendor/leaflet")), lambda r: r.abort())
         page2 = ctx2.new_page()
         page2.on("pageerror", lambda e: errors.append(f"pageerror(stress): {e}"))
         page2.goto(BASE + "?member=1&demo=1500&debug")

@@ -15,6 +15,8 @@ import { toast } from '../toast.js';
 import { avatarText } from '../avatar.js';
 import { createDailyPicks } from '../components/daily-picks.js';
 import { pageHero } from '../components/page-hero.js';
+import { createHeroDeck } from '../components/hero-deck.js';
+import { load, save } from '../../utils/storage.js';
 
 export function mount(root) {
   const cache = new Map();
@@ -74,6 +76,15 @@ export function mount(root) {
   const gate = h('div', { class: 'panel gate', hidden: true });
   const skeleton = h('div', { class: 'list', hidden: true }, [1, 2, 3].map(() => h('div', { class: 'card skeleton', 'aria-hidden': 'true' })));
   const list = h('div', { class: 'list', hidden: true });
+  // v6.0.0: 목록 | 카드(스와이프) 보기 전환 — 선택은 이 기기에 기억
+  let viewMode = load('prefs', {}).nbView === 'cards' ? 'cards' : 'list';
+  const modeBtns = [['list', t('nb.viewList')], ['cards', t('nb.viewCards')]].map(([k, label]) => h('button', { type: 'button', class: 'seg', role: 'radio', dataset: { view: k }, text: label, onclick: () => { viewMode = k; save('prefs', { ...load('prefs', {}), nbView: k }); render(); } }));
+  const modeBar = h('div', { class: 'segmented seg-view', role: 'radiogroup', 'aria-label': t('nb.viewLabel') }, modeBtns);
+  const deck = createHeroDeck({
+    onWave: (p) => actions.wave(p),
+    onChat: (p) => { location.hash = `#/chat/${actions.chatIdWith(p.uid)}`; },
+    onMore: (p) => onMore(p),
+  });
   const empty = h('div', { class: 'empty', hidden: true });
   const errBox = h('div', { class: 'note note-error', hidden: true });
   const nudgeKey = 'ppippi.verNudge';
@@ -95,8 +106,8 @@ export function mount(root) {
       radioBar,
       countryBar,
       filterBar,
-      h('div', { class: 'statusline' }, statusText, ghost, sortSel, refreshBtn),
-      errBox, autoBox, nudge, gate, skeleton, list, empty,
+      h('div', { class: 'statusline' }, statusText, ghost, modeBar, sortSel, refreshBtn),
+      errBox, autoBox, nudge, gate, skeleton, deck.el, list, empty,
     ),
   );
 
@@ -158,11 +169,14 @@ export function mount(root) {
 
     const loading = locOk && status === 'loading' && items.length === 0;
     skeleton.hidden = !loading;
-    list.hidden = !locOk;
+    const cardsOn = viewMode === 'cards' && locOk;
+    modeBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.view === viewMode)));
+    list.hidden = !locOk || cardsOn;
+    if (cardsOn) deck.update(items, ctxOf); else deck.hide();
     errBox.hidden = !(locOk && status === 'error');
     if (!errBox.hidden) setText(errBox, t('nb.error', { e: errMsg }));
 
-    if (locOk) {
+    if (locOk && !cardsOn) {
       reconcile(list, items, {
         key: (p) => p.uid,
         create: (p) => { const el = createPersonCard(); updatePersonCard(el, p, ctxOf(s, p)); return el; },
@@ -267,7 +281,7 @@ export function mount(root) {
 
   return {
     unmount() {
-      daily.destroy();
+      daily.destroy(); deck.destroy();
       root.removeEventListener('click', onClick);
       unsub();
       clearInterval(tick);

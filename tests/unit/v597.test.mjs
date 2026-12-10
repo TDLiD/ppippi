@@ -23,3 +23,32 @@ test('v5.9.9 사람 카드: 공통 관심사 우선·3개+N', () => {
   const pc = readFileSync(new URL('../../src/js/ui/components/person-card.js', import.meta.url), 'utf8');
   assert.match(pc, /tag-common/); assert.match(pc, /slice\(0, 3\)/); assert.match(pc, /tag-more/);
 });
+test('v6.0.0 스와이프 판정·남은 카드·모임 좌석·온보딩 조건', async () => {
+  const { swipeResult, remaining } = await import('../../src/js/ui/components/hero-deck.js');
+  assert.equal(swipeResult(120), 'wave'); assert.equal(swipeResult(-120), 'skip'); assert.equal(swipeResult(40), '');
+  assert.deepEqual(remaining([{ uid: 'a' }, { uid: 'b' }], new Set(['a'])).map((p) => p.uid), ['b']);
+  const { seatsOf } = await import('../../src/js/services/events.js');
+  assert.deepEqual(seatsOf({ m: 2, cap: 6 }), { filled: 3, empty: 3, more: 0, going: 3, cap: 6 });
+  assert.equal(seatsOf({ m: 0, cap: 20 }).more, 10);
+  const { shouldOnboard } = await import('../../src/js/ui/onboarding.js');
+  const base = { phase: 'ready', user: { uid: 'u', anonymous: false }, profile: { c: Date.now() - 1000 } };
+  assert.equal(shouldOnboard(base, {}), true);
+  assert.equal(shouldOnboard(base, { u: 1 }), false);
+  assert.equal(shouldOnboard({ ...base, user: { uid: 'u', anonymous: true } }, {}), false);
+  assert.equal(shouldOnboard({ ...base, profile: { c: Date.now() - 3 * 864e5 } }, {}), false);
+});
+test('v6.0.0 dashboard-lux 통합', () => {
+  assert.ok(!readFileSync(new URL('../../index.html', import.meta.url), 'utf8').includes('dashboard-lux.css'));
+  assert.ok(readFileSync(new URL('../../src/css/dashboard.css', import.meta.url), 'utf8').includes('구 dashboard-lux.css'));
+});
+test('v6.0.1 속도·모임 수정 소스 점검', () => {
+  const fb = readFileSync(new URL('../../src/js/services/backend/firebase.js', import.meta.url), 'utf8');
+  assert.match(fb, /String\(ev\.t\)\.slice\(0, 20\)/);          // 모임 대화방 이름 20자 규칙
+  assert.match(fb, /ppippi\.loginEmail/);                         // 아이디→이메일 기기 캐시
+  assert.ok(!/password.*localStorage|localStorage.*password/.test(fb.split('signInWithId')[1]?.slice(0, 2500) || ''));
+  const map = readFileSync(new URL('../../src/js/ui/views/map.js', import.meta.url), 'utf8');
+  assert.ok(!map.includes('unpkg.com') || map.includes('assets/vendor/leaflet'));
+  assert.ok(existsSync(new URL('../../assets/vendor/leaflet/leaflet.js', import.meta.url)));
+  const app = readFileSync(new URL('../../src/js/core/app.js', import.meta.url), 'utf8');
+  assert.match(app, /lastFix/);
+});

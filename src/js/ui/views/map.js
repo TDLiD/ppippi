@@ -21,11 +21,10 @@ import { genderEl } from '../gender.js';
 import { verifiedEl } from '../verified.js';
 import { createWhoPanel } from '../components/who-panel.js';
 
-const LEAFLET = {
-  css: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  cssSri: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=',
-  js: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-  jsSri: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=',
+// v6.0.1: Leaflet 을 앱과 같은 출처(assets/vendor/leaflet)에서 받는다 — unpkg 의 리다이렉트·DNS·TLS 왕복이 사라져 모바일에서 지도가 훨씬 빨리 뜬다(서비스 워커 캐시 대상이기도 함)
+export const LEAFLET = {
+  css: new URL('../../../../assets/vendor/leaflet/leaflet.css', import.meta.url).href,
+  js: new URL('../../../../assets/vendor/leaflet/leaflet.js', import.meta.url).href,
 };
 const BRAND = '#ff5a4f';
 
@@ -42,8 +41,8 @@ export async function mount(root) {
 
   try {
     await Promise.all([
-      loadCss(LEAFLET.css, { integrity: LEAFLET.cssSri, crossorigin: '' }),
-      loadScript(LEAFLET.js, { integrity: LEAFLET.jsSri, crossorigin: '' }),
+      loadCss(LEAFLET.css),
+      loadScript(LEAFLET.js),
     ]);
   } catch {
     hint.replaceChildren(

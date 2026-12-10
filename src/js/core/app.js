@@ -227,7 +227,9 @@ export async function startApp() {
     store.set({ countryUsers: [], countryCounts: [], countryPick: '', invites: [], countryStatus: 'idle', scope: 'nearby', me: null, nearby: [], waves: [], chats: [], blocked: [], friends: [], friendRequests: [], friendShares: {}, share: { m: 'off', x: 0 }, locStatus: 'idle', nearbyStatus: 'idle', updatedAt: 0 });
   }
 
+  let cachedFix = false; // 저장해 둔 직전 위치로 먼저 시작했는가(실제 GPS 확인 전)
   function applyPosition(p, source) {
+    if (source === 'gps') { cachedFix = false; save('lastFix', { lat: Math.round(p.lat * 1000) / 1000, lng: Math.round(p.lng * 1000) / 1000, t: Date.now() }); } // 대략 100m 단위(앱이 어차피 약 1km 격자만 공유)
     store.set({ me: { lat: p.lat, lng: p.lng, acc: p.acc ?? 0, source }, locStatus: 'ok', locError: '' });
   }
 
@@ -251,7 +253,12 @@ export async function startApp() {
     try { state = (await navigator.permissions?.query({ name: 'geolocation' }))?.state ?? 'prompt'; } catch { /* 일부 브라우저 미지원 */ }
     // iOS Safari 등은 허용한 뒤에도 permissions.query 가 'prompt' 를 돌려주고, 탭이 백그라운드에서 폐기돼 다시 열릴 때마다 위치 상태(메모리)가 초기화된다.
     // 그래서 "이전에 위치 확인에 성공한 적이 있으면" 안내 화면 없이 바로 다시 위치를 확인한다(이미 허용돼 있으면 팝업 없이 조용히 성공).
-    if (state === 'granted' || (state !== 'denied' && load('prefs', {}).locOk)) return actions.locate();
+    if (state === 'granted' || (state !== 'denied' && load('prefs', {}).locOk)) {
+      // v6.0.1: 30분 이내에 확인한 위치가 있으면 그 위치로 즉시 시작(내 주변·접속자 게시가 GPS 응답(수 초)을 기다리지 않는다) → 곧바로 실제 위치로 갱신
+      const lf = load('lastFix', null);
+      if (lf && Number.isFinite(lf.lat) && Number.isFinite(lf.lng) && Date.now() - Number(lf.t) < 30 * 60 * 1000 && !store.get().me) { cachedFix = true; store.set({ me: { lat: lf.lat, lng: lf.lng, acc: 0, source: 'gps' }, locStatus: 'ok', locError: '' }); }
+      return actions.locate();
+    }
     const manual = load('prefs', {}).manualLoc;
     if (manual && PRESETS.some((x) => x.id === manual)) return actions.useManualLocation(manual);
     store.set({ locStatus: state === 'denied' ? 'denied' : 'idle' });
@@ -261,7 +268,7 @@ export async function startApp() {
     if (session) leave();
     save('authHint', user ? 'in' : 'out');
     if (store.get().early) store.set({ early: false });
-    if (!user) { remove('bootCache'); remove('lastUid'); store.set({ phase: 'signedOut', user: null, profile: null, account: null, isAdmin: false, optimistic: false }); return; }
+    if (!user) { remove('bootCache'); remove('lastUid'); remove('lastFix'); store.set({ phase: 'signedOut', user: null, profile: null, account: null, isAdmin: false, optimistic: false }); return; }
     save('lastUid', user.uid); // 다음 실행 때 Firebase 인증과 병렬로 프로필을 미리 읽는 데 쓴다
     if (store.get().optimistic && store.get().user?.uid !== user.uid) store.set({ profile: null, user: null }); // 다른 계정이면 캐시 화면 폐기
     store.set({ user });
@@ -371,7 +378,8 @@ export async function startApp() {
         save('prefs', { ...load('prefs', {}), locOk: true });
       } catch (e) {
         store.set({ locStatus: e.code === 'DENIED' ? 'denied' : 'unavailable', locError: e.message });
-        if (e.code === 'DENIED') save('prefs', { ...load('prefs', {}), locOk: false });
+        if (e.code === 'DENIED') { save('prefs', { ...load('prefs', {}), locOk: false }); remove('lastFix'); }
+        if (cachedFix && e.code === 'DENIED') { cachedFix = false; store.set({ me: null }); } // 저장 위치로 시작했지만 권한이 거부됐다면 위치를 거둔다
         else if (load('prefs', {}).locOk && !locRetry) { // 일시적 실패(시간 초과/신호 없음): 한 번 조용히 재시도
           locRetry = setTimeout(() => { locRetry = null; if (store.get().locStatus !== 'ok' && store.get().user) actions.locate(); }, 4000);
         }

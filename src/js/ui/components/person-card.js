@@ -89,6 +89,7 @@ const pendingPub = new Set(); let pubTimer = 0;
 function schedulePub() { if (pubTimer || !pendingPub.size) return; pubTimer = setTimeout(() => { pubTimer = 0; const uids = [...pendingPub]; pendingPub.clear(); actions.loadTrustPub?.(uids); }, 250); }
 function paintTrustBadge(el) {
   const pub = store.get().trustPub[el.dataset.uid]; const tb = el._r?.tb; if (!tb) return;
+  el.dataset.trust = pub?.lv || '';
   if (!pub || !pub.lv) { tb.hidden = true; return; }
   const key = `${pub.lv}`; if (tb.dataset.k === key) { tb.hidden = false; return; } tb.dataset.k = key; tb.hidden = false;
   const b = h('span', { class: 'tb', dataset: { lv: pub.lv }, title: t('trust.pubTitle'), text: t(`trust.badge.${badgeKey(pub.lv)}`) }); tb.replaceChildren(b);

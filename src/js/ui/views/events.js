@@ -4,7 +4,7 @@ import { h, setText } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
 import { EVENTS, INTERESTS, INTEREST_BY_ID } from '../../config/constants.js';
-import { headcount, isFull, relWhen, filterEvents, eventDistance, topicsOf, rehostDraft, EVENT_TEMPLATES } from '../../services/events.js';
+import { headcount, isFull, seatsOf, relWhen, filterEvents, eventDistance, topicsOf, rehostDraft, EVENT_TEMPLATES } from '../../services/events.js';
 import { formatDistance } from '../../utils/geo.js';
 import { t, interestLabel } from '../../i18n/index.js';
 import { setAvatar } from '../avatar.js';
@@ -63,11 +63,21 @@ export function mount(root) {
         h('span', { class: 'person-name', text: r.n }),
         h('button', { class: 'btn btn-primary btn-sm', type: 'button', dataset: { act: 'ev-ok' }, text: t('ev.accept'), disabled: full, onclick: act(() => actions.eventDecide(ev, r, true)) }),
         h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'ev-no' }, text: t('ev.reject'), onclick: act(() => actions.eventDecide(ev, r, false)) })))) : null;
+    const r = relWhen(ev.at); const sk = seatsOf(ev);
+    const big = r.started ? t('ev.when.started') : r.soon ? t('ev.in', { n: r.soon }) : r.kind === 'today' ? t('ev.when.today', { t: clock(ev.at) }) : r.kind === 'tomorrow' ? t('ev.when.tomorrow', { t: clock(ev.at) }) : when(ev.at);
+    const seats = h('div', { class: 'ev-seats', title: `${sk.going}/${sk.cap}`, role: 'img', 'aria-label': t('ev.going', { n: sk.going }) },
+      ...Array.from({ length: sk.filled }, (_, i) => (i === 0 ? Object.assign(h('div', { class: 'avatar xs seat seat-host' }), {}) : h('span', { class: 'seat seat-on' }))),
+      ...Array.from({ length: sk.empty }, () => h('span', { class: 'seat seat-off' })), sk.more ? h('span', { class: 'seat-more small', text: `+${sk.more}` }) : null);
+    setAvatar(seats.firstChild, ev.he, ev.h);
+    const strip = h('div', { class: `ev-strip${r.started ? ' live' : r.soon ? ' soon' : ''}` },
+      h('strong', { class: 'ev-big', text: big }),
+      h('span', { class: 'ev-going' }, seats, h('small', { class: 'muted', text: t('ev.going', { n: sk.going }) })));
     return h('article', { class: 'panel ev-card', dataset: { id: ev.id, my: ev.my } },
       h('div', { class: 'ev-head' }, av, h('div', { class: 'ev-main' },
         h('strong', { class: 'ev-title', text: ev.t }), isRecommendedTopic(ev, topicScores(store.get().evRev || {})) && ev.my !== 'host' ? h('span', { class: 'pill pill-rec', dataset: { rec: '1' }, text: `👍 ${t('evr.rec')}` }) : null,
         h('span', { class: 'muted small' }, `${ev.hn} `, ev.pv ? verifiedEl(true) : '', ` · ${ev.my === 'host' ? t('ev.mine') : t('ev.host')}`)),
         h('span', { class: 'pill', text: `👥 ${headcount(ev)}/${ev.cap}` })),
+      strip,
       h('p', { class: 'ev-meta', text: `🕒 ${whenLabel(ev.at)} · 📍 ${ev.p}${dist == null ? '' : ` (${t('ev.dist', { d: formatDistance(dist) })})`}${topic ? ` · ${topic.icon} ${interestLabel(topic.id, topic.label)}` : ''}` }),
       ev.d ? h('p', { class: 'small', text: ev.d }) : '',
       h('div', { class: 'ev-actions' }, btns), reqBox);

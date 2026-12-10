@@ -20,6 +20,13 @@ export function cleanEvent(f, now = Date.now()) {
 export const isLive = (ev, now = Date.now()) => Number(ev?.at) > now - EVENTS.GRACE_MS;
 /** 현재 인원(주최자 포함) */
 export const headcount = (ev) => 1 + Math.max(0, Math.min(EVENTS.CAP_MAX - 1, Number(ev?.m) || 0));
+/** v6.0.0 좌석 묶음: 참석 예정(주최자 포함) / 남은 자리 — 최대 10칸까지만 그리고 나머지는 more */
+export function seatsOf(ev, max = 10) {
+  const cap = Math.max(1, Number(ev?.cap) || EVENTS.CAP_MAX); const n = Math.min(headcount(ev), cap);
+  const shown = Math.min(cap, max);
+  const filled = Math.min(n, shown);
+  return { filled, empty: shown - filled, more: Math.max(0, cap - shown), going: n, cap };
+}
 export const isFull = (ev) => headcount(ev) >= Number(ev?.cap || EVENTS.CAP_MAX);
 
 // ───────── v5.3.0: 목록 탐색(기간·주제 필터) · 상대 시간 · 거리 · 템플릿 ─────────

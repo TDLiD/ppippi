@@ -142,18 +142,27 @@ export async function createFirebaseBackend() {
       const raw = String(idOrEmail).trim();
       await withBusy(async () => {
         let email = raw;
+        const idKey = raw.toLowerCase();
+        // v6.0.1: 이 기기에서 전에 성공한 아이디는 이메일을 기억해 두었다가 '임시 세션 → 아이디 조회 → 정리' 왕복(느린 모바일망에서 수 초)을 건너뛴다.
+        //  비밀번호는 저장하지 않는다. 실패하면(이메일 변경/오타 등) 기존 방식으로 한 번 더 시도한다.
+        const memo = () => { try { return JSON.parse(localStorage.getItem('ppippi.loginEmail') || '{}'); } catch { return {}; } };
         if (!raw.includes('@')) {
+          const known = memo()[idKey];
+          if (typeof known === 'string' && known.includes('@')) {
+            try { await A.signInWithEmailAndPassword(auth, known, password); return; } catch (e) { if (!/invalid-credential|user-not-found|wrong-password|invalid-email/.test(String(e?.code || ''))) throw e; }
+          }
           // 아이디 → 이메일 조회에는 읽기 권한이 필요해 임시 익명 세션을 쓴다. 조회가 끝나면 **로그인 전에** 먼저 정리한다.
           // (v3.8.0 수정) 예전에는 로그인 후에 deleteUser(익명) 를 호출했는데, Firebase SDK 의 deleteUser 는 대상이
           //  현재 사용자가 아니어도 auth.signOut() 을 수행해 방금 로그인한 계정까지 로그아웃되어 로그인 화면으로 튕겼다.
           const temp = await ensureSession();
           let s;
-          try { s = await D.get(ref(`loginIds/${raw.toLowerCase()}`)); } catch (e) { await releaseTemp(temp); throw e; }
+          try { s = await D.get(ref(`loginIds/${idKey}`)); } catch (e) { await releaseTemp(temp); throw e; }
           await releaseTemp(temp);
           if (!s.exists()) throw authError('auth/invalid-credential'); // 존재 여부를 구분해 알려주지 않는다(계정 열거 방지)
           email = s.val().e;
         }
         await A.signInWithEmailAndPassword(auth, email, password);
+        if (!raw.includes('@')) { try { localStorage.setItem('ppippi.loginEmail', JSON.stringify({ ...memo(), [idKey]: email })); } catch { /* 저장 실패는 무시 */ } }
       });
       emitAuth();
     },
@@ -196,7 +205,7 @@ export async function createFirebaseBackend() {
     async alertClear(uid, id) { await D.remove(ref(`alerts/${uid}/${id}`)); },
     // ───── v3.19.0 동네 모임 (events/{id}, eventJoin/{id}/{uid}) ─────
     async eventCreate(ev) {
-      const gid = await this.createGroup({ uid: ev.h, n: ev.hn, e: ev.he }, ev.t, []); // 모임 대화방(승인된 사람만 초대)
+      const gid = await this.createGroup({ uid: ev.h, n: ev.hn, e: ev.he }, String(ev.t).slice(0, 20), []); // v6.0.1: 대화방 이름 규칙은 20자(모임 제목은 30자) — 21자 이상이면 permission_denied // 모임 대화방(승인된 사람만 초대)
       const id = D.push(ref('events')).key;
       const rec = { h: ev.h, hn: ev.hn, he: ev.he, t: ev.t, p: ev.p, at: ev.at, cap: ev.cap, g: ev.g, c: ts(), gid, m: 0 };
       if (ev.d) rec.d = ev.d; if (ev.i) rec.i = ev.i; if (ev.pv) rec.pv = true;

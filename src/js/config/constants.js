@@ -22,7 +22,7 @@ export const LIMITS = {
 };
 
 export const POLL = {
-  BASE_MS: 30 * 1000, // 근처 목록 폴링 주기 (리스너 대신 폴링 → 대역폭/메모리 절약)
+  BASE_MS: 20 * 1000, // 근처 목록 폴링 주기 (리스너 대신 폴링 → 대역폭/메모리 절약)
   MAX_MS: 4 * 60 * 1000, // 실패 시 지수 백오프 상한
   MANUAL_MIN_MS: 3000, // 수동 새로고침 최소 간격
   RADIUS_DEBOUNCE_MS: 350,
