@@ -347,6 +347,8 @@ export const id = {
   "pl.newsKo": "Berita utama berbahasa Korea tentang {place}",
   "pl.fxOfficial": "Kurs referensi resmi, {d}",
   "pl.newsNaver": "Naver News · {n} terbaru tentang {place}",
+  "pl.newsStaleAt": "daftar lama — artikel server terbaru dari {ago}",
+  "pl.newsLive": "pencarian langsung (berita server sudah usang)",
   "pl.none": "Tidak ada yang ditampilkan",
   "pl.unavail": "Tidak dapat dimuat saat ini",
   "pl.newsEmpty": "Berita Naver belum siap (admin perlu menjalankan pembaruan berita)",

@@ -347,6 +347,8 @@ export const zh = {
   "pl.newsKo": "{place} 相关韩语头条",
   "pl.fxOfficial": "{d} 买卖基准汇率（银行公布）",
   "pl.newsNaver": "NAVER 新闻 · {place} 最新 {n} 条",
+  "pl.newsStaleAt": "较旧列表 — 服务器最新文章发布于{ago}",
+  "pl.newsLive": "实时搜索(服务器新闻已过期)",
   "pl.none": "暂无可显示的信息",
   "pl.unavail": "暂时无法加载",
   "pl.newsEmpty": "NAVER 新闻尚未准备好(需要管理员运行新闻刷新)",

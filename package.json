@@ -1,6 +1,6 @@
 {
   "name": "ppippi",
-  "version": "5.8.1",
+  "version": "5.8.3",
   "private": true,
   "description": "위치 기반 친구 만들기 웹 (GitHub Pages + Firebase Realtime Database)",
   "type": "module",

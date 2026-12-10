@@ -347,6 +347,8 @@ export const ja = {
   "pl.newsKo": "{place} 関連の韓国語見出し",
   "pl.fxOfficial": "{d} 売買基準率（銀行公示）",
   "pl.newsNaver": "NAVERニュース · {place} 最新{n}件",
+  "pl.newsStaleAt": "古い一覧です — サーバーの最新記事は{ago}",
+  "pl.newsLive": "リアルタイム検索(サーバーのニュースが古いため)",
   "pl.none": "表示できる情報がありません",
   "pl.unavail": "今は読み込めませんでした",
   "pl.newsEmpty": "NAVERニュースはまだ準備できていません(管理者がニュース更新を実行する必要があります)",

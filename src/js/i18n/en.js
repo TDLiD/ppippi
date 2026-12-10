@@ -347,6 +347,8 @@ export const en = {
   "pl.newsKo": "Korean-language headlines about {place}",
   "pl.fxOfficial": "Official reference rate, {d}",
   "pl.newsNaver": "Naver News · latest {n} on {place}",
+  "pl.newsStaleAt": "older list — newest server article is from {ago}",
+  "pl.newsLive": "live search (server news is out of date)",
   "pl.none": "Nothing to show",
   "pl.unavail": "Couldn’t load right now",
   "pl.newsEmpty": "Naver news isn’t ready yet (the admin needs to run the news refresh)",

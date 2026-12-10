@@ -347,6 +347,8 @@ export const ko = {
   "pl.newsKo": "{place} 관련 한국어 헤드라인",
   "pl.fxOfficial": "{d} 매매기준율(은행 고시)",
   "pl.newsNaver": "네이버 뉴스 · {place} 최신 {n}건",
+  "pl.newsStaleAt": "서버 목록의 최신 기사가 {ago} 것이라 오래된 목록이에요",
+  "pl.newsLive": "실시간 검색(서버 뉴스가 오래돼 대신 표시)",
   "pl.none": "표시할 정보가 없어요",
   "pl.unavail": "지금은 불러오지 못했어요",
   "pl.newsEmpty": "네이버 뉴스가 아직 준비되지 않았어요 (관리자가 뉴스 갱신을 실행해야 해요)",

@@ -61,3 +61,19 @@ test('추천 정렬: 인증·좋았던 주최자는 위로, 별로였던 주최�
   assert.ok(VERIFIED_BONUS > 0); eng.stop();
 });
 test.after(() => setTimeout(() => process.exit(0), 100).unref());
+// ── v5.8.2: 서버 뉴스 캐시 신선도 ──
+const PI = await import('../../src/js/services/placeinfo.js');
+test('newsFreshness: 3시간 이내만 신선, t 없음/미래값은 오래된 것으로', () => {
+  const now = 1_800_000_000_000;
+  assert.equal(PI.NAVER_FRESH_MS, 3 * 3600e3);
+  assert.deepEqual(PI.newsFreshness({ t: now - 10 * 60e3 }, now), { fresh: true, ageMs: 10 * 60e3, newest: 0 });
+  assert.equal(PI.newsFreshness({ t: now - 3 * 3600e3 }, now).fresh, true);
+  assert.equal(PI.newsFreshness({ t: now - 3 * 3600e3 - 1 }, now).fresh, false);
+  assert.equal(PI.newsFreshness({ t: now - 17 * 3600e3 }, now).fresh, false);
+  for (const bad of [null, {}, { t: 0 }, { t: 'x' }, { t: now + 3600e3 }]) assert.equal(PI.newsFreshness(bad, now).fresh, false);
+});
+test('newsFreshness: 저장은 최근이어도 가장 새 기사가 12시간 넘게 오래됐으면 오래된 목록', () => {
+  const now = 1_800_000_000_000;
+  assert.equal(PI.newsFreshness({ t: now - 600e3, list: [{ p: now - 20 * 3600e3 }, { p: now - 30 * 3600e3 }] }, now).fresh, false);
+  assert.equal(PI.newsFreshness({ t: now - 600e3, list: [{ p: now - 2 * 3600e3 }, { p: now - 30 * 3600e3 }] }, now).fresh, true);
+});
