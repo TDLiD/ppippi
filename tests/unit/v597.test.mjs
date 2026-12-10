@@ -15,3 +15,7 @@ test('v5.9.7 국기 폰트: 파일·@font-face·Windows 클래스', () => {
   assert.match(css, /html\.flagfont/);
   assert.match(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), /classList\.add\('flagfont'\)/);
 });
+test('v5.9.8 이미 대화방 있는 상대의 인사 수락은 방을 다시 만들지 않는다', () => {
+  const app = readFileSync(new URL('../../src/js/core/app.js', import.meta.url), 'utf8');
+  assert.match(app, /s\.chats\.find\(\(c\) => c\.w === w\.from && !c\.g\)/);
+});

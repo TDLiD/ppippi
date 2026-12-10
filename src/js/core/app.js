@@ -650,6 +650,9 @@ export async function startApp() {
     async acceptWave(w) {
       if (actions.guestGate('chat')) return undefined;
       const s = store.get();
+      // v5.9.7: 이미 이 사람과 대화방이 있으면(규칙상 chats 는 새로 만들 수만 있다) 방을 다시 만들지 않고 인사만 지우고 기존 방으로 연결한다
+      const ex = s.chats.find((c) => c.w === w.from && !c.g);
+      if (ex) { await safe(() => backend.declineWave(s.user.uid, w.from), t('err.accept')); return ex.id; }
       return safe(() => backend.acceptWave({ uid: s.user.uid, n: s.profile.n, e: s.profile.e }, { uid: w.from, n: w.n, e: w.e }), t('err.accept'));
     },
     chatIdWith: (uid) => pairId(store.get().user.uid, uid),

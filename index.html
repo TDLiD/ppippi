@@ -30,16 +30,16 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="src/css/tokens.css?v=5.9.7">
-  <link rel="stylesheet" href="src/css/layout.css?v=5.9.7">
-  <link rel="stylesheet" href="src/css/components.css?v=5.9.7">
-  <link rel="stylesheet" href="src/css/premium.css?v=5.9.7">
-  <link rel="stylesheet" href="src/css/tabs.css?v=5.9.7">
-  <link rel="stylesheet" href="src/css/landing.css?v=5.9.7">
-  <link rel="stylesheet" href="src/css/dashboard.css?v=5.9.7">
-  <link rel="stylesheet" href="src/css/dashboard-lux.css?v=5.9.7">
-  <link rel="stylesheet" href="src/css/trust.css?v=5.9.7">
-  <link rel="stylesheet" href="src/css/footer.css?v=5.9.7">
+  <link rel="stylesheet" href="src/css/tokens.css?v=5.9.8">
+  <link rel="stylesheet" href="src/css/layout.css?v=5.9.8">
+  <link rel="stylesheet" href="src/css/components.css?v=5.9.8">
+  <link rel="stylesheet" href="src/css/premium.css?v=5.9.8">
+  <link rel="stylesheet" href="src/css/tabs.css?v=5.9.8">
+  <link rel="stylesheet" href="src/css/landing.css?v=5.9.8">
+  <link rel="stylesheet" href="src/css/dashboard.css?v=5.9.8">
+  <link rel="stylesheet" href="src/css/dashboard-lux.css?v=5.9.8">
+  <link rel="stylesheet" href="src/css/trust.css?v=5.9.8">
+  <link rel="stylesheet" href="src/css/footer.css?v=5.9.8">
   <!-- v5.9.1: 스타일시트를 모듈 사전 로딩보다 먼저 선언 — 첫 화면을 막는 건 CSS 뿐이라 먼저 요청되게 한다 -->
   <!-- preload:start (scripts/gen-preload.mjs 가 생성 — 직접 수정 금지) -->
   <link rel="modulepreload" href="src/js/utils/storage.js">
@@ -110,7 +110,7 @@
         <img class="brand-mark" fetchpriority="high" decoding="async" src="assets/img/logo-kr-48.webp" srcset="assets/img/logo-kr-48.webp 1x, assets/img/logo-kr-96.webp 2x, assets/img/logo-kr-144.webp 3x" width="148" height="44" alt="삐삐" decoding="async">
       </a>
       <span id="mode-pill" class="pill pill-demo" hidden>DEMO</span>
-  <!-- v5.9.7: 수락 팝업 중복 방지·Windows 국기 폰트 · v5.9.6: 메인 접속자 요약 아바타·국가명 · v5.9.5: 배포 직후 옛 모듈 섞임 방지(SW 재확인) · v5.9.4: 모임 탭·메인 접속자 요약 · v5.9.3: 로고→메인 페이지·회원 바로가기 · v5.9.2: 근처 조회 접두 범위 복구·재연결 즉시 재게시 · v5.9.1: 로딩 성능(공통/화면별 선로딩 분리·ko 사전 지연·정적 첫 화면)·반응형 보강 · v5.9.0: 위치·접속자 조회 범위 제한·사진 승인 게이트·신규 계정 메시지 서버 차단·정원 재계산 · v5.8.3: 뉴스 목록 최신 기사 시각도 검사 · v5.8.2: 서버 뉴스 캐시 신선도(3시간) · v5.7.0: 반경 자동 확장·정책 문서 3종·신규 계정 제한·채팅 안전 배너 · v5.8.1: 격자 상한 분할 조회·위치/인사 규칙 시뮬레이터 테스트 -->
+  <!-- v5.9.8: 이미 대화방 있는 상대의 인사 수락 오류 수정 · v5.9.7: 수락 팝업 중복 방지·Windows 국기 폰트 · v5.9.6: 메인 접속자 요약 아바타·국가명 · v5.9.5: 배포 직후 옛 모듈 섞임 방지(SW 재확인) · v5.9.4: 모임 탭·메인 접속자 요약 · v5.9.3: 로고→메인 페이지·회원 바로가기 · v5.9.2: 근처 조회 접두 범위 복구·재연결 즉시 재게시 · v5.9.1: 로딩 성능(공통/화면별 선로딩 분리·ko 사전 지연·정적 첫 화면)·반응형 보강 · v5.9.0: 위치·접속자 조회 범위 제한·사진 승인 게이트·신규 계정 메시지 서버 차단·정원 재계산 · v5.8.3: 뉴스 목록 최신 기사 시각도 검사 · v5.8.2: 서버 뉴스 캐시 신선도(3시간) · v5.7.0: 반경 자동 확장·정책 문서 3종·신규 계정 제한·채팅 안전 배너 · v5.8.1: 격자 상한 분할 조회·위치/인사 규칙 시뮬레이터 테스트 -->
       <!-- v5.6.12: 버전 표시는 하단 푸터로 옮기고, 이 자리에는 요일별 '친구' 글귀(ko/en/id/ja/zh)가 들어간다(main.js → ui/quote.js) -->
       <p id="app-quote" class="top-quote" aria-label="오늘의 한마디"></p>
       <span class="spacer"></span>
@@ -137,6 +137,6 @@
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <noscript><p style="padding:24px">ppippi needs JavaScript. · ppippi 는 JavaScript 가 필요해요. · ppippi memerlukan JavaScript.</p></noscript>
-  <script type="module" src="src/js/main.js?v=5.9.7"></script>
+  <script type="module" src="src/js/main.js?v=5.9.8"></script>
 </body>
 </html>
