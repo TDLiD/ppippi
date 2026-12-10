@@ -8,6 +8,7 @@ import { createGlobe } from '../components/globe.js';
 import { PROMO_ART } from '../promo-art.js';
 import { startOrbit } from '../components/promo-orbit.js';
 import { flagOf } from '../../utils/country.js';
+import { avatarEl } from '../avatar.js';
 import { validId, validEmail, passwordChecks } from '../../utils/validate.js';
 
 export function mount(root) {
@@ -256,8 +257,8 @@ export function mount(root) {
         if (!wrap.isConnected) return;
         cnt.textContent = t('wel.liveCount', { n: all.length });
         const by = new Map(); for (const r of all) by.set(r.cc, (by.get(r.cc) || 0) + 1);
-        chips.replaceChildren(...[...by].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([cc, n]) => h('span', { class: 'live-chip', text: `${flagOf(cc)} ${cc} ${n}` })));
-        rows.replaceChildren(...all.slice(0, 5).map((r) => h('li', null, h('span', { class: 'live-e', 'aria-hidden': 'true', text: r.e }), h('span', { class: 'live-name', text: r.n }), h('span', { class: 'live-cc', text: flagOf(r.cc) }))));
+        chips.replaceChildren(...[...by].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([cc, n]) => h('span', { class: 'live-chip', text: `${flagOf(cc)} ${t(`cty.${cc}`)} ${n}` })));
+        rows.replaceChildren(...all.slice(0, 5).map((r) => h('li', null, avatarEl(r.e, 'avatar sm', r.uid), h('span', { class: 'live-name', text: r.n }), h('span', { class: 'live-cc muted small', text: `${flagOf(r.cc)} ${t(`cty.${r.cc}`)}` }))));
         note.hidden = all.length > 0; note.textContent = t('wel.liveEmpty');
       }).catch(() => { if (!wrap.isConnected) return; cnt.textContent = '–'; note.hidden = false; note.textContent = t('wel.liveErr'); });
       const HUB = [['dashboard', '📊', '/dashboard', 'tab.dashboard'], ['map', '🗺️', '/map', 'tab.map'], ['nearby', '🧭', '/nearby', 'tab.discover'], ['events', '🗓️', '/events', 'tab.events'], ['inbox', '💬', '/inbox', 'tab.messages'], ['profile', '🙂', '/profile', 'tab.profile']];

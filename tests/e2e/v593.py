@@ -19,6 +19,8 @@ with sync_playwright() as pw:
         chk(f'[{w}] 바로가기 6개(모임 포함)', p.locator('.hub-card').count() == 6)
         p.wait_for_function("() => { const e = document.querySelector('.live-n'); return e && e.textContent.trim() !== '…'; }", timeout=8000)
         chk(f'[{w}] 접속자 요약 표시', p.locator('.live-box .live-n').count() == 1 and p.locator('.live-box .live-n').inner_text().strip() not in ('', '…'), p.locator('.live-box').inner_text())
+        chk(f'[{w}] 접속자 행: 아바타 그림(이미지/SVG)이 있고 코드 문자열(예: pxfw061n)이 글자로 나오지 않는다', p.locator('.live-rows li .avatar').count() >= 1 and not __import__('re').search(r'\\b[pa][0-9a-z]{6,7}\\b', p.inner_text('.live-rows')), p.inner_text('.live-rows'))
+        chk(f'[{w}] 국가는 이름과 함께', '인도네시아' in p.inner_text('.live-box') or '대한민국' in p.inner_text('.live-box') or '한국' in p.inner_text('.live-box'), p.inner_text('.live-box'))
         chk(f'[{w}] 내 주변 인원 표시', '내 주변' in p.inner_text('.live-box') or '위치를 켜면' in p.inner_text('.live-box'))
         chk(f'[{w}] 로그인 패널(구글/게스트 버튼)은 없다', p.locator('#go-login').count() == 0)
         chk(f'[{w}] 환영 문구에 이름', '테스터' in p.inner_text('.auth-panel h2'), p.inner_text('.auth-panel h2'))

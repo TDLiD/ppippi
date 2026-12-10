@@ -182,7 +182,8 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
 .welcome .live-chip { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: rgb(255 255 255 / 10%); }
 .welcome .live-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .welcome .live-rows li { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.welcome .live-e { font-size: 20px; flex: none; }
+.welcome .live-rows .avatar { flex: none; }
+.welcome .live-cc { flex: none; white-space: nowrap; }
 .welcome .live-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .welcome .hub-mini { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .welcome .hub-mini .hub-card { flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 2px; text-align: center; }
