@@ -90,7 +90,7 @@
 .topbar .spacer { flex: 0 0 0; }
 @media (prefers-reduced-motion: reduce) { .top-quote.run > span { animation: none; } .top-quote > span { display: block; overflow: hidden; text-overflow: ellipsis; } }
 @media (max-width: 460px) { .top-quote { font-size: 11px; } }
-@media (max-width: 380px) { .top-quote { font-size: 10px; } }
+@media (max-width: 380px) { .top-quote { font-size: 11px; } }
 
 /* ───────── PC(데스크톱) 레이아웃 ─────────
    ≥1000px: 전체 폭 사용 · 좌측 사이드바 내비게이션 · 넓은 본문(카드 다단). 모바일 컬럼은 그 미만에서만 유지. */
@@ -186,7 +186,7 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 @media (max-height: 480px) and (orientation: landscape) and (max-width: 999px) {
   :root { --top-h: 44px; --tab-h: 48px; }
   .welcome .hero-art, .features { display: none; }
-  .tabbar a { font-size: 10px; }
+  .tabbar a { font-size: 11px; }
   .tabbar .ti { font-size: 18px; }
   .composer { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 }
@@ -254,3 +254,19 @@ html.lite .boot-skel i { animation: none; }
 .chat-safe-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #fff7e6; border-bottom: 1px solid #f0d9a8; color: #5b4300; }
 .chat-safe-banner p { margin: 0; flex: 1; line-height: 1.4; }
 .chat-safe-btn { font-size: 1.1rem; }
+
+/* v5.9.1 첫 화면(JS 로딩 전)에도 글자가 보이도록 정적 안내 문구 — CSS 만 받으면 바로 첫 페인트 */
+.boot-note { margin: 10px 0 0; font-size: 13px; letter-spacing: .06em; color: var(--muted, #8a8f9c); text-align: center; }
+
+/* ───────── v5.9.1 반응형·접근성 보강 (70·80 세대 포함) ─────────
+   · 터치 대상은 가능한 한 36~44px, 보조 글자는 11.5px 이상. 상단바가 좁아도 넘치지 않게 폭은 조금만 늘린다. */
+.brand { min-height: 44px; }
+.me-chip small { font-size: 11.5px; }
+
+/* 상단바는 좁아서 버튼 크기는 그대로 두고, 눈에 보이지 않는 ::after 로 눌리는 영역만 넓힌다(주변 레이아웃 불변) */
+@media (pointer: coarse) {
+  .lang-switch button, .logout-btn { position: relative; }
+  .lang-switch button::after { content: ''; position: absolute; inset: -7px -3px; }
+  .logout-btn::after { content: ''; position: absolute; inset: -6px -9px; }
+  .topbar a, .topbar button { touch-action: manipulation; }
+}

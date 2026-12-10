@@ -232,9 +232,10 @@ function bootMember() {
   // v5.2.2: 로그인 후 한가할 때 나머지 화면 코드를 미리 받아 둔다 → 탭 이동이 즉시(느린 모바일망에서 화면마다 기다리지 않게). 데이터 절약 모드면 건너뜀.
   let warmed = false;
   store.subscribe(['phase'], () => {
-    if (warmed || store.get().phase !== 'ready' || navigator.connection?.saveData) return; warmed = true;
+    if (warmed || store.get().phase !== 'ready' || navigator.connection?.saveData || /(^|-)(2g|3g)$/.test(navigator.connection?.effectiveType || '')) return; warmed = true;
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 800));
-    const todo = routes.filter((r) => !r.path.includes(':')).map((r) => r.load);
+    // v5.9.1: 하단 탭 화면을 먼저, 환영·약관 같은 공개 화면(회원은 거의 안 감)과 채팅(:id)은 미리 받지 않는다 → 불필요한 지구본·문서 코드 다운로드 제거
+    const todo = routes.filter((r) => !r.path.includes(':') && !r.public).sort((x, y) => (y.tab ? 1 : 0) - (x.tab ? 1 : 0)).map((r) => r.load);
     const next = () => { const f = todo.shift(); if (!f) return; f().catch(() => {}); idle(next, { timeout: 4000 }); };
     idle(next, { timeout: 4000 });
   });

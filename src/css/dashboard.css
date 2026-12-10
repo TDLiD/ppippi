@@ -171,7 +171,7 @@
   .dash-tile.last-odd { grid-column: 1 / -1; }
   .dt-num { font-size: 24px; }
 }
-@media (max-width: 380px) { .tabbar a { font-size: 10px; } .dt-ico { width: 40px; height: 40px; font-size: 19px; } }
+@media (max-width: 380px) { .tabbar a { font-size: 10.5px; } .dt-ico { width: 40px; height: 40px; font-size: 19px; } }
 
 /* ───────── 모션 줄이기 ───────── */
 @media (prefers-reduced-motion: reduce) {

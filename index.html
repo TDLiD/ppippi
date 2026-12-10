@@ -13,10 +13,10 @@
   <!-- 성능: Firebase SDK 를 앱 코드와 동시에 내려받기 시작(?demo 는 제외). 로딩 순서가 직렬이면 모바일에서 수 초 늦어진다 -->
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <script>
-    try { // 선택 언어 사전도 미리(ko 는 정적 import 로 이미 목록에 있음)
+    try { // 선택 언어 사전만 미리(v5.9.1: ko 도 선택했을 때만)
       let lg = JSON.parse(localStorage.getItem('ppippi.prefs') || '{}').lang; // 저장된 선택이 없으면 지역(시간대) 기준: 인니 id · 한국 ko · 그 외 en (i18n/index.js regionLang 과 같은 규칙)
       if (!lg) { const z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; lg = /^Asia\/(Jakarta|Pontianak|Makassar|Jayapura)$/.test(z) ? 'id' : z === 'Asia/Seoul' ? 'ko' : 'en'; }
-      if (['en', 'id', 'ja', 'zh'].indexOf(lg) >= 0) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = 'src/js/i18n/' + lg + '.js'; document.head.appendChild(l); }
+      if (['ko', 'en', 'id', 'ja', 'zh'].indexOf(lg) >= 0) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = 'src/js/i18n/' + lg + '.js'; document.head.appendChild(l); }
     } catch (e) { /* 무시 */ }
     try { // v5.5.0: 재방문(로그인 기록 있음)이면 첫 화면 모듈을 main.js 와 병렬로 미리 받는다 + 저사양/느린 망이면 'lite'(블러·상시 애니메이션 경감)
       if (localStorage.getItem('ppippi.authHint') === '"in"') { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = 'src/js/ui/views/dashboard.js'; document.head.appendChild(l); }
@@ -29,6 +29,17 @@
       }
     }
   </script>
+  <link rel="stylesheet" href="src/css/tokens.css?v=5.9.1">
+  <link rel="stylesheet" href="src/css/layout.css?v=5.9.1">
+  <link rel="stylesheet" href="src/css/components.css?v=5.9.1">
+  <link rel="stylesheet" href="src/css/premium.css?v=5.9.1">
+  <link rel="stylesheet" href="src/css/tabs.css?v=5.9.1">
+  <link rel="stylesheet" href="src/css/landing.css?v=5.9.1">
+  <link rel="stylesheet" href="src/css/dashboard.css?v=5.9.1">
+  <link rel="stylesheet" href="src/css/dashboard-lux.css?v=5.9.1">
+  <link rel="stylesheet" href="src/css/trust.css?v=5.9.1">
+  <link rel="stylesheet" href="src/css/footer.css?v=5.9.1">
+  <!-- v5.9.1: 스타일시트를 모듈 사전 로딩보다 먼저 선언 — 첫 화면을 막는 건 CSS 뿐이라 먼저 요청되게 한다 -->
   <!-- preload:start (scripts/gen-preload.mjs 가 생성 — 직접 수정 금지) -->
   <link rel="modulepreload" href="src/js/utils/storage.js">
   <link rel="modulepreload" href="src/js/ui/display.js">
@@ -37,7 +48,6 @@
   <link rel="modulepreload" href="src/js/config/constants.js">
   <link rel="modulepreload" href="src/js/core/state.js">
   <link rel="modulepreload" href="src/js/core/actions.js">
-  <link rel="modulepreload" href="src/js/i18n/ko.js">
   <link rel="modulepreload" href="src/js/i18n/index.js">
   <link rel="modulepreload" href="src/js/core/router.js">
   <link rel="modulepreload" href="src/js/routes.js">
@@ -85,35 +95,21 @@
   <link rel="modulepreload" href="src/js/config/company.js">
   <link rel="modulepreload" href="src/js/ui/footer.js">
   <link rel="modulepreload" href="src/js/ui/quote.js">
-  <link rel="modulepreload" href="src/js/ui/components/profile-form.js">
-  <link rel="modulepreload" href="src/js/ui/components/globe.js">
-  <link rel="modulepreload" href="src/js/ui/promo-art.js">
-  <link rel="modulepreload" href="src/js/ui/components/promo-orbit.js">
-  <link rel="modulepreload" href="src/js/ui/views/welcome.js">
   <link rel="modulepreload" href="src/js/utils/emailhash.js">
   <link rel="modulepreload" href="src/js/utils/netinfo.js">
   <link rel="modulepreload" href="src/js/services/backend/firebase.js">
+  <script>(function(){var D={"w":["src/js/ui/components/profile-form.js","src/js/ui/components/globe.js","src/js/ui/promo-art.js","src/js/ui/components/promo-orbit.js","src/js/ui/views/welcome.js"],"r":{"/dashboard":["src/js/ui/qline.js","src/js/ui/gender.js","src/js/ui/verified.js","src/js/ui/components/daily-picks.js","src/js/config/news-keywords.js","src/js/services/placeinfo.js","src/js/ui/components/place-info.js","src/js/services/todo.js","src/js/services/profanity.js","src/js/ui/views/dashboard.js"],"/friends":["src/js/ui/components/page-hero.js","src/js/ui/views/friends.js"],"/nearby":["src/js/ui/qline.js","src/js/ui/gender.js","src/js/ui/verified.js","src/js/ui/components/person-card.js","src/js/ui/report-sheet.js","src/js/ui/components/daily-picks.js","src/js/ui/components/page-hero.js","src/js/ui/views/nearby.js"],"/map":["src/js/ui/qline.js","src/js/config/country-geo.js","src/js/ui/components/globe.js","src/js/ui/components/mini-globe.js","src/js/services/loader.js","src/js/ui/gender.js","src/js/ui/verified.js","src/js/ui/components/who-panel.js","src/js/ui/views/map.js"],"/inbox":["src/js/ui/emoticons.js","src/js/services/profanity.js","src/js/ui/components/page-hero.js","src/js/ui/views/inbox.js"],"/chat":["src/js/ui/report-sheet.js","src/js/services/profanity.js","src/js/ui/emoticons.js","src/js/ui/views/chat.js"],"/safety":["src/js/services/checkin.js","src/js/ui/views/safety.js"],"/events":["src/js/ui/verified.js","src/js/ui/views/events.js"],"/reputation":["src/js/ui/views/reputation.js"],"/privacy":["src/js/config/legal.js","src/js/ui/views/legal.js"],"/terms":["src/js/config/legal.js","src/js/ui/views/legal.js"],"/location-terms":["src/js/config/legal.js","src/js/ui/views/legal.js"],"/profile":["src/js/services/profanity.js","src/js/ui/components/profile-form.js","src/js/ui/components/page-hero.js","src/js/services/quiz.js","src/js/ui/components/quiz-sheet.js","src/js/ui/views/profile.js"]}},h='',inn=false;try{h=(location.hash||'').replace(/^#/,'').split('?')[0];inn=localStorage.getItem('ppippi.authHint')==='"in"'}catch(e){}var l;if(!inn&&(h===''||h==='/welcome'))l=D.w;else{var b='';for(var k in D.r)if((h===k||h.indexOf(k+'/')===0)&&k.length>b.length)b=k;l=D.r[b||'/dashboard']||[]}for(var i=0;i<l.length;i++){var e=document.createElement('link');e.rel='modulepreload';e.href=l[i];document.head.appendChild(e)}})()</script>
   <!-- preload:end -->
-  <link rel="stylesheet" href="src/css/tokens.css?v=5.9.0">
-  <link rel="stylesheet" href="src/css/layout.css?v=5.9.0">
-  <link rel="stylesheet" href="src/css/components.css?v=5.9.0">
-  <link rel="stylesheet" href="src/css/premium.css?v=5.9.0">
-  <link rel="stylesheet" href="src/css/tabs.css?v=5.9.0">
-  <link rel="stylesheet" href="src/css/landing.css?v=5.9.0">
-  <link rel="stylesheet" href="src/css/dashboard.css?v=5.9.0">
-  <link rel="stylesheet" href="src/css/dashboard-lux.css?v=5.9.0">
-  <link rel="stylesheet" href="src/css/trust.css?v=5.9.0">
-  <link rel="stylesheet" href="src/css/footer.css?v=5.9.0">
 </head>
 <body>
   <div id="app" class="app">
     <!-- 상단바: 어떤 화면/상태에서도 항상 보이며, 요일별 친구 글귀를 항상 표시한다(버전은 하단 푸터) -->
     <header class="topbar">
       <a class="brand" href="#/map" aria-label="ppippi 홈">
-        <img class="brand-mark" src="assets/img/logo-kr-48.webp" srcset="assets/img/logo-kr-48.webp 1x, assets/img/logo-kr-96.webp 2x, assets/img/logo-kr-144.webp 3x" width="148" height="44" alt="삐삐" decoding="async">
+        <img class="brand-mark" fetchpriority="high" decoding="async" src="assets/img/logo-kr-48.webp" srcset="assets/img/logo-kr-48.webp 1x, assets/img/logo-kr-96.webp 2x, assets/img/logo-kr-144.webp 3x" width="148" height="44" alt="삐삐" decoding="async">
       </a>
       <span id="mode-pill" class="pill pill-demo" hidden>DEMO</span>
-  <!-- v5.9.0: 위치·접속자 조회 범위 제한·사진 승인 게이트·신규 계정 메시지 서버 차단·정원 재계산 · v5.8.3: 뉴스 목록 최신 기사 시각도 검사 · v5.8.2: 서버 뉴스 캐시 신선도(3시간) · v5.7.0: 반경 자동 확장·정책 문서 3종·신규 계정 제한·채팅 안전 배너 · v5.8.1: 격자 상한 분할 조회·위치/인사 규칙 시뮬레이터 테스트 -->
+  <!-- v5.9.1: 로딩 성능(공통/화면별 선로딩 분리·ko 사전 지연·정적 첫 화면)·반응형 보강 · v5.9.0: 위치·접속자 조회 범위 제한·사진 승인 게이트·신규 계정 메시지 서버 차단·정원 재계산 · v5.8.3: 뉴스 목록 최신 기사 시각도 검사 · v5.8.2: 서버 뉴스 캐시 신선도(3시간) · v5.7.0: 반경 자동 확장·정책 문서 3종·신규 계정 제한·채팅 안전 배너 · v5.8.1: 격자 상한 분할 조회·위치/인사 규칙 시뮬레이터 테스트 -->
       <!-- v5.6.12: 버전 표시는 하단 푸터로 옮기고, 이 자리에는 요일별 '친구' 글귀(ko/en/id/ja/zh)가 들어간다(main.js → ui/quote.js) -->
       <p id="app-quote" class="top-quote" aria-label="오늘의 한마디"></p>
       <span class="spacer"></span>
@@ -125,7 +121,7 @@
     </header>
 
     <main id="view" class="view" tabindex="-1" aria-live="polite">
-      <div class="center"><div class="spinner" aria-hidden="true"></div></div>
+      <div class="center"><div class="spinner" aria-hidden="true"></div><p class="boot-note">ppippi</p></div>
     </main>
 
     <nav id="tabbar" class="tabbar" aria-label="주요 메뉴" hidden>
@@ -139,6 +135,6 @@
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <noscript><p style="padding:24px">ppippi needs JavaScript. · ppippi 는 JavaScript 가 필요해요. · ppippi memerlukan JavaScript.</p></noscript>
-  <script type="module" src="src/js/main.js?v=5.9.0"></script>
+  <script type="module" src="src/js/main.js?v=5.9.1"></script>
 </body>
 </html>

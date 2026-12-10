@@ -220,7 +220,7 @@
 .map-filter-off[hidden] { display: none; }
 
 /* v5.8.0 인증 배지: 카드·프로필 패널에는 '✔ 인증' 글자까지, 인증 안내, 모임 후기 */
-.vbadge.vbadge-label { width: auto; height: auto; min-height: 16px; padding: 0 6px; border-radius: 999px; font-size: .68rem; line-height: 16px; white-space: nowrap; }
+.vbadge.vbadge-label { width: auto; height: auto; min-height: 16px; padding: 0 6px; border-radius: 999px; font-size: .76rem; line-height: 16px; white-space: nowrap; }
 .ver-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
 .ev-reviews { margin: 8px 0 12px; }
 .ev-rv { margin: 6px 0; }

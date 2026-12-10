@@ -199,7 +199,7 @@
             ".validate": "newData.isString()"
           },
           "x": {
-            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500 && (!(root.child('users').child(auth.uid).child('c').exists() && root.child('users').child(auth.uid).child('c').val() > now - 86400000) || !newData.val().toLowerCase().matches(/^[\\s\\S]*(https?:\\/\\/|www\\.|[a-z0-9-]+\\.(com|net|org|id|co|io|me|kr|xyz|link)([^a-z]|$)|[a-z0-9._+-]+@[a-z0-9-]+\\.[a-z0-9.]+|[0-9]([ ().-]?[0-9]){8,}|wa\\.me|t\\.me\\/|카카오톡|카톡|오픈채팅|텔레그램|telegram|whatsapp|왓츠앱|wechat|instagram|인스타)[\\s\\S]*$/))"
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500 && (!(root.child('users').child(auth.uid).child('c').exists() && root.child('users').child(auth.uid).child('c').val() > now - 86400000) || !newData.val().toLowerCase().matches(/^[\\s\\S]*(https?:\\/\\/|www\\.|\\.(com|net|org|xyz|link)|[a-z0-9._+-]+@[a-z0-9-]+\\.[a-z0-9.]+|[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9]|wa\\.me|t\\.me\\/|카카오톡|카톡|오픈채팅|텔레그램|telegram|whatsapp|왓츠앱|wechat|instagram|인스타)[\\s\\S]*$/))"
           },
           "t": {
             ".validate": "newData.isNumber() && newData.val() <= now + 60000"

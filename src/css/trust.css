@@ -57,7 +57,7 @@
 /* 지도 배경 전환(지도/위성/어둡게): 우측 가장자리, 상단 제목 칩 아래 */
 .map-layers { position: absolute; right: 10px; top: 72px; z-index: 800; display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 14px; background: var(--glass, rgb(255 255 255 / 85%)); border: 1px solid var(--glass-line, var(--line)); box-shadow: 0 6px 18px -8px rgb(0 0 0 / 45%); backdrop-filter: blur(10px); }
 .ml-btn { display: grid; justify-items: center; gap: 1px; min-width: 52px; padding: 5px 6px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
-.ml-btn small { font-size: 10px; font-weight: 700; }
+.ml-btn small { font-size: 11px; font-weight: 700; }
 .ml-btn:hover { border-color: var(--brand); }
 .ml-btn.on { background: var(--brand); color: #fff; }
 .ml-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -70,8 +70,8 @@
 @media (max-width: 380px) {
   .topbar { gap: 2px; padding: 0 6px; }
   .topbar .lang-switch { padding: 1px; gap: 0; }
-  .topbar .lang-switch button { padding: 3px 3px; font-size: 10px; }
+  .topbar .lang-switch button { padding: 3px 4px; font-size: 11px; }
   .topbar .version { font-size: 10px; padding: 2px 5px; }
   .topbar .pill-demo { font-size: 8px; padding: 1px 3px; }
-  .trust-chip { font-size: 10.5px; padding: 3px 5px; }
+  .trust-chip { font-size: 11px; padding: 3px 5px; }
 }

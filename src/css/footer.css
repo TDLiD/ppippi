@@ -32,3 +32,6 @@
 .view > * { flex-shrink: 0; }
 .view > .site-footer { margin-top: auto; }
 .view > :nth-last-child(2):not(.site-footer) { margin-bottom: 28px; } /* 내용이 길 때 푸터와의 최소 간격 */
+
+/* v5.9.1 터치 화면에서 푸터 링크도 누르기 쉽게(높이 36px 이상) */
+@media (pointer: coarse) { .site-footer .sf-links { gap: 2px 14px; } .site-footer .sf-links a { display: inline-flex; align-items: center; min-height: 36px; } }
