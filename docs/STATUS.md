@@ -1,6 +1,19 @@
-# PPIPPI 현재 상태 · 단일 기준 문서 (v6.0.2, 2026-12-10)
+# PPIPPI 현재 상태 · 단일 기준 문서 (v6.0.6, 2026-12-10)
 
 이 문서가 최신 기준입니다. 과거 버전 문서(V1~V4, ROADMAP 등)의 "미완료" 표기는 이 문서와 다르면 이 문서를 따릅니다.
+
+## 0-13. v6.0.6 — 모임을 만들어도 목록에 안 보임
+- 원인: `events` 노드 `.read`가 관리자 전용이라 일반 사용자의 `eventsNearby`(g 접두)·`eventsMine`(h) 쿼리가 permission_denied → `.catch(()=>[])`가 삼켜 빈 목록. 모임 기능은 실제 Firebase 규칙으로 검증된 적이 없었음(V3.19.0 문서).
+- 수정: `events.$read`에 locations와 같은 방식의 쿼리 허용(g: startAt≥3자·limitToFirst≤30, h: equalTo=내 uid·limitToLast≤10). 전체 덤프·남의 h 조회 금지(시뮬 테스트). 조회 실패는 콘솔 경고. **규칙 재배포 필요.**
+
+## 0-12. v6.0.5 — 모임 대화방 `chats/{id}` permission_denied (실제 로그로 확인: set at /chats/… 거부)
+- 규칙 `chats.$chatId.write` 첫 번째(1:1) 조건이 그룹방(f 없음)에서 `child(null)` 평가 오류를 낼 수 있어 실제 엔진에서 전체가 거부될 가능성 → `newData.hasChild('f') &&` 가드 추가. JS 시뮬레이터는 이 오류를 재현하지 못함(미확인 가설). **규칙은 수동 배포 필요: `firebase deploy --only database`.**
+
+## 0-11. v6.0.4 — 모임 대화방 쓰기를 chats → userChats 2단계로 분리, 콘솔에 '거부된 경로' 출력(원인 진단용). 저장소 규칙 시뮬레이션은 통과 → 배포 규칙/계정 상태(moderation·maint) 의심.
+
+## 0-10. v6.0.3 — 접속자 필터 제외
+- 실제 화면 확인: PC가 "필터 적용 중"이라 `nearOnline`이 필터(언어·관심사 등)에 걸러져 0명으로 보였음. 서비스(`buildOnline`)에서 필터 제거 → 지도·반경 내 패널·대시보드는 전부 표시, 발견 탭만 화면에서 필터 적용.
+- 모바일(leetaekim)은 지구본·국가별에만 보이고 "위치 비공개"로 표시됨 → `locations` 게시가 안 되는 상태. 모임 생성 permission_denied와 같이 **배포된 RTDB 규칙이 저장소와 다를 가능성**(미확인).
 
 ## 0-9. v6.0.2 — 접속자 즉시 표시 · 위치 게시 상태 · 모임 대화방 대체 생성
 - 원인(가설): 수동 지역(프리셋)·고스트·GPS 실패 기기는 `online/{uid}`만 게시하고 `locations/{uid}`는 게시하지 않음 → 지구본·국가별에만 보임.

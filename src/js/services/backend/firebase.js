@@ -208,7 +208,7 @@ export async function createFirebaseBackend() {
       // v6.0.2: 모임 대화방 생성이 규칙에서 거부돼도(배포된 규칙이 앱과 다를 때) 모임 자체는 만들어지게 한다. 대화방은 첫 승인 때 다시 시도한다.
       let gid = '';
       try { gid = await this.createGroup({ uid: ev.h, n: ev.hn, e: ev.he }, String(ev.t).slice(0, 20), []); } // 대화방 이름 규칙은 20자(모임 제목은 30자)
-      catch (e) { console.warn('[event] 모임 대화방을 만들지 못했어요 — 모임만 먼저 만듭니다', e?.code || e?.message || e); }
+      catch (e) { console.warn('[event] 모임 대화방을 만들지 못했어요 — 모임만 먼저 만듭니다 · 거부된 경로:', e?.where || '?', e?.code || e?.message || e); }
       const id = D.push(ref('events')).key;
       const rec = { h: ev.h, hn: ev.hn, he: ev.he, t: ev.t, p: ev.p, at: ev.at, cap: ev.cap, g: ev.g, c: ts(), m: 0 };
       if (gid) rec.gid = gid;
@@ -623,10 +623,11 @@ export async function createFirebaseBackend() {
     async createGroup(me, title, inviteeUids) {
       const gid = D.push(ref('chats')).key;
       const now = ts();
-      await D.update(root, {
-        [`chats/${gid}`]: { a: me.uid, g: true, n: title, members: { [me.uid]: true }, t: now },
-        [`userChats/${me.uid}/${gid}`]: { w: gid, n: title, e: '👥', t: now, l: '', g: true },
-      });
+      // v6.0.3: 두 단계로 나눠 쓴다 — 어느 경로가 거부됐는지 오류에 남긴다(규칙은 chats가 먼저 있어야 userChats 쓰기를 허용하는 경로도 있음)
+      try { await D.set(ref(`chats/${gid}`), { a: me.uid, g: true, n: title, members: { [me.uid]: true }, t: now }); }
+      catch (e) { e.where = `chats/${gid}`; throw e; }
+      try { await D.set(ref(`userChats/${me.uid}/${gid}`), { w: gid, n: title, e: '👥', t: now, l: '', g: true }); }
+      catch (e) { e.where = `userChats/${me.uid}/${gid}`; await D.remove(ref(`chats/${gid}`)).catch(() => {}); throw e; }
       await this.inviteToGroup(me, gid, title, inviteeUids);
       return gid;
     },

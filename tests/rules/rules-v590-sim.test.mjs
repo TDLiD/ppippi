@@ -65,3 +65,13 @@ test('eventJoin: 주최자도 인원 수(m)가 정원-1 에 도달한 모임은 
   no(S.write(ev(2), H, { 'eventJoin/e1/bob/s': 'ok' }, NOW)); // 이미 정원
   ok(S.write(ev(2), H, { 'eventJoin/e1/bob': null }, NOW)); // 거절·삭제는 언제든
 });
+
+// v6.0.6: events 목록 쿼리(근처 g 접두 / 내가 연 모임 h)는 일반 사용자도 읽을 수 있어야 한다(목록이 빈 채로 보이던 버그)
+test('v6.0.6 events 쿼리 읽기', () => {
+  const db = { events: { e1: { h: 'alice', g: 'qqguy3', t: 'x' } } };
+  ok(S.read(db, U('bob'), 'events', NOW, { orderByChild: 'g', startAt: 'qqgu', endAt: 'qqgu\uf8ff', limitToFirst: 30 }));
+  ok(S.read(db, U('alice'), 'events', NOW, { orderByChild: 'h', equalTo: 'alice', limitToLast: 10 }));
+  no(S.read(db, U('bob'), 'events', NOW, { orderByChild: 'h', equalTo: 'alice', limitToLast: 10 })); // 남의 모임을 h 로 훑는 것은 금지
+  no(S.read(db, U('bob'), 'events', NOW)); // 전체 덤프 금지
+  no(S.read(db, U('bob'), 'events', NOW, { orderByChild: 'g', startAt: 'qq', limitToFirst: 30 }));
+});

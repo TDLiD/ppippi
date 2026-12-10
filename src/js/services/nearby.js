@@ -101,7 +101,8 @@ export function createNearbyEngine({ backend, store }) {
     for (const r of lastOnline) {
       if (r.uid === cur.user.uid || blocked.has(r.uid) || seen.has(r.uid) || !validCountry(r.cc) || now - r.t > COUNTRY_LIMITS.STALE_MS) continue;
       const u = { uid: r.uid, cc: r.cc, gd: r.gd || '', t: r.t, n: r.n, e: r.e, b: r.b || '', q: r.q || '', m: r.m || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true, noLoc: true };
-      if (!passesFilters(u, cur.filters, now)) continue;
+      // v6.0.3: 필터는 서비스에서 걸지 않는다(지도·대시보드는 지구본처럼 전부 표시, 발견 탭만 화면에서 필터)
+      
       u.compat = compatibility(myCard, u, { radius: cur.radius, now, affinity: (o) => affinityScore(cur.aff, o) });
       list.push(u);
     }

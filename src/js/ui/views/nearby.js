@@ -4,7 +4,7 @@ import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
 import { INTERESTS, LANGUAGES, LIMITS, PRESETS, RADII_M, COUNTRY_CODES, COUNTRY_ALL, STATUSES } from '../../config/constants.js';
 import { flagOf } from '../../utils/country.js';
-import { FRESH_FILTERS, isDefaultFilters } from '../../services/filters.js';
+import { FRESH_FILTERS, isDefaultFilters, passesFilters } from '../../services/filters.js';
 import { t, presetName, interestLabel } from '../../i18n/index.js';
 import { formatAgo, formatRadius } from '../../utils/geo.js';
 import { rafOnce } from '../../utils/throttle.js';
@@ -177,7 +177,7 @@ export function mount(root) {
     const cardsOn = viewMode === 'cards' && locOk;
     modeBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.view === viewMode)));
     list.hidden = !locOk || cardsOn;
-    if (cardsOn) deck.update(inCty ? items : [...items, ...s.nearOnline.slice(0, Math.max(0, LIMITS.MAX_RESULTS - items.length))], ctxOf); else deck.hide();
+    if (cardsOn) deck.update(inCty ? items : [...items, ...s.nearOnline.filter((p) => passesFilters(p, s.filters)).slice(0, Math.max(0, LIMITS.MAX_RESULTS - items.length))], ctxOf); else deck.hide();
     errBox.hidden = !(locOk && status === 'error');
     if (!errBox.hidden) setText(errBox, t('nb.error', { e: errMsg }));
 
@@ -190,7 +190,7 @@ export function mount(root) {
     }
 
     // 위치 없이 접속 중인 사람(내 주변 범위에서만) — 목록 아래에 함께
-    const extras = !inCty && locOk ? s.nearOnline.slice(0, Math.max(0, LIMITS.MAX_RESULTS - s.nearby.length)) : []; // 화면 카드 수 상한(성능) 안에서만
+    const extras = !inCty && locOk ? s.nearOnline.filter((p) => passesFilters(p, s.filters)).slice(0, Math.max(0, LIMITS.MAX_RESULTS - s.nearby.length)) : []; // 화면 카드 수 상한(성능) 안에서만
     onlineHead.hidden = !extras.length; onlineList.hidden = !extras.length;
     if (extras.length) {
       setText(onlineHead, t('nb.onlineT', { n: extras.length }));

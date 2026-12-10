@@ -522,7 +522,8 @@ export async function startApp() {
     async eventsLoad() {
       const s = store.get(); if (!s.user) return { list: [], noLoc: true };
       const uid = s.user.uid;
-      const [near, mine] = await Promise.all([s.me ? backend.eventsNearby(s.me.lat, s.me.lng, Math.max(s.radius, 5000)).catch(() => []) : [], backend.eventsMine(uid).catch(() => [])]);
+      const warn = (k) => (e) => { console.warn(`[events] ${k} 조회 실패(규칙 확인):`, e?.code || e?.message || e); return []; }; // v6.0.6: 실패를 조용히 삼키지 않는다
+      const [near, mine] = await Promise.all([s.me ? backend.eventsNearby(s.me.lat, s.me.lng, Math.max(s.radius, 5000)).catch(warn('근처')) : [], backend.eventsMine(uid).catch(warn('내 모임'))]);
       const seen = new Set(); const blocked = new Set(s.blocked);
       const all = [...mine, ...near].filter((e) => !seen.has(e.id) && seen.add(e.id) && !blocked.has(e.h));
       const rows = all.filter((e) => isLive(e));

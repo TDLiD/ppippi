@@ -160,7 +160,7 @@
     "chats": {
       "$chatId": {
         ".read": "auth != null && data.child('members').child(auth.uid).val() === true",
-        ".write": "(auth != null && !data.exists() && (root.child('settings').child('public').child('maint').val() !== true && (root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' || root.child('moderation').child(auth.uid).child('exp').val() <= now) && (root.child('moderation').child(auth.uid).child('state').val() !== 'banned' || root.child('moderation').child(auth.uid).child('exp').val() <= now) && (root.child('moderation').child(auth.uid).child('state').val() !== 'muted' || root.child('moderation').child(auth.uid).child('exp').val() <= now)) && newData.child('a').val() === auth.uid && newData.child('members').child(auth.uid).val() === true && newData.child('members').child(newData.child('f').val()).val() === true && root.child('waves').child(auth.uid).child(newData.child('f').val()).exists() && ($chatId === auth.uid + '_' + newData.child('f').val() || $chatId === newData.child('f').val() + '_' + auth.uid)) || (auth != null && !data.exists() && newData.child('g').val() === true && newData.child('a').val() === auth.uid && newData.child('members').child(auth.uid).val() === true)",
+        ".write": "(auth != null && !data.exists() && (root.child('settings').child('public').child('maint').val() !== true && (root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' || root.child('moderation').child(auth.uid).child('exp').val() <= now) && (root.child('moderation').child(auth.uid).child('state').val() !== 'banned' || root.child('moderation').child(auth.uid).child('exp').val() <= now) && (root.child('moderation').child(auth.uid).child('state').val() !== 'muted' || root.child('moderation').child(auth.uid).child('exp').val() <= now)) && newData.child('a').val() === auth.uid && newData.child('members').child(auth.uid).val() === true && newData.hasChild('f') && newData.child('members').child(newData.child('f').val()).val() === true && root.child('waves').child(auth.uid).child(newData.child('f').val()).exists() && ($chatId === auth.uid + '_' + newData.child('f').val() || $chatId === newData.child('f').val() + '_' + auth.uid)) || (auth != null && !data.exists() && newData.child('g').val() === true && newData.child('a').val() === auth.uid && newData.child('members').child(auth.uid).val() === true)",
         ".validate": "newData.hasChildren(['a', 'members', 't']) && (newData.child('g').val() === true || newData.hasChild('f'))",
         "a": {
           ".validate": "newData.isString()"
@@ -813,7 +813,7 @@
           ".validate": false
         }
       },
-      ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')"
+      ".read": "auth != null && ((auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')) || (query.orderByChild === 'g' && query.limitToFirst <= 30 && query.startAt.length >= 3) || (query.orderByChild === 'h' && query.equalTo === auth.uid && query.limitToLast <= 10))"
     },
     "eventJoin": {
       "$id": {
