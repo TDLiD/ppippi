@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     p.on("pageerror", lambda e: errs.append(str(e)))
     p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name", "사진테스터")
-    check("버전 v5.7.0 (version.js)", p.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "5.7.0")
+    check("버전 v5.7.1 (version.js)", p.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "5.7.1")
     check("성별 선택 항목(필수) 표시", p.locator("[data-gd]").count() == 2)
     p.click("form button[type=submit]"); p.wait_for_timeout(400)
     check("성별 미선택 시 가입 진행 불가", p.evaluate(f"{S}.phase") == "needProfile")

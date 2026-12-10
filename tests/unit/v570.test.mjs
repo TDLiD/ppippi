@@ -58,3 +58,23 @@ test('모든 src/js 파일이 문법 오류 없이 파싱된다(뷰는 단위 �
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []));
   for (const f of walk(new URL('../../src/js', import.meta.url).pathname)) execFileSync('node', ['--check', f]);
 });
+// ── v5.7.1: 격자 상한(60)에 걸린 칸을 한 단계 더 잘게 조회 ──
+const GH = await import('../../src/js/utils/geohash.js');
+test('queryWithSplit: 상한에 안 걸리면 그대로 1회, 걸린 칸만 자식 32개로 재조회', async () => {
+  const calls = [];
+  const fetchOk = async (p) => { calls.push(p); return p === 'qq' ? Array.from({ length: 5 }, (_, i) => ({ k: `${p}${i}` })) : []; };
+  const a = await GH.queryWithSplit(fetchOk, ['qq', 'qr'], 5, 6);
+  assert.equal(a.rows.length, 0); // qq 는 상한(5)에 걸려 자식으로 쪼개졌고 자식은 모두 빈 칸
+  assert.equal(calls.filter((c) => c.length === 3).length, 32);
+  const calls2 = []; const fetch2 = async (p) => { calls2.push(p); return [{ k: p }]; };
+  const b = await GH.queryWithSplit(fetch2, ['qq', 'qr'], 5, 6);
+  assert.equal(b.rows.length, 2); assert.equal(calls2.length, 2); assert.equal(b.saturated, 0);
+});
+test('queryWithSplit: 최대 정밀도에서 상한에 걸리면 더 못 쪼개고 saturated 로 집계', async () => {
+  const full = async () => Array.from({ length: 5 }, (_, i) => ({ k: i }));
+  const r = await GH.queryWithSplit(full, ['qqguy3'], 5, 6);
+  assert.equal(r.rows.length, 5); assert.equal(r.saturated, 1);
+});
+test('childPrefixes: 32개, 모두 부모로 시작', () => {
+  const c = GH.childPrefixes('qq'); assert.equal(c.length, 32); assert.ok(c.every((x) => x.startsWith('qq') && x.length === 3)); assert.equal(new Set(c).size, 32);
+});

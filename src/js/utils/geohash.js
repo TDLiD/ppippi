@@ -81,3 +81,25 @@ export function coverPrefixes(lat, lng, radiusM) {
   }
   return { precision, prefixes: [...set] };
 }
+
+/** prefix 하나를 한 글자 더 긴 자식 prefix 32개로 쪼갠다(밀집 지역에서 상한에 걸린 칸을 더 잘게 조회할 때). */
+export const childPrefixes = (p) => [...B32].map((c) => p + c);
+
+/**
+ * 상한(limit)에 걸린 prefix 만 자식으로 쪼개 다시 조회한다(1단계). 상한에 안 걸린 prefix 의 결과는 그대로 쓴다.
+ * fetch(prefix) → 행 배열. 저장 정밀도(maxLen)에 이미 도달한 prefix 는 더 쪼갤 수 없어 그대로 둔다.
+ * 반환: { rows, saturated } — saturated 는 더 쪼갤 수 없는데도 상한에 걸린 prefix 수(운영 지표).
+ */
+export async function queryWithSplit(fetch, prefixes, limit, maxLen) {
+  const first = await Promise.all(prefixes.map(async (p) => ({ p, rows: await fetch(p) })));
+  const rows = []; let saturated = 0; const more = [];
+  for (const r of first) {
+    if (r.rows.length < limit) { rows.push(...r.rows); continue; }
+    if (r.p.length < maxLen) more.push(...childPrefixes(r.p)); else { rows.push(...r.rows); saturated += 1; }
+  }
+  if (more.length) {
+    const got = await Promise.all(more.map(async (p) => ({ p, rows: await fetch(p) })));
+    for (const g of got) { rows.push(...g.rows); if (g.rows.length >= limit) saturated += 1; }
+  }
+  return { rows, saturated };
+}

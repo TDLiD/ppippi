@@ -5,7 +5,7 @@ import { emailHash } from '../../utils/emailhash.js';
 import { fetchNet, ipGroupHash } from '../../utils/netinfo.js';
 import { firebaseConfig } from '../../config/firebase-config.js';
 import { GEO, LIMITS, PUSH } from '../../config/constants.js';
-import { coverPrefixes } from '../../utils/geohash.js';
+import { coverPrefixes, queryWithSplit } from '../../utils/geohash.js';
 import { pairId } from '../../utils/geo.js';
 import { load, save } from '../../utils/storage.js';
 
@@ -366,15 +366,16 @@ export async function createFirebaseBackend() {
     /** geohash prefix 범위 쿼리 최대 9개를 병렬 get. 서버는 거리 계산을 하지 않는다(= 거리 오라클 없음). */
     async queryNearby(lat, lng, radiusM) {
       const { prefixes } = coverPrefixes(lat, lng, radiusM);
-      const snaps = await Promise.all(
-        prefixes.map((p) =>
-          D.get(D.query(ref('locations'), D.orderByChild('g'), D.startAt(p), D.endAt(`${p}`), D.limitToFirst(GEO.PER_CELL_LIMIT))),
-        ),
-      );
+      // 칸마다 limitToFirst(60) 은 키(=geohash) 순서라, 밀집 지역에서 상한에 걸리면 먼 쪽이 잘린다 → 걸린 칸만 한 단계 더 잘게 조회
+      const { rows: snaps, saturated } = await queryWithSplit(async (p) => {
+        const s = await D.get(D.query(ref('locations'), D.orderByChild('g'), D.startAt(p), D.endAt(`${p}`), D.limitToFirst(GEO.PER_CELL_LIMIT)));
+        const arr = []; s.forEach((c) => { arr.push(c); }); return arr;
+      }, prefixes, GEO.PER_CELL_LIMIT, GEO.STORE_PRECISION);
+      if (saturated) console.warn('[nearby] 격자 상한(60)에 걸린 칸:', saturated);
       const out = [];
       const seen = new Set();
-      for (const s of snaps) {
-        s.forEach((c) => {
+      {
+        snaps.forEach((c) => {
           if (seen.has(c.key)) return;
           seen.add(c.key);
           const v = c.val();
