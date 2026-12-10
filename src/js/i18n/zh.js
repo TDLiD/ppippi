@@ -1393,4 +1393,11 @@ export const zh = {
   "wel.slow": "网络比平时慢，请再稍等一下。",
   "notice.maint": "正在维护中，请稍后再试。",
   "notice.update": "需要新版本，请刷新页面。",
+  "wel.hubTitle": "{name}，欢迎回来",
+  "wel.hubSub": "点一下想去的地方。",
+  "hub.d.dashboard": "今日概览",
+  "hub.d.map": "地图上的附近的人",
+  "hub.d.nearby": "每日推荐·聚会·按国家",
+  "hub.d.inbox": "问候·聊天·好友",
+  "hub.d.profile": "资料·安全·设置",
 };

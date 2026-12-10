@@ -240,6 +240,18 @@ export function mount(root) {
         createProfileForm({ initial: { n: s.user?.name || '' }, submitLabel: t('wel.start'), onSubmit: (p) => actions.saveProfile(p) }),
         h('button', { class: 'link-btn', type: 'button', text: t('prof.signOut'), onclick: () => actions.signOut() }),
       );
+    } else if (s.phase === 'ready') {
+      // v5.9.3: 로그인한 뒤에도 로고를 누르면 이 메인 화면이 열린다 → 로그인 패널 대신 '회원 앱 5개 화면' 바로가기
+      panel.dataset.mode = 'member';
+      wrap.classList.add('is-member');
+      const HUB = [['dashboard', '📊', '/dashboard', 'tab.dashboard'], ['map', '🗺️', '/map', 'tab.map'], ['nearby', '🧭', '/nearby', 'tab.discover'], ['inbox', '💬', '/inbox', 'tab.messages'], ['profile', '🙂', '/profile', 'tab.profile']];
+      panel.replaceChildren(
+        h('h2', { text: t('wel.hubTitle', { name: s.profile?.n || '' }) }),
+        h('p', { class: 'muted', text: t('wel.hubSub') }),
+        h('nav', { class: 'hub-grid', 'aria-label': t('wel.hubSub') }, HUB.map(([id, ic, to, key]) => h('a', { class: 'hub-card', href: `#${to}`, dataset: { hub: id } },
+          h('span', { class: 'hub-ic', 'aria-hidden': 'true', text: ic }), h('span', { class: 'hub-tx' }, h('strong', { text: t(key) }), h('small', { text: t(`hub.d.${id}`) }))))),
+        h('button', { class: 'link-btn', type: 'button', text: t('prof.signOut'), onclick: () => actions.signOut() }),
+      );
     } else go('home');
   }
   root.append(wrap);

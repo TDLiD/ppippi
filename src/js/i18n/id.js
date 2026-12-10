@@ -1389,4 +1389,11 @@ export const id = {
   "wel.slow": "Koneksi lebih lambat dari biasanya. Mohon tunggu sebentar lagi.",
   "notice.maint": "Sedang dalam pemeliharaan. Silakan coba lagi sebentar lagi.",
   "notice.update": "Diperlukan versi yang lebih baru. Silakan muat ulang.",
+  "wel.hubTitle": "Selamat datang kembali, {name}",
+  "wel.hubSub": "Ketuk tujuan yang ingin Anda buka.",
+  "hub.d.dashboard": "Ringkasan hari ini",
+  "hub.d.map": "Orang di sekitar di peta",
+  "hub.d.nearby": "Pilihan harian · acara · per negara",
+  "hub.d.inbox": "Sapaan · obrolan · teman",
+  "hub.d.profile": "Profil · keamanan · pengaturan",
 };

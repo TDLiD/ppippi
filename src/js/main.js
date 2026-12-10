@@ -103,6 +103,8 @@ function bootMember() {
 
   // 2) 라우터 (로그인 전에 열린 딥링크는 기억해 두었다가 준비되면 그곳으로 이동)
   let pendingPath = null;
+  let homeReq = false; // 로고를 눌러 '메인 페이지'(/welcome)를 일부러 연 경우에는 대시보드로 되돌리지 않는다
+  $('.brand')?.addEventListener('click', () => { if (store.get().phase === 'ready') homeReq = true; });
   const router = createRouter({
     outlet: $('#view'),
     routes,
@@ -114,7 +116,7 @@ function bootMember() {
         pendingPath ??= location.hash.replace(/^#/, '').split('?')[0] || null;
         return '/welcome';
       }
-      if (phase === 'ready' && route.path === '/welcome') {
+      if (phase === 'ready' && route.path === '/welcome' && !homeReq) {
         const to = pendingPath || '/dashboard';
         pendingPath = null;
         return to;
@@ -122,6 +124,7 @@ function bootMember() {
       return null;
     },
     onChange(route) {
+      if (route.path !== '/welcome') homeReq = false;
       appEl.classList.toggle('is-fullscreen', Boolean(route.fullscreen));
       for (const a of tabbar.querySelectorAll('a[data-tab]')) {
         if (a.dataset.tab === route.tab) a.setAttribute('aria-current', 'page');

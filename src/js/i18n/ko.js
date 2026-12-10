@@ -1393,4 +1393,11 @@ export const ko = {
   "wel.slow": "연결이 평소보다 느려요. 조금만 더 기다려 주세요.",
   "notice.maint": "점검 중이에요. 잠시 후 다시 이용해 주세요.",
   "notice.update": "새 버전이 필요해요. 새로고침해 주세요.",
+  "wel.hubTitle": "{name}님, 다시 만나서 반가워요",
+  "wel.hubSub": "가고 싶은 곳을 눌러 바로 이동하세요.",
+  "hub.d.dashboard": "오늘의 요약 · 지금 할 일",
+  "hub.d.map": "내 주변 사람을 지도로",
+  "hub.d.nearby": "오늘의 추천 · 모임 · 국가별",
+  "hub.d.inbox": "인사 · 대화 · 친구",
+  "hub.d.profile": "프로필 · 안전 · 설정",
 };

@@ -1393,4 +1393,11 @@ export const en = {
   "wel.slow": "The connection is slower than usual. Please wait a little longer.",
   "notice.maint": "Under maintenance. Please try again shortly.",
   "notice.update": "A newer version is required. Please reload.",
+  "wel.hubTitle": "Welcome back, {name}",
+  "wel.hubSub": "Tap where you want to go.",
+  "hub.d.dashboard": "Today at a glance",
+  "hub.d.map": "People near you on the map",
+  "hub.d.nearby": "Daily picks · meetups · by country",
+  "hub.d.inbox": "Waves · chats · friends",
+  "hub.d.profile": "Profile · safety · settings",
 };

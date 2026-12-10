@@ -1393,4 +1393,11 @@ export const ja = {
   "wel.slow": "通信が通常より遅いです。もう少しお待ちください。",
   "notice.maint": "メンテナンス中です。しばらくしてからお試しください。",
   "notice.update": "新しいバージョンが必要です。再読み込みしてください。",
+  "wel.hubTitle": "{name}さん、おかえりなさい",
+  "wel.hubSub": "行きたい場所をタップしてください。",
+  "hub.d.dashboard": "今日のまとめ",
+  "hub.d.map": "近くの人を地図で",
+  "hub.d.nearby": "おすすめ・集まり・国別",
+  "hub.d.inbox": "あいさつ・チャット・友だち",
+  "hub.d.profile": "プロフィール・安全・設定",
 };
