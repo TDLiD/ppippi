@@ -8,7 +8,8 @@
 //  5. 프로필 카드 정보(n,e,b,i)는 위치 노드에 비정규화해 둠 → 사용자 N명당 추가 읽기 N번(N+1) 제거.
 
 import { affinityScore, recentlyPassed } from './affinity.js';
-import { LIMITS, LOC, POLL, RADII_M } from '../config/constants.js';
+import { LIMITS, LOC, POLL, RADII_M, COUNTRY_LIMITS } from '../config/constants.js';
+import { validCountry } from '../utils/country.js';
 
 /** 결과가 이 수보다 적으면 반경을 한 단계씩 넓혀 다시 찾는다 */
 export const AUTO_MIN = 3;
@@ -32,6 +33,7 @@ export function createNearbyEngine({ backend, store }) {
   let failures = 0;
   let lastSig = '';
   let lastManualAt = 0;
+  let lastOnline = []; // v6.0.2: 같은 나라 접속자 원본(위치 없이 게시한 사람 포함)
   let lastRows = []; // 마지막으로 받은 원본 행 — 정렬/프로필 변경 시 재조회 없이 다시 계산
   let hadMe = false;
   const unsubs = [];
@@ -89,6 +91,26 @@ export function createNearbyEngine({ backend, store }) {
     return list.length;
   }
 
+  /** v6.0.2: 같은 나라에서 접속 중이지만 위치를 올리지 않은 사람(직접 고른 지역·GPS 없음 등)은 거리 목록에 못 들어간다 → 따로 모아 '접속 중' 으로 함께 보여 준다 */
+  function buildOnline(now) {
+    const cur = store.get();
+    if (!cur.user) return;
+    const seen = new Set(lastRows.map((r) => r.uid)); const blocked = new Set(cur.blocked);
+    const myCard = { i: cur.profile?.i, l: cur.profile?.l, s: cur.profile?.s, sx: cur.profile?.sx, m: cur.profile?.m, cc: cur.profile?.cc };
+    const list = [];
+    for (const r of lastOnline) {
+      if (r.uid === cur.user.uid || blocked.has(r.uid) || seen.has(r.uid) || !validCountry(r.cc) || now - r.t > COUNTRY_LIMITS.STALE_MS) continue;
+      const u = { uid: r.uid, cc: r.cc, gd: r.gd || '', t: r.t, n: r.n, e: r.e, b: r.b || '', q: r.q || '', m: r.m || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true, noLoc: true };
+      if (!passesFilters(u, cur.filters, now)) continue;
+      u.compat = compatibility(myCard, u, { radius: cur.radius, now, affinity: (o) => affinityScore(cur.aff, o) });
+      list.push(u);
+    }
+    list.sort((a, b) => b.t - a.t);
+    const sig = list.map((u) => `${u.uid}|${u.n}|${u.e}|${u.b}|${u.i}`).join(',');
+    if (sig !== onlineSig) { onlineSig = sig; store.set({ nearOnline: list.slice(0, 30) }); }
+  }
+  let onlineSig = '';
+
   async function refresh() {
     const s = store.get();
     if (!running || !s.me || !s.user) return;
@@ -98,8 +120,13 @@ export function createNearbyEngine({ backend, store }) {
     store.set({ nearbyStatus: s.nearby.length ? 'refreshing' : 'loading' });
     const t0 = performance.now();
     try {
-      const rows = await backend.queryNearby(s.me.lat, s.me.lng, s.radius);
+      const myCc = s.profile?.cc;
+      const [rows, onl] = await Promise.all([
+        backend.queryNearby(s.me.lat, s.me.lng, s.radius),
+        validCountry(myCc) && backend.queryCountry ? backend.queryCountry(myCc, 60).catch(() => null) : Promise.resolve(null),
+      ]);
       if (id !== reqId) return;
+      if (onl) lastOnline = onl;
       metrics.lastQueryMs = Math.round(performance.now() - t0);
       metrics.lastRows = rows.length;
       metrics.queries++;
@@ -119,6 +146,7 @@ export function createNearbyEngine({ backend, store }) {
       }
       store.set({ radiusAuto: eff });
       build(now0(), eff);
+      buildOnline(now0());
       failures = 0;
     } catch (e) {
       failures++;
@@ -159,7 +187,7 @@ export function createNearbyEngine({ backend, store }) {
       hadMe = Boolean(store.get().me);
       unsubs.push(
         store.subscribe(['radius', 'blocked', 'autoRadius'], () => refreshSoon()),
-        store.subscribe(['sort', 'profile', 'filters', 'evRev'], () => { if (lastRows.length) build(Date.now()); }),
+        store.subscribe(['sort', 'profile', 'filters', 'evRev'], () => { if (lastRows.length) build(Date.now()); buildOnline(Date.now()); }),
         store.subscribe(['me'], (s) => {
           if (!s.me) { hadMe = false; return; }
           if (!hadMe) { hadMe = true; refresh().then(() => schedule()); } // 첫 위치 확정 → 즉시 조회
@@ -176,8 +204,8 @@ export function createNearbyEngine({ backend, store }) {
       refreshAfterMove.cancel();
       document.removeEventListener('visibilitychange', onVisible);
       unsubs.splice(0).forEach((u) => u());
-      lastSig = '';
-      lastRows = [];
+      lastSig = ''; onlineSig = '';
+      lastRows = []; lastOnline = [];
       hadMe = false;
       reqId++;
     },

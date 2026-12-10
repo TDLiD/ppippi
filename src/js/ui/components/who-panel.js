@@ -105,10 +105,10 @@ export function createWhoPanel({ onLocate, onOnline } = {}) {
   /** 검색어의 모든 단어가 들어 있어야 일치(공백 구분). 빈 검색어는 전부 통과 */
   const matches = (p) => { if (!query) return true; const hay = haystack(p); return query.split(/\s+/).every((w) => hay.includes(w)); };
   function nearList() {
-    return store.get().nearby
-      .filter((p) => typeof p.dist === 'number' && matches(p))
-      .slice()
-      .sort((a, b) => a.dist - b.dist);
+    const st = store.get();
+    const located = st.nearby.filter((p) => typeof p.dist === 'number' && matches(p)).slice().sort((a, b) => a.dist - b.dist);
+    const seen = new Set(located.map((p) => p.uid));
+    return located.concat(st.nearOnline.filter((p) => !seen.has(p.uid) && matches(p))); // v6.0.2: 위치 없이 접속 중인 같은 나라 사람도 함께(거리 표시 없음)
   }
   function ctyList() { return (ctyPick ? online.filter((p) => p.cc === ctyPick) : online).filter(matches); }
 
@@ -152,7 +152,7 @@ export function createWhoPanel({ onLocate, onOnline } = {}) {
     loading = false;
     paintList();
   }
-  const unsub = store.subscribe(['nearby', 'chats', 'sentWaves', 'blocked'], () => { if (open && tab === 'near') paintList(); else paintCounts(); });
+  const unsub = store.subscribe(['nearby', 'nearOnline', 'chats', 'sentWaves', 'blocked'], () => { if (open && tab === 'near') paintList(); else paintCounts(); });
   let tickN = 0; // 열려 있으면 30초마다, 닫혀 있어도(지구본 핀 갱신용) 60초마다 새로 불러온다
   timer = setInterval(() => { tickN += 1; if (!document.hidden && (open || tickN % 2 === 0)) loadOnline(); }, COUNTRY_LIMITS.POLL_MS);
   loadOnline(); // 처음 한 번은 열기 전에도 불러 와서 버튼에 인원을 보여 준다

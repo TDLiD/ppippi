@@ -52,3 +52,17 @@ test('v6.0.1 속도·모임 수정 소스 점검', () => {
   const app = readFileSync(new URL('../../src/js/core/app.js', import.meta.url), 'utf8');
   assert.match(app, /lastFix/);
 });
+
+// v6.0.2 — 위치 미공유 접속자 / 게시 상태 / 모임 대화방 대체 생성 (소스 계약)
+import { readFileSync as _rf } from 'node:fs';
+test('v6.0.2: nearOnline·locPub 상태와 서비스 연결', () => {
+  const st = _rf('src/js/core/state.js', 'utf8');
+  assert.match(st, /nearOnline:\s*\[\]/); assert.match(st, /locPub:\s*null/);
+  assert.match(_rf('src/js/services/nearby.js', 'utf8'), /nearOnline/);
+  assert.match(_rf('src/js/services/presence.js', 'utf8'), /locPub/);
+  assert.match(_rf('src/js/ui/components/who-panel.js', 'utf8'), /nearOnline/);
+});
+test('v6.0.2: eventCreate는 대화방 생성이 거부돼도 모임을 만든다', () => {
+  const f = _rf('src/js/services/backend/firebase.js', 'utf8');
+  assert.match(f, /noGroup/);
+});

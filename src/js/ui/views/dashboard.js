@@ -135,7 +135,7 @@ export function mount(root) {
     const name = s.profile?.n || '';
     once('greet', `${greetKey()}|${name}|${t('dash.greet.morning')}`, () => setText(greet, t(`dash.greet.${greetKey()}`, { name })));
     const located = s.me && s.locStatus === 'ok';
-    const n = s.nearby.length;
+    const n = s.nearby.length + s.nearOnline.length;
     once('sub', `${located}|${n}|${s.radius}|${s.locStatus}|${getSig()}`, () => {
       if (located) setText(sub, n ? t('dash.subNear', { n, r: formatDistance(s.radius) }) : t('dash.subNone', { r: formatDistance(s.radius) }));
       else if (s.locStatus === 'asking') setText(sub, t('dash.locAsking'));
@@ -180,7 +180,7 @@ export function mount(root) {
     const sharing = Object.keys(s.friendShares || {}).length;
     const ev = eventsInfo && eventsInfo !== 'err' ? eventsInfo : null;
     const data = {
-      nearby: { v: located ? s.nearby.length : null, lab: t('dash.kNearby'), note: located ? t('dash.kNearbyN', { r: formatDistance(s.radius) }) : t('dash.radarOff') },
+      nearby: { v: located ? s.nearby.length + s.nearOnline.length : null, lab: t('dash.kNearby'), note: located ? t('dash.kNearbyN', { r: formatDistance(s.radius) }) : t('dash.radarOff') },
       friends: { v: s.friends.length, lab: t('dash.kFriends'), note: sharing ? t('dash.kFriendsN', { n: sharing }) : t('dash.kFriendsZ') },
       waves: { v: s.waves.length, lab: t('dash.kWaves'), note: s.chats.length ? t('dash.kWavesN', { n: s.chats.length }) : t('dash.kWavesZ') },
       reqs: { v: s.friendRequests.length, lab: t('dash.kReqs'), note: s.friendRequests.length ? t('dash.kReqsN') : t('dash.kReqsZ') },
@@ -273,7 +273,7 @@ export function mount(root) {
     paint();
   }
 
-  const un = store.subscribe(['profile', 'me', 'locStatus', 'nearby', 'radius', 'friends', 'friendShares', 'waves', 'chats', 'friendRequests', 'safety', 'share', 'ghostUntil', 'visible', 'online', 'myCheckin', 'backendKind', 'user'], paint);
+  const un = store.subscribe(['profile', 'me', 'locStatus', 'nearby', 'nearOnline', 'radius', 'friends', 'friendShares', 'waves', 'chats', 'friendRequests', 'safety', 'share', 'ghostUntil', 'visible', 'online', 'myCheckin', 'backendKind', 'user'], paint);
   paint(); loadEvents();
   const tick = setInterval(() => { sigs.greet = ''; sigs.act = ''; paint(); }, 60000); // 인사말(시간대)·'n분 전' 표기 갱신
   const unLoc = store.subscribe(['me'], () => loadEvents());

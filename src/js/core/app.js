@@ -224,7 +224,7 @@ export async function startApp() {
     engine.stop();
     countryEngine.stop();
     presence.stop();
-    store.set({ countryUsers: [], countryCounts: [], countryPick: '', invites: [], countryStatus: 'idle', scope: 'nearby', me: null, nearby: [], waves: [], chats: [], blocked: [], friends: [], friendRequests: [], friendShares: {}, share: { m: 'off', x: 0 }, locStatus: 'idle', nearbyStatus: 'idle', updatedAt: 0 });
+    store.set({ nearOnline: [], locPub: null, countryUsers: [], countryCounts: [], countryPick: '', invites: [], countryStatus: 'idle', scope: 'nearby', me: null, nearby: [], waves: [], chats: [], blocked: [], friends: [], friendRequests: [], friendShares: {}, share: { m: 'off', x: 0 }, locStatus: 'idle', nearbyStatus: 'idle', updatedAt: 0 });
   }
 
   let cachedFix = false; // 저장해 둔 직전 위치로 먼저 시작했는가(실제 GPS 확인 전)
@@ -555,8 +555,9 @@ export async function startApp() {
       const mine = await backend.eventsMine(s.user.uid).catch(() => []);
       if (mine.filter(isLive).length >= EVENTS.MAX_ACTIVE_PER_HOST) { toast(t('ev.err.max', { n: EVENTS.MAX_ACTIVE_PER_HOST }), 'error'); return false; }
       const ev = { ...c.ev, h: s.user.uid, hn: s.profile.n, he: s.profile.e, g: geoEncode(s.me.lat, s.me.lng, GEO.STORE_PRECISION), pv: s.profile.pv === true };
-      const id = await safe(() => backend.eventCreate(ev), t('ev.err.create'));
-      if (id) toast(t('ev.created'), 'ok');
+      const r = await safe(() => backend.eventCreate(ev), t('ev.err.create'));
+      const id = r && typeof r === 'object' ? r.id : r;
+      if (id) toast(r?.noGroup ? t('ev.createdNoChat') : t('ev.created'), r?.noGroup ? 'info' : 'ok');
       return Boolean(id);
     },
     async eventJoin(ev) {

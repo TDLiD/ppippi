@@ -86,6 +86,11 @@ export function mount(root) {
     onMore: (p) => onMore(p),
   });
   const empty = h('div', { class: 'empty', hidden: true });
+  // v6.0.2: 같은 나라에서 접속 중이지만 위치를 올리지 않은 사람 + 내 위치 게시 상태 안내
+  const onlineHead = h('h2', { class: 'nb-online-title', hidden: true });
+  const onlineList = h('div', { class: 'list', hidden: true });
+  const onlineCache = new Map();
+  const pubBox = h('div', { class: 'note note-info pub-note', role: 'status', hidden: true });
   const errBox = h('div', { class: 'note note-error', hidden: true });
   const nudgeKey = 'ppippi.verNudge';
   const nudgeSeen = () => { try { return localStorage.getItem(nudgeKey) === '1'; } catch { return false; } };
@@ -107,7 +112,7 @@ export function mount(root) {
       countryBar,
       filterBar,
       h('div', { class: 'statusline' }, statusText, ghost, modeBar, sortSel, refreshBtn),
-      errBox, autoBox, nudge, gate, skeleton, deck.el, list, empty,
+      errBox, pubBox, autoBox, nudge, gate, skeleton, deck.el, list, empty, onlineHead, onlineList,
     ),
   );
 
@@ -172,7 +177,7 @@ export function mount(root) {
     const cardsOn = viewMode === 'cards' && locOk;
     modeBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.view === viewMode)));
     list.hidden = !locOk || cardsOn;
-    if (cardsOn) deck.update(items, ctxOf); else deck.hide();
+    if (cardsOn) deck.update(inCty ? items : [...items, ...s.nearOnline.slice(0, Math.max(0, LIMITS.MAX_RESULTS - items.length))], ctxOf); else deck.hide();
     errBox.hidden = !(locOk && status === 'error');
     if (!errBox.hidden) setText(errBox, t('nb.error', { e: errMsg }));
 
@@ -182,6 +187,25 @@ export function mount(root) {
         create: (p) => { const el = createPersonCard(); updatePersonCard(el, p, ctxOf(s, p)); return el; },
         update: (el, p) => updatePersonCard(el, p, ctxOf(s, p)),
       }, cache);
+    }
+
+    // 위치 없이 접속 중인 사람(내 주변 범위에서만) — 목록 아래에 함께
+    const extras = !inCty && locOk ? s.nearOnline.slice(0, Math.max(0, LIMITS.MAX_RESULTS - s.nearby.length)) : []; // 화면 카드 수 상한(성능) 안에서만
+    onlineHead.hidden = !extras.length; onlineList.hidden = !extras.length;
+    if (extras.length) {
+      setText(onlineHead, t('nb.onlineT', { n: extras.length }));
+      reconcile(onlineList, extras, { key: (p) => p.uid, create: (p) => { const el = createPersonCard(); updatePersonCard(el, p, ctxOf(s, p)); return el; }, update: (el, p) => updatePersonCard(el, p, ctxOf(s, p)) }, onlineCache);
+    } else { onlineCache.clear(); if (onlineList.firstChild) onlineList.replaceChildren(); }
+    // 내 위치 게시 상태: 정상이 아니면 이유와 해결 버튼을 보여 준다
+    const lp = s.locPub; const bad = lp && lp.st !== 'ok' ? lp : null;
+    pubBox.hidden = !bad;
+    if (bad) {
+      const k = `${bad.st}|${bad.err}`;
+      if (pubBox.dataset.k !== k) {
+        pubBox.dataset.k = k;
+        pubBox.replaceChildren(h('span', { text: `📡 ${t(`pub.${bad.st}`)}${bad.err ? ` (${bad.err})` : ''}` }),
+          bad.st === 'manual' || bad.st === 'nogps' || bad.st === 'error' ? h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'locate' }, text: t('pub.fix') }) : null);
+      }
     }
 
     const expanded = !inCty && locOk && s.autoRadius && s.radiusAuto && s.radiusAuto > s.radius;
@@ -267,7 +291,7 @@ export function mount(root) {
     const card = btn.closest('.person');
     if (!card) return;
     const cur = store.get();
-    const person = (cur.scope === 'country' ? cur.countryUsers : cur.nearby).find((p) => p.uid === card.dataset.uid);
+    const person = (cur.scope === 'country' ? cur.countryUsers : [...cur.nearby, ...cur.nearOnline]).find((p) => p.uid === card.dataset.uid);
     if (!person) return;
     if (act === 'wave') actions.wave(person);
     else if (act === 'chat') location.hash = `#/chat/${actions.chatIdWith(person.uid)}`;
@@ -275,7 +299,7 @@ export function mount(root) {
   };
   root.addEventListener('click', onClick);
 
-  const unsub = store.subscribe(['scope', 'country', 'countryUsers', 'countryCounts', 'countryPick', 'countryStatus', 'countryError', 'countryAt', 'nearby', 'nearbyStatus', 'nearbyError', 'radius', 'radiusAuto', 'autoRadius', 'locStatus', 'locError', 'visible', 'chats', 'sentWaves', 'updatedAt', 'sort', 'filters', 'user'], render);
+  const unsub = store.subscribe(['nearOnline', 'locPub', 'scope', 'country', 'countryUsers', 'countryCounts', 'countryPick', 'countryStatus', 'countryError', 'countryAt', 'nearby', 'nearbyStatus', 'nearbyError', 'radius', 'radiusAuto', 'autoRadius', 'locStatus', 'locError', 'visible', 'chats', 'sentWaves', 'updatedAt', 'sort', 'filters', 'user'], render);
   const tick = setInterval(render, 20000); // "N분 전" 갱신
   render();
 
@@ -285,7 +309,7 @@ export function mount(root) {
       root.removeEventListener('click', onClick);
       unsub();
       clearInterval(tick);
-      cache.clear();
+      cache.clear(); onlineCache.clear();
     },
   };
 }

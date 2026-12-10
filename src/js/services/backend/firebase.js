@@ -205,12 +205,16 @@ export async function createFirebaseBackend() {
     async alertClear(uid, id) { await D.remove(ref(`alerts/${uid}/${id}`)); },
     // ───── v3.19.0 동네 모임 (events/{id}, eventJoin/{id}/{uid}) ─────
     async eventCreate(ev) {
-      const gid = await this.createGroup({ uid: ev.h, n: ev.hn, e: ev.he }, String(ev.t).slice(0, 20), []); // v6.0.1: 대화방 이름 규칙은 20자(모임 제목은 30자) — 21자 이상이면 permission_denied // 모임 대화방(승인된 사람만 초대)
+      // v6.0.2: 모임 대화방 생성이 규칙에서 거부돼도(배포된 규칙이 앱과 다를 때) 모임 자체는 만들어지게 한다. 대화방은 첫 승인 때 다시 시도한다.
+      let gid = '';
+      try { gid = await this.createGroup({ uid: ev.h, n: ev.hn, e: ev.he }, String(ev.t).slice(0, 20), []); } // 대화방 이름 규칙은 20자(모임 제목은 30자)
+      catch (e) { console.warn('[event] 모임 대화방을 만들지 못했어요 — 모임만 먼저 만듭니다', e?.code || e?.message || e); }
       const id = D.push(ref('events')).key;
-      const rec = { h: ev.h, hn: ev.hn, he: ev.he, t: ev.t, p: ev.p, at: ev.at, cap: ev.cap, g: ev.g, c: ts(), gid, m: 0 };
+      const rec = { h: ev.h, hn: ev.hn, he: ev.he, t: ev.t, p: ev.p, at: ev.at, cap: ev.cap, g: ev.g, c: ts(), m: 0 };
+      if (gid) rec.gid = gid;
       if (ev.d) rec.d = ev.d; if (ev.i) rec.i = ev.i; if (ev.pv) rec.pv = true;
       await D.set(ref(`events/${id}`), rec);
-      return id;
+      return { id, noGroup: !gid };
     },
     _evRows(snaps) {
       const out = []; const seen = new Set();
@@ -235,7 +239,11 @@ export async function createFirebaseBackend() {
       if (okN >= ev.cap - 1) { const e = new Error('EVENT_FULL'); e.code = 'EVENT_FULL'; throw e; }
       await D.set(ref(`events/${ev.id}/m`), okN); // 규칙: 이 값이 정원 미만일 때만 승인 기록(s='ok')을 쓸 수 있다
       await D.set(ref(`eventJoin/${ev.id}/${target.uid}/s`), 'ok');
-      await this.inviteToGroup(me, ev.gid, ev.t, [target.uid]);
+      let gid = ev.gid;
+      if (!gid) { // 만들 때 대화방이 안 만들어졌다면 지금 다시 시도
+        try { gid = await this.createGroup(me, String(ev.t).slice(0, 20), []); await D.set(ref(`events/${ev.id}/gid`), gid); } catch (e) { gid = ''; console.warn('[event] 모임 대화방 생성 재시도 실패', e?.code || e?.message || e); }
+      }
+      if (gid) await this.inviteToGroup(me, gid, String(ev.t).slice(0, 20), [target.uid]);
       await D.set(ref(`events/${ev.id}/m`), okN + 1);
     },
     async eventCancel(id) { await D.remove(ref(`eventJoin/${id}`)).catch(() => {}); await D.remove(ref(`events/${id}`)); },

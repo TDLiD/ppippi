@@ -36,6 +36,11 @@ with sync_playwright() as p:
     # 목록 복귀
     pg.click('[data-view=list]'); pg.wait_for_timeout(500)
     check('목록 보기 복귀', pg.locator('.deck').first.is_hidden() and pg.locator('.list .person').count()>0)
+    # v6.0.2 위치 미공유 접속자 + 게시 상태 안내
+    pg.evaluate("localStorage.setItem('ppippi.prefs', JSON.stringify({nbView:'list'}))"); pg.evaluate("location.hash='#/nearby'"); pg.reload(); pg.wait_for_selector('.person',timeout=8000)
+    pg.evaluate("import('./src/js/core/state.js').then(m=>m.store.set({nearby:m.store.get().nearby.slice(0,5),nearOnline:[{uid:'zz1',n:'온라인친구',e:'m01',cc:'ID',gd:'m',t:Date.now(),b:'',q:'',m:'',i:'',l:'',s:'',sx:0,pv:false,noLoc:true,compat:{score:50,confidence:1,reasons:[],parts:{}}}],locPub:{st:'manual',at:Date.now(),err:''}}))"); pg.wait_for_timeout(600)
+    check('위치 미공유 접속자 섹션 표시', pg.locator('.nb-online-title').is_visible() and pg.locator('article[data-uid=zz1]').count()==1)
+    check('내 위치 게시 안내(수동 지역)', pg.locator('.pub-note').is_visible() and pg.locator('.pub-note [data-act=locate]').count()==1)
     # 모임 카드
     pg.evaluate("location.hash='#/events'"); pg.wait_for_timeout(1500)
     check('모임: 시작/좌석 스트립 존재(모임 있을 때)', pg.locator('.ev-card').count()==0 or pg.locator('.ev-card .ev-strip .ev-seats').count()==pg.locator('.ev-card').count())

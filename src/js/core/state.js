@@ -44,6 +44,8 @@ export const store = createStore({
   scope: 'nearby', // 목록 범위: nearby(내 주변) | country(국가별 접속자 — 위치 권한 불필요)
   country: 'ALL', // 국가별 목록의 조회 국가: 'ALL' 또는 ISO alpha-2
   countryUsers: [], // 접속자(거리 없음)
+  nearOnline: [], // v6.0.2: 같은 나라에서 접속 중이지만 위치를 올리지 않은 사람(거리 목록 밖)
+  locPub: null, // v6.0.2: 내 위치 게시 상태 { st: ok|manual|nogps|ghost|error, at, err }
   countryStatus: 'idle', // idle | loading | refreshing | ok | error
   countryError: '',
   countryAt: 0,

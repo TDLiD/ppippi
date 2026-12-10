@@ -60,9 +60,12 @@ export function createPresence({ backend, store }) {
     if (uid) backend.removeOnline(uid).catch((e) => console.warn('[presence] online remove failed', e));
   }
 
+  // v6.0.2: 내 위치가 다른 사람에게 올라가고 있는지(그리고 안 올라가는 이유)를 화면에 보여 주려고 상태를 기록한다
+  const pub = (st, err = '') => { const c = store.get().locPub; if (c && c.st === st && c.err === err && st !== 'ok') return; store.set({ locPub: { st, at: Date.now(), err } }); };
   async function sync(force = false) {
     syncOnline(force);
     const s = store.get();
+    if (running && s.user && s.profile) { if (!s.visible) pub('ghost'); else if (!s.me) pub('nogps'); else if (s.me.source !== 'gps') pub('manual'); }
     if (!running || !s.me || !s.user || !s.profile || !s.visible) return;
     if (s.me.source !== 'gps') { if (lastG) hideLoc(); return; } // 수동 지역 선택은 '검색 중심'일 뿐, 내 실제 위치로 게시하지 않는다
     if (document.hidden && !force) return;
@@ -84,8 +87,9 @@ export function createPresence({ backend, store }) {
       return;
     }
     lastG = g; lastAt = now; lastCard = sig;
-    busy = busy.then(() => backend.publishLocation(s.user.uid, g, card)).catch((e) => {
+    busy = busy.then(() => backend.publishLocation(s.user.uid, g, card)).then(() => pub('ok')).catch((e) => {
       console.warn('[presence] publish failed', e);
+      pub('error', String(e?.code || e?.message || e).slice(0, 80));
       lastAt = 0; // 다음 기회에 재시도
     });
     await busy;
