@@ -29,7 +29,7 @@ test('위치: 정지·차단·제한 상태와 점검·위치 끔 설정에서�
 });
 test('위치: 로그인한 사람만 읽을 수 있다', () => {
   const db = { ...base(), locations: { alice: card() } };
-  ok(S.read(db, U('bob'), 'locations', NOW)); no(S.read(db, null, 'locations', NOW));
+  const Q = { orderByChild: 'g', startAt: 'qqg', limitToFirst: 60 }; ok(S.read(db, U('bob'), 'locations', NOW, Q)); no(S.read(db, null, 'locations', NOW, Q)); no(S.read(db, U('bob'), 'locations', NOW)); // v5.9: 전체 덤프(쿼리 없음) 금지
 });
 test('인사: 보낸 사람만 쓰기, 10분 쿨다운, 차단당하면 거부, 받는 사람만 읽기·지우기', () => {
   const w = (t) => ({ n: 'Alice', e: 'f01', t });

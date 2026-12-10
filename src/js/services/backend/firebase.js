@@ -219,9 +219,13 @@ export async function createFirebaseBackend() {
     /** 주최자: 승인(그룹 초대 + 인원 수 갱신) 또는 거절 */
     async eventDecide(ev, target, ok, me) {
       if (!ok) { await D.remove(ref(`eventJoin/${ev.id}/${target.uid}`)); return; }
+      // v5.9: 정원은 화면에 있던 옛 인원 수(ev.m)가 아니라 실제 승인 목록으로 다시 센다 → 동시 승인·새로고침 전 화면에서도 정원 초과 방지, 어긋난 인원 수도 바로잡힘
+      const all = await D.get(ref(`eventJoin/${ev.id}`)); let okN = 0; all.forEach((c) => { if (c.key !== target.uid && c.val()?.s === 'ok') okN += 1; });
+      if (okN >= ev.cap - 1) { const e = new Error('EVENT_FULL'); e.code = 'EVENT_FULL'; throw e; }
+      await D.set(ref(`events/${ev.id}/m`), okN); // 규칙: 이 값이 정원 미만일 때만 승인 기록(s='ok')을 쓸 수 있다
       await D.set(ref(`eventJoin/${ev.id}/${target.uid}/s`), 'ok');
       await this.inviteToGroup(me, ev.gid, ev.t, [target.uid]);
-      await D.set(ref(`events/${ev.id}/m`), Math.min(ev.cap - 1, (ev.m || 0) + 1));
+      await D.set(ref(`events/${ev.id}/m`), okN + 1);
     },
     async eventCancel(id) { await D.remove(ref(`eventJoin/${id}`)).catch(() => {}); await D.remove(ref(`events/${id}`)); },
     // ───── v3.18.0 음성 통화 시그널링 (calls/{chatId}: 세션 + msg 목록, callInbox/{수신자}/{chatId}: 수신 알림) ─────
@@ -257,8 +261,10 @@ export async function createFirebaseBackend() {
     // v5.0.0: 신고 검토·제재·사진 검수 쓰기는 서버(Cloud Functions adminApi)만 수행한다 — 관리자 센터(src/js/ui/admin)가 호출. 이 백엔드는 클레임 표시만 한다.
     /** 사진 아바타: photos/{uid} = {d: JPEG data URI, t}. 없으면 '' */
     async getPhoto(uid) {
-      const s = await D.get(ref(`photos/${uid}`));
-      return s.exists() && typeof s.val().d === 'string' ? s.val().d : '';
+      try { // v5.9: 사진 승인 게이트(settings/public/photoGate)가 켜져 있고 아직 승인 전이면 규칙이 거부한다 → 사진 없음으로 처리(이모지 아바타)
+        const s = await D.get(ref(`photos/${uid}`));
+        return s.exists() && typeof s.val().d === 'string' ? s.val().d : '';
+      } catch (e) { if (e?.code === 'PERMISSION_DENIED' || /permission_denied/i.test(String(e?.message))) return ''; throw e; }
     },
     async saveProfile(uid, p, isNew, photo) {
       // 사진은 프로필(e 가 사진을 가리킴)보다 먼저 저장해, e 가 없는 사진을 가리키는 상태를 만들지 않는다

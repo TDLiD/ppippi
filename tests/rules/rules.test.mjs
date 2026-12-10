@@ -4,7 +4,7 @@ import test, { before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { ref, set, get, update } from 'firebase/database';
+import { ref, set, get, update, query, orderByChild, startAt, endAt, equalTo, limitToFirst, limitToLast } from 'firebase/database';
 
 let env;
 const NOW = () => Date.now();
@@ -65,4 +65,41 @@ test('사진: 본인만 쓰기, 30초 내 연속 교체 거부', async () => {
 test('친구 해제: 양쪽 + 공유 + 요청 삭제', async () => {
   await env.withSecurityRulesDisabled((c) => set(ref(c.database(), 'shares/bob/alice'), { la: 1, lo: 1, t: NOW(), x: -1 }));
   await assertSucceeds(update(ref(as('alice')), { 'friends/alice/bob': null, 'friends/bob/alice': null, 'shares/alice/bob': null, 'shares/bob/alice': null, 'friendRequests/alice/bob': null, 'friendRequests/bob/alice': null }));
+});
+
+// ── v5.9.0: 위치·접속자 조회 범위, 사진 게이트, 가입 시각, 신규 계정 메시지 ──
+test('v5.9 locations: 격자 prefix 쿼리(limit ≤ 60)만 읽을 수 있다', async () => {
+  const db = as('bob');
+  await assertSucceeds(get(query(ref(db, 'locations'), orderByChild('g'), startAt('qqg'), endAt('qqg'), limitToFirst(60))));
+  await assertFails(get(ref(db, 'locations'))); // 전체 덤프
+  await assertFails(get(query(ref(db, 'locations'), orderByChild('g'), startAt('qqg'), limitToFirst(61))));
+  await assertFails(get(query(ref(db, 'locations'), orderByChild('g'), startAt('qq'), limitToFirst(60))));
+  await assertFails(get(query(ref(db, 'locations'), orderByChild('t'), startAt(1), limitToFirst(60))));
+});
+test('v5.9 online: 접속 순/국가별 상위 200 만', async () => {
+  const db = as('bob');
+  await assertSucceeds(get(query(ref(db, 'online'), orderByChild('t'), limitToLast(100))));
+  await assertSucceeds(get(query(ref(db, 'online'), orderByChild('cc'), equalTo('ID'), limitToFirst(100))));
+  await assertFails(get(ref(db, 'online')));
+  await assertFails(get(query(ref(db, 'online'), orderByChild('t'), limitToLast(5000))));
+});
+test('v5.9 photos: photoGate 가 켜지면 승인된 사진만 남에게 보인다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => { const d = ctx.database(); await set(ref(d, 'photos/alice'), { d: 'data:image/jpeg;base64,AAAA', t: 1 }); });
+  await assertSucceeds(get(ref(as('bob'), 'photos/alice'))); // 게이트 꺼짐 = 기존 동작
+  await env.withSecurityRulesDisabled(async (ctx) => { await set(ref(ctx.database(), 'settings/public/photoGate'), true); });
+  await assertFails(get(ref(as('bob'), 'photos/alice')));
+  await assertSucceeds(get(ref(as('alice'), 'photos/alice')));
+  await env.withSecurityRulesDisabled(async (ctx) => { await set(ref(ctx.database(), 'photoReview/alice'), { s: 'ok', t: 1 }); });
+  await assertSucceeds(get(ref(as('bob'), 'photos/alice')));
+});
+test('v5.9 users/c: 과거 시각으로 만들거나 나중에 바꿀 수 없다', async () => {
+  await assertFails(set(ref(as('carol'), 'users/carol'), { n: 'C', e: 'f01', c: NOW() - 3 * 86400e3 }));
+  await assertSucceeds(set(ref(as('carol'), 'users/carol'), { n: 'C', e: 'f01', c: NOW() }));
+  await assertFails(update(ref(as('carol'), 'users/carol'), { c: NOW() - 30 * 86400e3 }));
+});
+test('v5.9 messages: 가입 24시간 이내 계정은 링크·연락처 문구를 보낼 수 없다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => { await set(ref(ctx.database(), 'users/alice'), { n: 'A', e: 'f01', c: NOW() - 3600e3 }); });
+  await assertSucceeds(set(ref(as('alice'), `messages/${chatId}/m1`), { u: 'alice', x: '안녕하세요', t: NOW() }));
+  await assertFails(set(ref(as('alice'), `messages/${chatId}/m2`), { u: 'alice', x: 'https://example.com', t: NOW() }));
+  await assertFails(set(ref(as('alice'), `messages/${chatId}/m3`), { u: 'alice', x: '연락처 0812-3456-7890', t: NOW() }));
 });

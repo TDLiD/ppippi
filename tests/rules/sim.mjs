@@ -27,7 +27,8 @@ export function makeSim(file = 'firebase/database.rules.json') {
   };
   const rv = (x, scope) => (x === true ? true : x === false ? false : typeof x === 'string' ? ev(x, scope) : undefined); // 규칙 값: 불리언/문자열
   const child = (node, key) => { if (!isObj(node)) return [null, null]; if (key in node && !key.startsWith('.')) return [node[key], null]; const w = Object.keys(node).find((k) => k.startsWith('$')); return w ? [node[w], [w, key]] : [null, null]; };
-  const scopeOf = (pre, post, auth, now, vars, ks) => ({ data: snap(pre, ks), newData: snap(post, ks), root: snap(pre, []), auth: auth ? { uid: auth.uid, token: auth.token || {} } : null, now, ...vars });
+  let curQuery = {}; // read() 가 넘긴 쿼리 제약(orderByChild·limitToFirst·startAt …) — 규칙의 query.* 변수
+const scopeOf = (pre, post, auth, now, vars, ks) => ({ query: curQuery, data: snap(pre, ks), newData: snap(post, ks), root: snap(pre, []), auth: auth ? { uid: auth.uid, token: auth.token || {} } : null, now, ...vars });
   function allowed(kind, pre, post, auth, now, ks) {
     let node = RULES; let vars = {}; const walk = [];
     for (let i = 0; i <= ks.length; i += 1) { walk.push({ node, vars: { ...vars }, i }); if (i === ks.length) break; const [n, w] = child(node, ks[i]); if (!n) { walk.push(null); break; } if (w) vars[w[0]] = w[1]; node = n; }
@@ -47,7 +48,8 @@ export function makeSim(file = 'firebase/database.rules.json') {
     return n2 ? down(n2, getAt(post, ks), ks, vs) : true;
   }
   return {
-    read: (db, auth, path, now = Date.now()) => allowed('.read', db, db, auth, now, parts(path)),
+    /** query: 규칙의 query.* 에 대응(예: { orderByChild: 'g', startAt: 'qqg', limitToFirst: 60 }). 생략하면 쿼리 없이 경로를 직접 읽는 것 */
+    read: (db, auth, path, now = Date.now(), query = {}) => { curQuery = query; try { return allowed('.read', db, db, auth, now, parts(path)); } finally { curQuery = {}; } },
     /** updates: {경로: 값|null}. 여러 경로 = 원자적 multi-path update */
     write(db, auth, updates, now = Date.now()) {
       let post = db; const list = Object.entries(updates).map(([p, v]) => [parts(p), v]);
