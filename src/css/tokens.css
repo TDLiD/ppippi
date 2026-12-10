@@ -107,3 +107,9 @@ html[data-simple] .tabbar a[data-tab='map'] { display: none; }
 html[data-simple] .btn { min-height: 52px; font-size: max(1em, 18px); }
 html[data-simple] .tabbar a { font-size: max(14px, 1em); }
 html[data-simple] .tabbar .ti { font-size: 26px; }
+
+/* v5.9.7: Windows 의 Chrome/Edge 는 국기 이모지를 'ID' 같은 글자로 그린다 → 국기 글리프만(U+1F1E6–1F1FF) 번들 폰트로 보충.
+   Twemoji Country Flags (CC-BY 4.0 / MIT, assets/fonts/*.LICENSE.md). 국기 문자가 화면에 있을 때만 내려받는다(unicode-range). */
+@font-face { font-family: 'ppippi-flags'; src: url('../../assets/fonts/TwemojiCountryFlags.woff2') format('woff2'); unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F; font-display: swap; }
+html.flagfont { --font: 'ppippi-flags', system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', Roboto, sans-serif; }
+html.flagfont select, html.flagfont option, html.flagfont button, html.flagfont input { font-family: var(--font); }

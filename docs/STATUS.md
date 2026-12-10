@@ -1,6 +1,12 @@
-# PPIPPI 현재 상태 · 단일 기준 문서 (v5.9.6, 2026-12-10)
+# PPIPPI 현재 상태 · 단일 기준 문서 (v5.9.7, 2026-12-10)
 
 이 문서가 최신 기준입니다. 과거 버전 문서(V1~V4, ROADMAP 등)의 "미완료" 표기는 이 문서와 다르면 이 문서를 따릅니다.
+
+## 0-4. v5.9.7 — 수락 팝업 중복 방지 · Windows 국기
+
+- notify.js: 이중 초기화 시 이전 인스턴스/호스트 정리(disposePrev), 같은 이름+아바타 인사는 팝업 1장만(목록엔 모두 유지).
+- Windows Chrome/Edge 는 국기 이모지를 글자(ID)로 그림 → assets/fonts/TwemojiCountryFlags.woff2 를 unicode-range(U+1F1E6–1F1FF)로만 적용, html.flagfont(Windows UA) 일 때만.
+- 검증: 데모/헤드리스에서만 확인. 실제 Firebase 2기기·Windows Chrome 렌더링은 PC에서 확인 필요.
 
 ## 0-3. v5.9.5 — 배포 직후 '새 파일 + 옛 파일' 섞임 방지
 - 증상: 로그인했는데 메인에 로그인 창이 보임(새 main.js 가 옛 welcome.js 와 섞임). GitHub Pages 는 파일에 max-age=600 을 붙여 배포 직후 최대 10분간 브라우저가 옛 모듈을 내줄 수 있고, 화면 모듈 import 에는 ?v= 가 없다.

@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+const notify = readFileSync(new URL('../../src/js/ui/notify.js', import.meta.url), 'utf8');
+test('v5.9.7 알림 팝업: 이중 초기화 방지 + 같은 사람 팝업 1장', () => {
+  assert.match(notify, /disposePrev/);
+  assert.match(notify, /querySelectorAll\('#pop-host'\)/);
+  assert.match(notify, /dataset\.who/);
+});
+test('v5.9.7 국기 폰트: 파일·@font-face·Windows 클래스', () => {
+  assert.ok(existsSync(new URL('../../assets/fonts/TwemojiCountryFlags.woff2', import.meta.url)));
+  assert.ok(existsSync(new URL('../../assets/fonts/TwemojiCountryFlags.LICENSE.md', import.meta.url)));
+  const css = readFileSync(new URL('../../src/css/tokens.css', import.meta.url), 'utf8');
+  assert.match(css, /unicode-range:\s*U\+1F1E6-1F1FF/);
+  assert.match(css, /html\.flagfont/);
+  assert.match(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), /classList\.add\('flagfont'\)/);
+});

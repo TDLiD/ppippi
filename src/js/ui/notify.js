@@ -13,7 +13,11 @@ import { showLocalNotification } from '../services/install.js';
 const MSG_MS = 7000;
 const MAX_CARDS = 4;
 
+let disposePrev = null;
 export function initNotify() {
+  // v5.9.7: 어떤 이유로든 두 번 초기화돼도(캐시 섞임·재마운트) 팝업 호스트/구독은 항상 하나만 둔다
+  if (disposePrev) { try { disposePrev(); } catch { /* 이전 인스턴스 정리 실패는 무시 */ } disposePrev = null; }
+  document.querySelectorAll('#pop-host').forEach((n) => n.remove());
   // 자동화 브라우저(Playwright 등, navigator.webdriver) + 데모 모드에서는 팝업을 끈다: 기존 자동 테스트의 클릭을 가리지 않게 하기 위함. 실사용 브라우저는 webdriver=false 라 영향 없음.
   const muted = () => navigator.webdriver === true && store.get().backendKind === 'demo';
   const host = h('div', { class: 'pop-host', id: 'pop-host', 'aria-live': 'polite' });
@@ -46,10 +50,14 @@ export function initNotify() {
     for (const w of s.waves) {
       const key = `w:${w.from}`; live.add(key);
       if (reqCards.has(key) || dismissed.has(key)) continue;
+      // v5.9.7: 같은 사람이 계정/기기 2개로 보낸 인사는 팝업을 하나만(이름이 같으면 한 장). 목록(메시지 탭)에는 모두 남는다.
+      if ([...reqCards.values()].some((c) => c.dataset.who === `${w.n}|${w.e}`)) continue;
       if (document.hidden) showLocalNotification(t('pop.waveTitle', { name: w.n }), t('pop.waveSub'), `ppippi-${key}`, '#/friends');
-      reqCards.set(key, requestCard(key, avatarEl(w.e, 'avatar sm', w.from), t('pop.waveTitle', { name: w.n }), t('pop.waveSub'),
+      const card = requestCard(key, avatarEl(w.e, 'avatar sm', w.from), t('pop.waveTitle', { name: w.n }), t('pop.waveSub'),
         async () => { const id = await actions.acceptWave(w); if (id) location.hash = `#/chat/${id}`; },
-        () => actions.declineWave(w)));
+        () => actions.declineWave(w));
+      card.dataset.who = `${w.n}|${w.e}`;
+      reqCards.set(key, card);
     }
     for (const inv of s.invites) {
       const key = `i:${inv.gid}`; live.add(key);
@@ -92,5 +100,6 @@ export function initNotify() {
   const un2 = store.subscribe(['phase', 'chats'], syncMessages);
   store.subscribe(['phase'], () => { armPrime(); if (store.get().phase !== 'ready') { host.replaceChildren(); reqCards.clear(); dismissed.clear(); lastT.clear(); primed = false; } });
   armPrime(); syncRequests(); syncMessages();
-  return () => { un(); un2(); host.remove(); };
+  disposePrev = () => { un(); un2(); host.remove(); };
+  return disposePrev;
 }
