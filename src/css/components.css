@@ -423,3 +423,9 @@
 .ob-pts li::before { content: '✓ '; color: var(--brand); font-weight: 900; }
 .ob-btns { display: grid; gap: 8px; width: 100%; margin-top: 8px; }
 .ob-btns .btn { min-height: 50px; }
+/* v6.0.7: 이모티콘 패널은 입력줄 아래(키보드 자리). 패널이 열리면 입력줄 하단 안전영역 여백은 패널이 맡는다 */
+.composer.emo-on { padding-bottom: 8px; }
+.emo-panel { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+.emo-body { max-height: min(38vh, 280px); }
+/* 패널이 열려 있는 동안은 대화 영역을 넓히기 위해 안내 배너·추천 첫마디·고지문을 접는다 */
+.chat.emo-open .chat-safe-banner, .chat.emo-open .icebreakers, .chat.emo-open .chat-notice { display: none; }

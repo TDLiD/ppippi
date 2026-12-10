@@ -79,20 +79,34 @@ export function mount(root, { id }) {
   const send = h('button', { class: 'btn btn-primary', type: 'submit', text: t('chat.send') });
   const meetBtn = h('button', { class: 'icon-btn meet-btn', type: 'button', 'aria-label': t('meet.btn'), title: t('meet.btn'), dataset: { act: 'meet' }, text: '📅' });
   const emoBtn = h('button', { class: 'icon-btn emo-btn', type: 'button', 'aria-label': t('emo.btn'), title: t('emo.btn'), 'aria-expanded': 'false', dataset: { act: 'emo' }, text: '😊' });
+  // v6.0.7: 카카오톡식 — 이모티콘 패널을 열면 키보드를 닫고(입력줄 바로 아래 패널), 입력창을 누르면 패널을 닫고 키보드로 돌아간다.
+  // 문구·스티커를 고를 때 입력창에 포커스를 주지 않아 키보드가 다시 올라오지 않는다(전송 버튼만 보임).
+  let caret = null; // 입력창이 포커스를 잃기 전의 커서 위치
+  input.addEventListener('blur', () => { try { caret = input.selectionStart; } catch { caret = null; } });
   const insertText = (x) => { // 커서 위치에 끼워 넣기(길이 제한 안에서)
-    const a = input.selectionStart ?? input.value.length; const b = input.selectionEnd ?? a;
+    const focused = document.activeElement === input;
+    const len = input.value.length;
+    const a = Math.min(len, (focused ? input.selectionStart : caret) ?? len); const b = Math.min(len, Math.max(a, (focused ? input.selectionEnd : a) ?? a));
     const v = input.value.slice(0, a) + x + input.value.slice(b);
     if (v.length > LIMITS.MSG_MAX) return;
-    input.value = v; const pos = a + x.length; input.focus(); try { input.setSelectionRange(pos, pos); } catch { /* 일부 브라우저 */ }
+    input.value = v; const pos = a + x.length; caret = pos;
+    if (focused) { try { input.setSelectionRange(pos, pos); } catch { /* 일부 브라우저 */ } }
   };
   const panel = emoPanel({
     onText: insertText,
-    onSticker: async (token) => { if (actions.guestGate('chat')) return; setPanel(false); await deliver(token); },
+    onSticker: async (token) => { if (actions.guestGate('chat')) return; await deliver(token); }, // 스티커는 바로 전송, 패널은 열어 둔 채(연속 전송)
   });
-  function setPanel(on) { panel.hidden = !on; emoBtn.setAttribute('aria-expanded', String(on)); }
-  emoBtn.addEventListener('click', () => setPanel(panel.hidden));
-  const resBar = h('p', { class: 'chat-res small', id: 'chat-res', role: 'status', hidden: true }); // v5.6.0 메시지 제한 안내(실제 차단은 서버 규칙)
   const form = h('form', { class: 'composer' }, meetBtn, emoBtn, input, send);
+  const toBottomSoon = () => requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
+  function setPanel(on) {
+    if (panel.hidden === !on) return;
+    panel.hidden = !on; emoBtn.setAttribute('aria-expanded', String(on)); form.classList.toggle('emo-on', on); form.closest('.chat')?.classList.toggle('emo-open', on);
+    if (on) { if (document.activeElement === input) input.blur(); setTimeout(toBottomSoon, 60); setTimeout(toBottomSoon, 300); } // 키보드 닫기 + 최신 대화가 보이게
+  }
+  emoBtn.addEventListener('pointerdown', (e) => e.preventDefault()); // 버튼을 눌러도 입력창 포커스(키보드)가 흔들리지 않게
+  emoBtn.addEventListener('click', () => { if (panel.hidden) setPanel(true); else { setPanel(false); input.focus(); } });
+  input.addEventListener('focus', () => setPanel(false));
+  const resBar = h('p', { class: 'chat-res small', id: 'chat-res', role: 'status', hidden: true }); // v5.6.0 메시지 제한 안내(실제 차단은 서버 규칙)
   // v4.0.0: 공통 관심사·목적이 있으면 그것을 소재로 한 첫 마디를 앞에 추천한다(정해진 4개는 뒤에 그대로)
   const iceTexts = () => {
     const c = chatOf(); const s = store.get(); const out = [];
@@ -123,7 +137,7 @@ export function mount(root, { id }) {
       h('header', { class: 'chat-head' },
         h('a', { class: 'icon-btn', href: '#/inbox', 'aria-label': t('common.back') , text: '←' }),
         avatar, title, h('span', { class: 'spacer' }), callBtn, addBtn, reportBtn, blockBtn, moreBtn),
-      safeBanner, list, ice, notice, resBar, panel, form,
+      safeBanner, list, ice, notice, resBar, form, panel,
     ),
   );
 
@@ -207,12 +221,12 @@ export function mount(root, { id }) {
     const text = input.value.trim();
     if (!text) return;
     if (actions.guestGate('chat')) return;
-    if (isNewAccount(store.get().profile) && hasContactInfo(text)) { toast(t('newbie.noContact'), 'error'); input.focus(); return; } // 가입 24시간 이내: 확인창 없이 바로 안내
+    if (isNewAccount(store.get().profile) && hasContactInfo(text)) { toast(t('newbie.noContact'), 'error'); if (panel.hidden) input.focus(); return; } // 가입 24시간 이내: 확인창 없이 바로 안내
     const risk = scan(text);
-    if (needsSendConfirm(risk) && !(await confirmSheet({ title: t('mg.out.title'), message: t(`mg.out.${risk}`), confirmLabel: t('mg.out.send') }))) { input.focus(); return; }
-    input.value = '';
+    if (needsSendConfirm(risk) && !(await confirmSheet({ title: t('mg.out.title'), message: t(`mg.out.${risk}`), confirmLabel: t('mg.out.send') }))) { if (panel.hidden) input.focus(); return; }
+    input.value = ''; caret = null;
     await deliver(text);
-    input.focus();
+    if (panel.hidden) input.focus(); // 패널이 열려 있으면 키보드를 다시 올리지 않는다
   });
 
   /** 대화상대 추가: 근처·국가별 접속자·친구 중에서 골라 초대한다. 초대받은 사람이 수락해야 참여한다 */
