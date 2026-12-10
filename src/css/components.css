@@ -345,3 +345,15 @@
 .bubble .masked { font: inherit; font-weight: 800; letter-spacing: 1px; padding: 0 5px; margin: 0 1px; border: 0; border-radius: 6px; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; cursor: pointer; }
 .bubble .masked.shown { letter-spacing: 0; background: color-mix(in srgb, var(--danger, #d6336c) 22%, transparent); }
 .bubble .masked:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 1px; }
+
+/* v5.9.9: 공통 관심사 강조 · 다국어(id/en 등 긴 문구) 오버플로우 방어 */
+.tag-common { background: var(--brand-soft, #ffe3de); color: var(--brand-strong, #b4281f); font-weight: 700; border-color: color-mix(in srgb, var(--brand) 35%, transparent); }
+.tag-more { font-weight: 700; }
+.tag, .pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-main { min-width: 0; }
+.name-row { min-width: 0; flex-wrap: wrap; }
+.person-name { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.btn { max-width: 100%; text-wrap: balance; overflow-wrap: anywhere; }
+.btn-sm { white-space: normal; line-height: 1.2; }
+.tabbar a > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-head h2, .sheet-head h3, .modal h2 { overflow-wrap: anywhere; }

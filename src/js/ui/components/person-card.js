@@ -57,13 +57,15 @@ export function updatePersonCard(el, p, ctx) {
   setText(r.bio, p.b || t('person.noBio'));
   r.bio.classList.toggle('muted', !p.b);
   qlineEl(p.q, r.qline);
-  if (r.tagsKey !== p.i) {
-    r.tagsKey = p.i;
-    const nodes = p.i
-      .split(',')
-      .map((id) => INTEREST_BY_ID[id]) // 알려진 id 만 렌더 (원격 입력 신뢰 안 함)
-      .filter(Boolean)
-      .map((x) => h('span', { class: 'tag', text: `${x.icon} ${interestLabel(x.id, x.label)}` }));
+  // v5.9.9: 관심사 태그는 최대 3개(+N) — 나와 겹치는 것을 먼저, 강조 색으로
+  const mine = new Set(String(store.get().profile?.i || '').split(',').filter(Boolean));
+  const tkey = `${p.i}|${[...mine].join(',')}`;
+  if (r.tagsKey !== tkey) {
+    r.tagsKey = tkey;
+    const all = String(p.i || '').split(',').map((id) => INTEREST_BY_ID[id]).filter(Boolean); // 알려진 id 만 렌더 (원격 입력 신뢰 안 함)
+    all.sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)));
+    const nodes = all.slice(0, 3).map((x) => h('span', { class: mine.has(x.id) ? 'tag tag-common' : 'tag', title: mine.has(x.id) ? t('person.common') : '', text: `${x.icon} ${interestLabel(x.id, x.label)}` }));
+    if (all.length > 3) nodes.push(h('span', { class: 'tag tag-more', text: `+${all.length - 3}` }));
     r.tags.replaceChildren(...nodes);
   }
   // v3: 활동 상태(만료 전만), 호환성 점수와 "추천 이유" (양쪽이 공통으로 가진 것만)

@@ -102,6 +102,7 @@ export const ja = {
   "app.tagline": "近くで友だちづくり",
   "app.error": "問題が発生しました。続く場合は再読み込みしてください。",
   "person.noName": "名前なし",
+  "person.common": "共通の関心",
   "person.noBio": "紹介文はまだありません",
   "person.chat": "💬 チャット",
   "person.waved": "✓ あいさつ済み",

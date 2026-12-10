@@ -102,6 +102,7 @@ export const en = {
   "app.tagline": "Make friends near you",
   "app.error": "Oops, something went wrong. Please refresh if it continues.",
   "person.noName": "No name",
+  "person.common": "Shared interest",
   "person.noBio": "No bio yet",
   "person.chat": "💬 Chat",
   "person.waved": "✓ Waved",

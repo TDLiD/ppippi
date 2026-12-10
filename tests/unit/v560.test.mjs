@@ -25,4 +25,4 @@ test('규칙: 점수·경고·거래·정책 노드는 회원 쓰기 불가', ()
   assert.ok(!JSON.stringify(r.trust['$uid']['.write'] ?? '').includes('$uid === auth.uid'), 'trust 본인 쓰기 금지');
   assert.ok(/admin|super/.test(JSON.stringify(r.trust['$uid']['.write'] ?? r.trust['.write'] ?? '')));
 });
-test('버전 5.9.8 일관', () => { assert.ok(read('index.html').includes('v5.9.8')); assert.equal(JSON.parse(read('package.json')).version, '5.9.8'); assert.ok(read('src/js/config/version.js').includes('5.9.8')); });
+test('버전 5.9.9 일관', () => { assert.ok(read('index.html').includes('v5.9.9')); assert.equal(JSON.parse(read('package.json')).version, '5.9.9'); assert.ok(read('src/js/config/version.js').includes('5.9.9')); });

@@ -102,6 +102,7 @@ export const id = {
   "app.tagline": "Cari teman di sekitar Anda",
   "app.error": "Ups, terjadi kesalahan. Muat ulang halaman jika masih berlanjut.",
   "person.noName": "Tanpa nama",
+  "person.common": "Minat yang sama",
   "person.noBio": "Belum ada bio",
   "person.chat": "💬 Chat",
   "person.waved": "✓ Sudah menyapa",

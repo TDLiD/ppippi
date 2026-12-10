@@ -194,3 +194,7 @@
 .ev-fl-row, .ev-tpl { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; align-items: center; }
 .ev-fl-row .chip, .ev-tpl .chip { flex: none; }
 .ev-tpl { margin-bottom: 8px; }
+
+/* v5.9.9: '지금 할 일' 첫 항목 = 오늘의 한 가지 행동(크게·강조) */
+.dtd-list .dtd-row:first-child { padding-block: 14px; border-color: color-mix(in srgb, var(--brand) 45%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 16%, transparent), color-mix(in srgb, var(--brand-2) 8%, transparent)); font-weight: 800; box-shadow: 0 6px 18px color-mix(in srgb, var(--brand) 18%, transparent); }
+.dtd-row { min-width: 0; overflow-wrap: anywhere; }

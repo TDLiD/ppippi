@@ -102,6 +102,7 @@ export const zh = {
   "app.tagline": "结交身边的朋友",
   "app.error": "出错了。如果持续请刷新页面。",
   "person.noName": "无名称",
+  "person.common": "共同兴趣",
   "person.noBio": "暂无简介",
   "person.chat": "💬 聊天",
   "person.waved": "✓ 已打招呼",

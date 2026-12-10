@@ -102,6 +102,7 @@ export const ko = {
   "app.tagline": "내 근처 친구 만들기",
   "app.error": "앗, 문제가 생겼어요. 계속되면 새로고침해 주세요.",
   "person.noName": "이름 없음",
+  "person.common": "나와 같은 관심사",
   "person.noBio": "아직 소개글이 없어요",
   "person.chat": "💬 채팅",
   "person.waved": "✓ 인사함",
