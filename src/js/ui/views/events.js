@@ -10,6 +10,7 @@ import { t, interestLabel } from '../../i18n/index.js';
 import { setAvatar } from '../avatar.js';
 import { verifiedEl } from '../verified.js';
 import { confirmSheet } from '../sheet.js';
+import { rankEvents, topicScores, isRecommendedTopic } from '../../services/evreview.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
@@ -23,8 +24,9 @@ function whenLabel(ts) {
 }
 
 export function mount(root) {
-  let alive = true; let data = { list: [], noLoc: false }; let loading = true; const flt = { period: 'all', topic: '' };
+  let alive = true; let data = { list: [], ended: [], noLoc: false }; let loading = true; const flt = { period: 'all', topic: '' };
   const listEl = h('div', { class: 'ev-list' });
+  const reviewBox = h('div', { class: 'ev-reviews', id: 'ev-reviews', hidden: true });
   const info = h('p', { class: 'muted small', id: 'ev-info' });
   const filterBox = h('div', { class: 'ev-filters', id: 'ev-filters' });
   const createBtn = h('button', { class: 'btn btn-primary', type: 'button', id: 'ev-new', text: `＋ ${t('ev.new')}`, onclick: () => openForm() });
@@ -32,13 +34,13 @@ export function mount(root) {
     h('h1', { class: 'page-title', text: `🗓️ ${t('ev.title')}` }),
     h('p', { class: 'muted small', text: t('ev.safety') }),
     h('div', { class: 'toolbar' }, createBtn, h('a', { class: 'btn btn-plain btn-sm', href: '#/nearby', text: `← ${t('ev.back')}` })),
-    filterBox, info, listEl));
+    reviewBox, filterBox, info, listEl));
 
   async function load() {
     loading = true; paint();
     const d = await actions.eventsLoad();
     if (!alive) return;
-    data = d || { list: [], noLoc: false }; loading = false; paint();
+    data = d || { list: [], ended: [], noLoc: false }; loading = false; paint();
   }
   const act = (fn) => async () => { await fn(); await load(); };
 
@@ -63,7 +65,7 @@ export function mount(root) {
         h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'ev-no' }, text: t('ev.reject'), onclick: act(() => actions.eventDecide(ev, r, false)) })))) : null;
     return h('article', { class: 'panel ev-card', dataset: { id: ev.id, my: ev.my } },
       h('div', { class: 'ev-head' }, av, h('div', { class: 'ev-main' },
-        h('strong', { class: 'ev-title', text: ev.t }),
+        h('strong', { class: 'ev-title', text: ev.t }), isRecommendedTopic(ev, topicScores(store.get().evRev || {})) && ev.my !== 'host' ? h('span', { class: 'pill pill-rec', dataset: { rec: '1' }, text: `👍 ${t('evr.rec')}` }) : null,
         h('span', { class: 'muted small' }, `${ev.hn} `, ev.pv ? verifiedEl(true) : '', ` · ${ev.my === 'host' ? t('ev.mine') : t('ev.host')}`)),
         h('span', { class: 'pill', text: `👥 ${headcount(ev)}/${ev.cap}` })),
       h('p', { class: 'ev-meta', text: `🕒 ${whenLabel(ev.at)} · 📍 ${ev.p}${dist == null ? '' : ` (${t('ev.dist', { d: formatDistance(dist) })})`}${topic ? ` · ${topic.icon} ${interestLabel(topic.id, topic.label)}` : ''}` }),
@@ -71,6 +73,17 @@ export function mount(root) {
       h('div', { class: 'ev-actions' }, btns), reqBox);
   }
 
+  /** v5.8.0 끝난 모임 후기: 한 번 누르면 끝(이 기기에만 저장). 좋았던 주최자·주제는 다음 추천에서 위로 올라간다 */
+  function paintReviews() {
+    const pend = (data.ended || []).filter((e) => !(e.id in (store.get().evRev || {})));
+    reviewBox.hidden = loading || !pend.length;
+    reviewBox.replaceChildren(...(pend.length ? [h('h2', { class: 'ev-rv-title', text: `📝 ${t('evr.title')}` }), h('p', { class: 'muted small', text: t('evr.sub') }),
+      ...pend.slice(0, 3).map((e) => h('article', { class: 'panel ev-rv', dataset: { id: e.id } },
+        h('strong', { text: e.t }), h('span', { class: 'muted small', text: ` · ${when(e.at)} · ${e.my === 'host' ? t('ev.mine') : e.hn}` }),
+        h('div', { class: 'ev-rv-btns' },
+          [[1, '👍', 'evr.up'], [0, '😐', 'evr.mid'], [-1, '👎', 'evr.down']].map(([r, ic, k]) => h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { rv: String(r) }, text: `${ic} ${t(k)}`, onclick: () => { actions.eventReview(e, r); paint(); } })),
+          e.my === 'host' ? h('button', { class: 'btn btn-plain btn-sm', type: 'button', dataset: { act: 'ev-rehost' }, text: `🔁 ${t('ev.rehost')}`, onclick: () => openForm(rehostDraft(e)) }) : null)))] : []));
+  }
   function paintFilters() {
     const topics = topicsOf(data.list);
     if (flt.topic && !topics.includes(flt.topic)) flt.topic = '';
@@ -82,8 +95,9 @@ export function mount(root) {
   }
   function paint() {
     setText(info, loading ? t('common.loading') : data.noLoc ? t('ev.needLoc') : '');
+    paintReviews();
     paintFilters();
-    const shown = filterEvents(data.list, flt);
+    const shown = rankEvents(filterEvents(data.list, flt), store.get().evRev || {});
     const empty = data.list.length ? h('div', { class: 'empty', id: 'ev-nomatch' }, h('p', { text: t('ev.noMatch') }), h('button', { class: 'btn btn-soft btn-sm', type: 'button', text: t('ev.clearFilter'), onclick: () => { flt.period = 'all'; flt.topic = ''; paint(); } })) : h('div', { class: 'empty', id: 'ev-empty', text: t('ev.empty') });
     listEl.replaceChildren(...(loading ? [] : shown.length ? shown.map(card) : [empty]));
   }

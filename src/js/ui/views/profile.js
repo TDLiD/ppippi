@@ -136,7 +136,7 @@ export function mount(root) {
       h('div', { class: 'panel', id: 'phone-panel' },
         h('h2', { text: `✔ ${t('phone.title')}` }),
         h('p', { class: 'muted small', text: t('phone.desc') }),
-        phoneState, stepSend, stepCode, phoneMsg,
+        phoneState, h('p', { class: 'muted small phone-perks', text: t('phone.perks') }), stepSend, stepCode, phoneMsg,
         h('div', { id: 'phone-recaptcha' })),
       adminPanel,
       h('div', { class: 'panel', id: 'safety-panel' },

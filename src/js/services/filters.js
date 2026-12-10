@@ -3,10 +3,10 @@
 import { SHARE } from '../config/constants.js';
 
 export const FRESH_FILTERS = ['any', 'live', 'recent'];
-export const DEFAULT_FILTERS = Object.freeze({ fresh: 'any', lang: '', interest: '', active: false, country: '', purpose: '' });
+export const DEFAULT_FILTERS = Object.freeze({ fresh: 'any', lang: '', interest: '', active: false, country: '', purpose: '', verified: false });
 
 export function isDefaultFilters(f) {
-  return !f || (f.fresh === 'any' && !f.lang && !f.interest && !f.active && !f.country && !f.purpose);
+  return !f || (f.fresh === 'any' && !f.lang && !f.interest && !f.active && !f.country && !f.purpose && !f.verified);
 }
 
 export function passesFilters(u, f, now = Date.now()) {
@@ -18,6 +18,7 @@ export function passesFilters(u, f, now = Date.now()) {
   if (f.interest && !String(u.i || '').split(',').includes(f.interest)) return false;
   if (f.country && u.cc !== f.country) return false; // 국가를 모르는 사용자(cc 없음)는 국가 필터에서 제외
   if (f.purpose && !(u.s === f.purpose && u.sx > now)) return false; // v3.4.0: 만남 목적(활동 상태 id)
+  if (f.verified && u.pv !== true) return false; // v5.8.0: 전화 인증한 사람만
   if (f.active && !(u.s && u.sx > now)) return false;
   return true;
 }

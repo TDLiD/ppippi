@@ -61,10 +61,13 @@ export function mount(root) {
   const purposeSel = h('select', { class: 'select select-sm', 'aria-label': t('flt.purpose'), dataset: { flt: 'purpose' } }, [h('option', { value: '', text: `🎯 ${t('flt.anyPurpose')}` }), ...STATUSES.filter((x) => x.open).map((x) => h('option', { value: x.id, text: `${x.icon} ${t(`status.${x.id}`)}` }))]);
   const activeChk = h('input', { type: 'checkbox', dataset: { flt: 'active' } });
   const activeLbl = h('label', { class: 'chk-inline' }, activeChk, h('span', { text: t('flt.active') }));
+  const verChk = h('input', { type: 'checkbox', dataset: { flt: 'verified' } });
+  const verLbl = h('label', { class: 'chk-inline' }, verChk, h('span', { text: `✔ ${t('flt.verified')}` }));
   const resetBtn = h('button', { class: 'btn btn-soft btn-sm', type: 'button', dataset: { act: 'fltReset' }, text: t('flt.reset'), hidden: true });
-  const filterBar = h('div', { class: 'filterbar', role: 'group', 'aria-label': t('flt.title') }, fresh, purposeSel, langSel, intSel, fltCountry, activeLbl, resetBtn);
+  const filterBar = h('div', { class: 'filterbar', role: 'group', 'aria-label': t('flt.title') }, fresh, purposeSel, langSel, intSel, fltCountry, activeLbl, verLbl, resetBtn);
   for (const el of [fresh, purposeSel, langSel, intSel, fltCountry]) el.addEventListener('change', () => actions.setFilter({ [el.dataset.flt]: el.value }));
   activeChk.addEventListener('change', () => actions.setFilter({ active: activeChk.checked }));
+  verChk.addEventListener('change', () => actions.setFilter({ verified: verChk.checked }));
   const refreshBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('nb.refresh'), dataset: { act: 'refresh' }, text: '↻' });
   const statusText = h('span', { class: 'status-text' });
   const ghost = h('span', { class: 'pill pill-ghost', text: t('nb.hidden'), hidden: true });
@@ -73,6 +76,12 @@ export function mount(root) {
   const list = h('div', { class: 'list', hidden: true });
   const empty = h('div', { class: 'empty', hidden: true });
   const errBox = h('div', { class: 'note note-error', hidden: true });
+  const nudgeKey = 'ppippi.verNudge';
+  const nudgeSeen = () => { try { return localStorage.getItem(nudgeKey) === '1'; } catch { return false; } };
+  const nudge = h('div', { class: 'note note-info ver-nudge', hidden: true, role: 'note' },
+    h('span', { text: `✔ ${t('nb.verifyNudge')}` }),
+    h('a', { class: 'btn btn-soft btn-sm', href: '#/profile', text: t('nb.verifyGo') }),
+    h('button', { class: 'btn btn-plain btn-sm', type: 'button', dataset: { act: 'nudgeOff' }, text: t('common.close') }));
   const autoBox = h('div', { class: 'note note-info auto-radius', hidden: true, role: 'status' });
 
   const daily = createDailyPicks();
@@ -87,7 +96,7 @@ export function mount(root) {
       countryBar,
       filterBar,
       h('div', { class: 'statusline' }, statusText, ghost, sortSel, refreshBtn),
-      errBox, autoBox, gate, skeleton, list, empty,
+      errBox, autoBox, nudge, gate, skeleton, list, empty,
     ),
   );
 
@@ -144,7 +153,7 @@ export function mount(root) {
     gate.hidden = locOk;
     if (!locOk) renderGate(s);
     ghost.hidden = s.visible;
-    fresh.value = s.filters.fresh; langSel.value = s.filters.lang; purposeSel.value = s.filters.purpose || ''; intSel.value = s.filters.interest; activeChk.checked = s.filters.active;
+    fresh.value = s.filters.fresh; langSel.value = s.filters.lang; purposeSel.value = s.filters.purpose || ''; intSel.value = s.filters.interest; activeChk.checked = s.filters.active; verChk.checked = Boolean(s.filters.verified);
     resetBtn.hidden = isDefaultFilters(s.filters);
 
     const loading = locOk && status === 'loading' && items.length === 0;
@@ -174,6 +183,7 @@ export function mount(root) {
         );
       }
     }
+    nudge.hidden = !(locOk && !inCty && s.user && !s.user.phone && !s.user.anonymous && !nudgeSeen());
     const isEmpty = locOk && !loading && items.length === 0 && status !== 'error' && status !== 'idle';
     empty.hidden = !isEmpty;
     const emptyKey = inCty ? (s.country === COUNTRY_ALL ? 'cA' : 'c1') : 'n';
@@ -231,10 +241,11 @@ export function mount(root) {
     if (btn.dataset.radius) return actions.setRadius(Number(btn.dataset.radius));
     if (btn.dataset.preset) return actions.useManualLocation(btn.dataset.preset);
     const act = btn.dataset.act;
-    if (act === 'fltReset') return actions.setFilter({ fresh: 'any', lang: '', interest: '', active: false, country: '' });
+    if (act === 'fltReset') return actions.setFilter({ fresh: 'any', lang: '', interest: '', active: false, country: '', verified: false });
     if (act === 'locate') return actions.locate();
     if (act === 'refresh' && store.get().scope === 'country') return actions.refreshCountry();
     if (act === 'refresh') return actions.refreshNearby().then((ok) => { if (ok === false) toast(t('nb.later')); });
+    if (act === 'nudgeOff') { try { localStorage.setItem(nudgeKey, '1'); } catch { /* 무시 */ } nudge.hidden = true; return undefined; }
     if (act === 'invite') return invite();
     if (act === 'altCountry') return actions.setScope('country');
     if (act === 'autoOff') return actions.setAutoRadius(false);
@@ -250,7 +261,7 @@ export function mount(root) {
   };
   root.addEventListener('click', onClick);
 
-  const unsub = store.subscribe(['scope', 'country', 'countryUsers', 'countryCounts', 'countryPick', 'countryStatus', 'countryError', 'countryAt', 'nearby', 'nearbyStatus', 'nearbyError', 'radius', 'radiusAuto', 'autoRadius', 'locStatus', 'locError', 'visible', 'chats', 'sentWaves', 'updatedAt', 'sort', 'filters'], render);
+  const unsub = store.subscribe(['scope', 'country', 'countryUsers', 'countryCounts', 'countryPick', 'countryStatus', 'countryError', 'countryAt', 'nearby', 'nearbyStatus', 'nearbyError', 'radius', 'radiusAuto', 'autoRadius', 'locStatus', 'locError', 'visible', 'chats', 'sentWaves', 'updatedAt', 'sort', 'filters', 'user'], render);
   const tick = setInterval(render, 20000); // "N분 전" 갱신
   render();
 

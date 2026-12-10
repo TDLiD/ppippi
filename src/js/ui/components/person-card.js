@@ -17,7 +17,7 @@ export function createPersonCard() {
   const avatar = h('div', { class: 'avatar', 'aria-hidden': 'true' });
   const name = h('strong', { class: 'person-name' });
   const gender = genderEl('');
-  const vb = verifiedEl(false);
+  const vb = verifiedEl(false, { label: true });
   const tb = h('span', { class: 'tb-row', hidden: true }); // v5.6.0 공개 신뢰 배지(등급 배지만. 정확한 점수·경고 정보는 공개되지 않는다)
   const dist = h('span', { class: 'dist' });
   const bio = h('p', { class: 'bio' });

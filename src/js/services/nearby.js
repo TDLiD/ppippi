@@ -17,6 +17,10 @@ import { haversine } from '../utils/geo.js';
 import { debounce } from '../utils/throttle.js';
 import { compatibility, diversify } from './compat.js';
 import { passesFilters } from './filters.js';
+import { hostScore, REVIEW } from './evreview.js';
+
+/** 전화 인증한 사람은 '추천' 정렬에서 조금 위로(차단·필터가 아니라 가산점) */
+export const VERIFIED_BONUS = 5;
 import { t } from '../i18n/index.js';
 
 export function createNearbyEngine({ backend, store }) {
@@ -54,6 +58,11 @@ export function createNearbyEngine({ backend, store }) {
       const u = { uid: r.uid, g: r.g, t: r.t, lat: c.lat, lng: c.lng, dist, n: r.n, e: r.e, cc: r.cc || '', gd: r.gd || '', b: r.b || '', q: r.q || '', m: r.m || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true };
       if (!passesFilters(u, cur.filters, now)) continue;
       u.compat = compatibility(myCard, u, { radius: eff, now, affinity: (o) => affinityScore(cur.aff, o) });
+      // 정렬 가산점(boost): 화면에 보이는 호환성 점수는 그대로 두고 '추천' 순서에만 반영한다
+      const hs = hostScore(cur.evRev || {}, u.uid); // 함께한 모임 후기: 좋았던 주최자는 다시 위로, 별로였던 사람은 뒤로
+      u.boost = (hs > 0 ? REVIEW.HOST_BONUS : hs < 0 ? -REVIEW.HOST_PENALTY : 0) + (u.pv ? VERIFIED_BONUS : 0);
+      const extra = [...(hs > 0 ? [{ k: 'reunion' }] : []), ...(u.pv ? [{ k: 'verified' }] : [])];
+      if (extra.length) u.compat = { ...u.compat, reasons: [...extra, ...u.compat.reasons].slice(0, 5) };
       if (recentlyPassed(cur.aff, u.uid, now)) u.compat = { ...u.compat, score: Math.max(0, u.compat.score - 25) }; // 최근 패스한 사람은 추천 순서에서 뒤로
       list.push(u);
     }
@@ -61,7 +70,7 @@ export function createNearbyEngine({ backend, store }) {
     const byDist = (a, b) => a.dist - b.dist;
     const sort = cur.sort;
     if (sort === 'recommended') {
-      list.sort((a, b) => b.compat.score - a.compat.score || byDist(a, b));
+      list.sort((a, b) => (b.compat.score + (b.boost || 0)) - (a.compat.score + (a.boost || 0)) || byDist(a, b));
       list = diversify(list, (u) => String(u.i).split(',')[0] || '');
     } else if (sort === 'interests') {
       list.sort((a, b) => (b.compat.parts.interests ?? -1) - (a.compat.parts.interests ?? -1) || byDist(a, b));
@@ -70,7 +79,7 @@ export function createNearbyEngine({ backend, store }) {
     } else list.sort(byDist);
     if (list.length > LIMITS.MAX_RESULTS) list.length = LIMITS.MAX_RESULTS;
 
-    const sig = sort + JSON.stringify(cur.filters) + '#' + list.map((u) => `${u.uid}|${Math.round(u.dist / 250)}|${u.n}|${u.e}|${u.b}|${u.q}|${u.m}|${u.i}|${u.l}|${u.s}|${u.compat.score}`).join('~');
+    const sig = sort + JSON.stringify(cur.filters) + (cur.evRev ? Object.keys(cur.evRev).length : 0) + '#' + list.map((u) => `${u.uid}|${Math.round(u.dist / 250)}|${u.n}|${u.e}|${u.b}|${u.q}|${u.m}|${u.i}|${u.l}|${u.s}|${u.compat.score}`).join('~');
     if (sig !== lastSig) {
       lastSig = sig;
       store.set({ nearby: list, nearbyStatus: 'ok', nearbyError: '', updatedAt: now });
@@ -150,7 +159,7 @@ export function createNearbyEngine({ backend, store }) {
       hadMe = Boolean(store.get().me);
       unsubs.push(
         store.subscribe(['radius', 'blocked', 'autoRadius'], () => refreshSoon()),
-        store.subscribe(['sort', 'profile', 'filters'], () => { if (lastRows.length) build(Date.now()); }),
+        store.subscribe(['sort', 'profile', 'filters', 'evRev'], () => { if (lastRows.length) build(Date.now()); }),
         store.subscribe(['me'], (s) => {
           if (!s.me) { hadMe = false; return; }
           if (!hadMe) { hadMe = true; refresh().then(() => schedule()); } // 첫 위치 확정 → 즉시 조회

@@ -218,3 +218,12 @@
 @media (max-width: 480px) { .map-search { width: min(240px, calc(100vw - 150px)); } }
 .map-filter-off { align-self: flex-start; font: inherit; font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--gold-2); background: var(--glass); color: var(--text); box-shadow: var(--shadow-lg); cursor: pointer; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .map-filter-off[hidden] { display: none; }
+
+/* v5.8.0 인증 배지: 카드·프로필 패널에는 '✔ 인증' 글자까지, 인증 안내, 모임 후기 */
+.vbadge.vbadge-label { width: auto; height: auto; min-height: 16px; padding: 0 6px; border-radius: 999px; font-size: .68rem; line-height: 16px; white-space: nowrap; }
+.ver-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
+.ev-reviews { margin: 8px 0 12px; }
+.ev-rv { margin: 6px 0; }
+.ev-rv-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ev-rv-title { font-size: 1rem; margin: 0 0 2px; }
+.pill-rec { margin-left: 6px; }

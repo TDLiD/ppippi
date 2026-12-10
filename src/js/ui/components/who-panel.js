@@ -36,7 +36,7 @@ function row(p, { onLocate }, ctx) {
     avatarEl(p.e, 'avatar who-av', p.uid),
     h('div', { class: 'who-main' },
       h('div', { class: 'who-top' },
-        h('strong', { class: 'who-name', text: p.n || t('person.noName') }), genderEl(p.gd), verifiedEl(p.pv === true),
+        h('strong', { class: 'who-name', text: p.n || t('person.noName') }), genderEl(p.gd), verifiedEl(p.pv === true, { label: true }),
         gdText && h('span', { class: 'who-gd', text: gdText }),
         h('span', { class: `who-live ${age <= 2 * 60 * 1000 ? 'on' : ''}`, title: formatAgo(p.t) }),
         h('span', { class: 'spacer' }),

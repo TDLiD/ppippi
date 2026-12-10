@@ -3,6 +3,7 @@
 
 import { parseM, cleanM } from '../services/plan.js';
 import { loadAff, saveAff, learn, affinityScore, recentlyPassed } from '../services/affinity.js';
+import { loadReviews, saveReviews, addReview, pendingReviews } from '../services/evreview.js';
 import { store } from './state.js';
 import { actions, markActionsReady } from './actions.js';
 import { createBackend } from '../services/backend/index.js';
@@ -164,7 +165,7 @@ export async function startApp() {
     backend.getTrustPolicy?.().then((trustPolicy) => { if (trustPolicy) store.set({ trustPolicy }); }).catch(() => {});
     sharing.start();
     calls.watchInbox(); // v3.18.0: 수신 전화 대기
-    store.set({ safety: load(`safety.${user.uid}`, { trusted: [], trip: null }), aff: loadAff(user.uid) });
+    store.set({ safety: load(`safety.${user.uid}`, { trusted: [], trip: null }), aff: loadAff(user.uid), evRev: loadReviews(user.uid) });
     safetyTimer = setInterval(() => actions.safetyTick(), SAFETY.CHECK_MS);
     store.set({ ghostUntil: Number(load('prefs', {}).ghostUntil) || 0 }); // 시간 제한 고스트: 앱을 다시 열었을 때 만료됐으면 해제
     setTimeout(() => actions._armGhost(), 800); // sharing.start() 가 저장된 고스트 상태를 복원한 뒤
@@ -213,7 +214,7 @@ export async function startApp() {
 
   function leave() {
     calls.stopWatching();
-    clearInterval(safetyTimer); safetyTimer = 0; store.set({ safety: { trusted: [], trip: null }, alerts: [], checkins: {}, myCheckin: 0, aff: { n: 0, w: {}, passed: {} } });
+    clearInterval(safetyTimer); safetyTimer = 0; store.set({ safety: { trusted: [], trip: null }, alerts: [], checkins: {}, myCheckin: 0, aff: { n: 0, w: {}, passed: {} }, evRev: {} });
     for (const off of shareSubs.values()) off();
     shareSubs.clear();
     sharing.teardown();
@@ -389,6 +390,7 @@ export async function startApp() {
       const f = { ...store.get().filters, ...patch };
       if (!FRESH_FILTERS.includes(f.fresh)) f.fresh = 'any';
       f.active = Boolean(f.active);
+      f.verified = Boolean(f.verified);
       f.country = validCountry(f.country) ? f.country : '';
       f.purpose = STATUS_BY_ID[f.purpose] ? f.purpose : '';
       store.set({ filters: f });
@@ -514,13 +516,29 @@ export async function startApp() {
       const uid = s.user.uid;
       const [near, mine] = await Promise.all([s.me ? backend.eventsNearby(s.me.lat, s.me.lng, Math.max(s.radius, 5000)).catch(() => []) : [], backend.eventsMine(uid).catch(() => [])]);
       const seen = new Set(); const blocked = new Set(s.blocked);
-      const rows = [...mine, ...near].filter((e) => !seen.has(e.id) && seen.add(e.id) && isLive(e) && !blocked.has(e.h));
+      const all = [...mine, ...near].filter((e) => !seen.has(e.id) && seen.add(e.id) && !blocked.has(e.h));
+      const rows = all.filter((e) => isLive(e));
+      const endedRows = all.filter((e) => !isLive(e) && Date.now() - Number(e.at) <= 7 * 24 * 3600000); // v5.8.0: 후기 대상(끝난 지 7일 이내)
       const list = await Promise.all(rows.map(async (e) => {
         if (e.h === uid) { const j = await backend.eventJoinList(e.id).catch(() => []); return { ...e, my: 'host', reqs: j }; }
         const j = await backend.eventJoinGet(e.id, uid).catch(() => null);
         return { ...e, my: j?.s || '' };
       }));
-      return { list: list.sort((a, b) => a.at - b.at), noLoc: !s.me };
+      const endedAll = await Promise.all(endedRows.map(async (e) => {
+        if (e.h === uid) return { ...e, my: 'host' };
+        const j = await backend.eventJoinGet(e.id, uid).catch(() => null);
+        return { ...e, my: j?.s || '' };
+      }));
+      const ended = pendingReviews(endedAll, store.get().evRev || {});
+      return { list: list.sort((a, b) => a.at - b.at), ended, noLoc: !s.me };
+    },
+    /** v5.8.0 모임 후기(이 기기에만 저장). r: 1 좋았어요 · 0 보통 · -1 별로. 좋았던 주최자/주제는 다음 추천에서 위로 */
+    eventReview(ev, r) {
+      const s = store.get(); if (!s.user || !ev?.id) return false;
+      const next = addReview(s.evRev || {}, ev, r);
+      store.set({ evRev: next }); saveReviews(s.user.uid, next);
+      toast(t(r > 0 ? 'evr.thanksUp' : r < 0 ? 'evr.thanksDown' : 'evr.thanks'), 'ok');
+      return true;
     },
     async eventCreate(form) {
       const s = store.get();
