@@ -270,3 +270,22 @@ html.lite .boot-skel i { animation: none; }
   .logout-btn::after { content: ''; position: absolute; inset: -6px -9px; }
   .topbar a, .topbar button { touch-action: manipulation; }
 }
+
+/* ───── v6.3.2 반응형 보강(휴대폰 320~430 · 태블릿 744~1180 · 가로 모드 점검 결과) ───── */
+/* 채팅 머리글: 좁은 화면에서 ← 버튼이 찌그러지고 이름이 세로로 꺾이던 문제 */
+.chat-head > .icon-btn { flex: none; white-space: nowrap; }
+.chat-head .chat-title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-head .spacer { display: none; }
+@media (max-width: 420px) { .chat-head { gap: 4px; padding: 8px 6px; } .chat-head > .icon-btn { min-width: 34px; padding-left: 4px; padding-right: 4px; } }
+@media (max-width: 360px) { .chat-head .avatar { display: none; } }
+/* 터치 기기: 누르기 쉬운 크기(최소 약 40px) */
+@media (pointer: coarse) {
+  .icon-btn { min-width: 40px; }
+  .chat-head > .icon-btn { min-width: 34px; }
+  .tr-btn { min-height: 34px; padding: 6px 10px; }
+  input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; }
+  .chk-inline { min-height: 40px; gap: 8px; }
+  .leaflet-touch .leaflet-bar a { width: 40px !important; height: 40px !important; line-height: 40px !important; }
+  .icebreakers button { min-height: 38px; }
+  .ms-chip { min-height: 36px; padding: 6px 12px; }
+}

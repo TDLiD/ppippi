@@ -1,4 +1,4 @@
-"""v6.3.1: 국가 검색 선택 · 위치 '확인 중' 유지 · 뉴스 카드 · 접속자 유예."""
+"""v6.3.2: 국가 검색 선택 · 위치 '확인 중' 유지 · 뉴스 카드 · 접속자 유예."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):

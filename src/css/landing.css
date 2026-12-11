@@ -228,4 +228,5 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
 .bgm-card.compact .bgm-min { position: static; width: 20px; margin-left: 4px; }
 .bgm-card.compact .bgm-art { width: 48px; height: 48px; }
 .bgm-art:focus-visible, .bgm-min:focus-visible, .bgm-prog:focus-visible { outline: 2px solid #f5c451; outline-offset: 2px; }
+@media (max-width: 699px) { .app:has(> .tabbar:not([hidden])) .bgm-wrap { bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 10px); } } /* v6.3.2: 하단 탭바(휴대폰)가 보이면 그 위로 — 가려져 눌리지 않던 문제 */
 @media (max-width: 639px) { .bgm-wrap { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); } .bgm-t { font-size: 15px; } .bgm-art { width: 54px; height: 54px; } }

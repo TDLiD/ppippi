@@ -32,8 +32,8 @@ def run():
         p.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errs.append(f"console: {m.text}"))
         p.goto(BASE + "?member=1&demo=10#/friends")
         p.wait_for_selector("#share-card", timeout=8000)
-        check("버전 v6.3.1 (version.js)", p.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "6.3.1")
-        check("탭 6개(v6.3.1: 모임 탭 추가)", p.locator("#tabbar a").count() == 6)
+        check("버전 v6.3.2 (version.js)", p.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "6.3.2")
+        check("탭 6개(v6.3.2: 모임 탭 추가)", p.locator("#tabbar a").count() == 6)
         p.wait_for_function("window.__ppippi.store.get().me && window.__ppippi.store.get().me.source==='gps'", timeout=8000)
 
         # 친구 없이 공유 시도 → 거부(상태 off 유지)

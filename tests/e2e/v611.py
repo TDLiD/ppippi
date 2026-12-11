@@ -1,4 +1,4 @@
-"""v6.3.1: 메인 페이지 배경음악 — 음원이 없으면 버튼 없음, 있으면 버튼 표시·토글·선택 기억."""
+"""v6.3.2: 메인 페이지 배경음악 — 음원이 없으면 버튼 없음, 있으면 버튼 표시·토글·선택 기억."""
 import os, subprocess, shutil
 from playwright.sync_api import sync_playwright
 fails=[]
