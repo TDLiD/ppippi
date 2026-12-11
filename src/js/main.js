@@ -22,6 +22,7 @@ import { initTopQuote } from './ui/quote.js';
 import { t, getLang, setLang } from './i18n/index.js';
 import { load } from './utils/storage.js';
 import { initInstall } from './services/install.js';
+import { startUpdateCheck } from './services/updatecheck.js';
 
 // v5.0.0: 관리자 센터(#/admin*)는 일반 회원 앱(위치·접속·채팅 등)을 전혀 시작하지 않는 별도 앱으로 부팅한다.
 const isAdminHash = () => /^#\/admin(-login)?(\/|$|\?)/.test(location.hash);
@@ -262,6 +263,14 @@ function bootMember() {
     idle(next, { timeout: 4000 });
   });
   initInstall();
+  // v6.1.0: 열어 둔 사이 새 버전이 나오면 새로고침 안내(자동 새로고침은 입력 중인 내용을 잃을 수 있어 하지 않는다)
+  startUpdateCheck({ current: VERSION, onNew: () => {
+    const bar = document.createElement('div'); bar.className = 'update-bar'; bar.setAttribute('role', 'status');
+    const msg = document.createElement('span'); msg.textContent = t('upd.msg');
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'btn btn-primary'; go.id = 'upd-reload'; go.textContent = t('upd.reload'); go.onclick = () => location.reload();
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'link-btn'; x.textContent = '✕'; x.setAttribute('aria-label', t('common.close')); x.onclick = () => bar.remove();
+    bar.append(msg, go, x); document.body.append(bar);
+  } });
   window.__ppippi = { version: VERSION, store, actions };
 
   // PWA: 서비스 워커 등록(https 또는 localhost 에서만 동작). 버전이 바뀌면 새 캐시로 교체된다.

@@ -30,15 +30,15 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="src/css/tokens.css?v=6.0.14">
-  <link rel="stylesheet" href="src/css/layout.css?v=6.0.14">
-  <link rel="stylesheet" href="src/css/components.css?v=6.0.14">
-  <link rel="stylesheet" href="src/css/premium.css?v=6.0.14">
-  <link rel="stylesheet" href="src/css/tabs.css?v=6.0.14">
-  <link rel="stylesheet" href="src/css/landing.css?v=6.0.14">
-  <link rel="stylesheet" href="src/css/dashboard.css?v=6.0.14">
-  <link rel="stylesheet" href="src/css/trust.css?v=6.0.14">
-  <link rel="stylesheet" href="src/css/footer.css?v=6.0.14">
+  <link rel="stylesheet" href="src/css/tokens.css?v=6.1.0">
+  <link rel="stylesheet" href="src/css/layout.css?v=6.1.0">
+  <link rel="stylesheet" href="src/css/components.css?v=6.1.0">
+  <link rel="stylesheet" href="src/css/premium.css?v=6.1.0">
+  <link rel="stylesheet" href="src/css/tabs.css?v=6.1.0">
+  <link rel="stylesheet" href="src/css/landing.css?v=6.1.0">
+  <link rel="stylesheet" href="src/css/dashboard.css?v=6.1.0">
+  <link rel="stylesheet" href="src/css/trust.css?v=6.1.0">
+  <link rel="stylesheet" href="src/css/footer.css?v=6.1.0">
   <!-- v5.9.1: 스타일시트를 모듈 사전 로딩보다 먼저 선언 — 첫 화면을 막는 건 CSS 뿐이라 먼저 요청되게 한다 -->
   <!-- preload:start (scripts/gen-preload.mjs 가 생성 — 직접 수정 금지) -->
   <link rel="modulepreload" href="src/js/utils/storage.js">
@@ -96,10 +96,11 @@
   <link rel="modulepreload" href="src/js/config/company.js">
   <link rel="modulepreload" href="src/js/ui/footer.js">
   <link rel="modulepreload" href="src/js/ui/quote.js">
+  <link rel="modulepreload" href="src/js/services/updatecheck.js">
   <link rel="modulepreload" href="src/js/utils/emailhash.js">
   <link rel="modulepreload" href="src/js/utils/netinfo.js">
   <link rel="modulepreload" href="src/js/services/backend/firebase.js">
-  <script>(function(){var D={"w":["src/js/ui/components/profile-form.js","src/js/ui/components/globe.js","src/js/ui/promo-art.js","src/js/ui/components/promo-orbit.js","src/js/ui/components/bgm.js","src/js/ui/views/welcome.js"],"r":{"/dashboard":["src/js/ui/qline.js","src/js/ui/gender.js","src/js/ui/verified.js","src/js/ui/components/daily-picks.js","src/js/config/news-keywords.js","src/js/services/placeinfo.js","src/js/ui/components/place-info.js","src/js/services/todo.js","src/js/services/profanity.js","src/js/ui/views/dashboard.js"],"/friends":["src/js/ui/components/page-hero.js","src/js/ui/views/friends.js"],"/nearby":["src/js/ui/qline.js","src/js/ui/gender.js","src/js/ui/verified.js","src/js/ui/components/person-card.js","src/js/ui/report-sheet.js","src/js/ui/components/daily-picks.js","src/js/ui/components/page-hero.js","src/js/ui/components/hero-deck.js","src/js/ui/views/nearby.js"],"/map":["src/js/ui/qline.js","src/js/config/country-geo.js","src/js/ui/components/globe.js","src/js/ui/components/mini-globe.js","src/js/services/loader.js","src/js/ui/gender.js","src/js/ui/verified.js","src/js/ui/components/who-panel.js","src/js/ui/views/map.js"],"/inbox":["src/js/ui/emoticons.js","src/js/services/profanity.js","src/js/ui/components/page-hero.js","src/js/ui/views/inbox.js"],"/chat":["src/js/ui/report-sheet.js","src/js/services/profanity.js","src/js/ui/emoticons.js","src/js/ui/views/chat.js"],"/safety":["src/js/services/checkin.js","src/js/ui/views/safety.js"],"/events":["src/js/ui/verified.js","src/js/ui/views/events.js"],"/reputation":["src/js/ui/views/reputation.js"],"/privacy":["src/js/config/legal.js","src/js/ui/views/legal.js"],"/terms":["src/js/config/legal.js","src/js/ui/views/legal.js"],"/location-terms":["src/js/config/legal.js","src/js/ui/views/legal.js"],"/profile":["src/js/services/profanity.js","src/js/ui/components/profile-form.js","src/js/ui/components/page-hero.js","src/js/services/quiz.js","src/js/ui/components/quiz-sheet.js","src/js/ui/views/profile.js"]}},h='',inn=false;try{h=(location.hash||'').replace(/^#/,'').split('?')[0];inn=localStorage.getItem('ppippi.authHint')==='"in"'}catch(e){}var l;if(!inn&&(h===''||h==='/welcome'))l=D.w;else{var b='';for(var k in D.r)if((h===k||h.indexOf(k+'/')===0)&&k.length>b.length)b=k;l=D.r[b||'/dashboard']||[]}for(var i=0;i<l.length;i++){var e=document.createElement('link');e.rel='modulepreload';e.href=l[i];document.head.appendChild(e)}})()</script>
+  <script>(function(){var D={"w":["src/js/ui/components/profile-form.js","src/js/ui/components/globe.js","src/js/ui/promo-art.js","src/js/ui/components/promo-orbit.js","src/js/services/invite.js","src/js/ui/components/bgm.js","src/js/ui/views/welcome.js"],"r":{"/dashboard":["src/js/ui/qline.js","src/js/ui/gender.js","src/js/ui/verified.js","src/js/ui/components/daily-picks.js","src/js/config/news-keywords.js","src/js/services/placeinfo.js","src/js/ui/components/place-info.js","src/js/services/todo.js","src/js/services/profanity.js","src/js/ui/views/dashboard.js"],"/friends":["src/js/ui/components/page-hero.js","src/js/ui/views/friends.js"],"/nearby":["src/js/ui/qline.js","src/js/ui/gender.js","src/js/ui/verified.js","src/js/ui/components/person-card.js","src/js/ui/report-sheet.js","src/js/ui/components/daily-picks.js","src/js/ui/components/page-hero.js","src/js/ui/components/hero-deck.js","src/js/ui/views/nearby.js"],"/map":["src/js/ui/qline.js","src/js/config/country-geo.js","src/js/ui/components/globe.js","src/js/ui/components/mini-globe.js","src/js/services/loader.js","src/js/ui/gender.js","src/js/ui/verified.js","src/js/ui/components/who-panel.js","src/js/ui/views/map.js"],"/inbox":["src/js/ui/emoticons.js","src/js/services/profanity.js","src/js/ui/components/page-hero.js","src/js/ui/views/inbox.js"],"/chat":["src/js/ui/report-sheet.js","src/js/services/profanity.js","src/js/ui/emoticons.js","src/js/ui/views/chat.js"],"/safety":["src/js/services/checkin.js","src/js/ui/views/safety.js"],"/events":["src/js/ui/verified.js","src/js/ui/views/events.js"],"/reputation":["src/js/ui/views/reputation.js"],"/privacy":["src/js/config/legal.js","src/js/ui/views/legal.js"],"/terms":["src/js/config/legal.js","src/js/ui/views/legal.js"],"/location-terms":["src/js/config/legal.js","src/js/ui/views/legal.js"],"/profile":["src/js/services/profanity.js","src/js/ui/components/profile-form.js","src/js/ui/components/page-hero.js","src/js/services/quiz.js","src/js/ui/components/quiz-sheet.js","src/js/services/invite.js","src/js/ui/views/profile.js"]}},h='',inn=false;try{h=(location.hash||'').replace(/^#/,'').split('?')[0];inn=localStorage.getItem('ppippi.authHint')==='"in"'}catch(e){}var l;if(!inn&&(h===''||h==='/welcome'))l=D.w;else{var b='';for(var k in D.r)if((h===k||h.indexOf(k+'/')===0)&&k.length>b.length)b=k;l=D.r[b||'/dashboard']||[]}for(var i=0;i<l.length;i++){var e=document.createElement('link');e.rel='modulepreload';e.href=l[i];document.head.appendChild(e)}})()</script>
   <!-- preload:end -->
 </head>
 <body>
@@ -110,7 +111,7 @@
         <img class="brand-mark" fetchpriority="high" decoding="async" src="assets/img/logo-kr-48.webp" srcset="assets/img/logo-kr-48.webp 1x, assets/img/logo-kr-96.webp 2x, assets/img/logo-kr-144.webp 3x" width="148" height="44" alt="삐삐" decoding="async">
       </a>
       <span id="mode-pill" class="pill pill-demo" hidden>DEMO</span>
-  <!-- v6.0.14: 메인 페이지 반응형(아이패드 가로 2단) · v6.0.9: 아바타 12종 추가 · v6.0.8: 언어 변경 시 메인 페이지 유지 · v6.0.7: 채팅 이모티콘 패널(키보드와 겹침 해결) · v6.0.6: 모임 목록 쿼리 규칙(목록이 비던 버그) · v6.0.5: 규칙 chats 그룹 생성 평가 오류 방지 · v6.0.4: 모임 대화방 쓰기 2단계(거부 경로 로그) · v6.0.3: 접속자 필터 제외(지도·대시보드) · v6.0.2: 접속자 즉시 표시·위치 게시 상태·모임 대화방 대체 생성 · v6.0.1: 지도·로그인 속도, 모임 만들기 오류 · v6.0.0: 스와이프 카드·모임 좌석·신뢰 배지·온보딩·CSS 통합 · v5.9.9: 공통 관심사 강조·태그 3+N·다국어 오버플로우·첫 행동 강조 · v5.9.8: 이미 대화방 있는 상대의 인사 수락 오류 수정 · v5.9.7: 수락 팝업 중복 방지·Windows 국기 폰트 · v5.9.6: 메인 접속자 요약 아바타·국가명 · v5.9.5: 배포 직후 옛 모듈 섞임 방지(SW 재확인) · v5.9.4: 모임 탭·메인 접속자 요약 · v5.9.3: 로고→메인 페이지·회원 바로가기 · v5.9.2: 근처 조회 접두 범위 복구·재연결 즉시 재게시 · v5.9.1: 로딩 성능(공통/화면별 선로딩 분리·ko 사전 지연·정적 첫 화면)·반응형 보강 · v5.9.0: 위치·접속자 조회 범위 제한·사진 승인 게이트·신규 계정 메시지 서버 차단·정원 재계산 · v5.8.3: 뉴스 목록 최신 기사 시각도 검사 · v5.8.2: 서버 뉴스 캐시 신선도(3시간) · v5.7.0: 반경 자동 확장·정책 문서 3종·신규 계정 제한·채팅 안전 배너 · v5.8.1: 격자 상한 분할 조회·위치/인사 규칙 시뮬레이터 테스트 -->
+  <!-- v6.1.0: 메인 페이지 반응형(아이패드 가로 2단) · v6.0.9: 아바타 12종 추가 · v6.0.8: 언어 변경 시 메인 페이지 유지 · v6.0.7: 채팅 이모티콘 패널(키보드와 겹침 해결) · v6.0.6: 모임 목록 쿼리 규칙(목록이 비던 버그) · v6.0.5: 규칙 chats 그룹 생성 평가 오류 방지 · v6.0.4: 모임 대화방 쓰기 2단계(거부 경로 로그) · v6.0.3: 접속자 필터 제외(지도·대시보드) · v6.0.2: 접속자 즉시 표시·위치 게시 상태·모임 대화방 대체 생성 · v6.0.1: 지도·로그인 속도, 모임 만들기 오류 · v6.0.0: 스와이프 카드·모임 좌석·신뢰 배지·온보딩·CSS 통합 · v5.9.9: 공통 관심사 강조·태그 3+N·다국어 오버플로우·첫 행동 강조 · v5.9.8: 이미 대화방 있는 상대의 인사 수락 오류 수정 · v5.9.7: 수락 팝업 중복 방지·Windows 국기 폰트 · v5.9.6: 메인 접속자 요약 아바타·국가명 · v5.9.5: 배포 직후 옛 모듈 섞임 방지(SW 재확인) · v5.9.4: 모임 탭·메인 접속자 요약 · v5.9.3: 로고→메인 페이지·회원 바로가기 · v5.9.2: 근처 조회 접두 범위 복구·재연결 즉시 재게시 · v5.9.1: 로딩 성능(공통/화면별 선로딩 분리·ko 사전 지연·정적 첫 화면)·반응형 보강 · v5.9.0: 위치·접속자 조회 범위 제한·사진 승인 게이트·신규 계정 메시지 서버 차단·정원 재계산 · v5.8.3: 뉴스 목록 최신 기사 시각도 검사 · v5.8.2: 서버 뉴스 캐시 신선도(3시간) · v5.7.0: 반경 자동 확장·정책 문서 3종·신규 계정 제한·채팅 안전 배너 · v5.8.1: 격자 상한 분할 조회·위치/인사 규칙 시뮬레이터 테스트 -->
       <!-- v5.6.12: 버전 표시는 하단 푸터로 옮기고, 이 자리에는 요일별 '친구' 글귀(ko/en/id/ja/zh)가 들어간다(main.js → ui/quote.js) -->
       <p id="app-quote" class="top-quote" aria-label="오늘의 한마디"></p>
       <span class="spacer"></span>
@@ -137,6 +138,6 @@
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <noscript><p style="padding:24px">ppippi needs JavaScript. · ppippi 는 JavaScript 가 필요해요. · ppippi memerlukan JavaScript.</p></noscript>
-  <script type="module" src="src/js/main.js?v=6.0.14"></script>
+  <script type="module" src="src/js/main.js?v=6.1.0"></script>
 </body>
 </html>

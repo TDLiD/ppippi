@@ -14,6 +14,7 @@ import { openQuiz } from '../components/quiz-sheet.js';
 import { toast } from '../toast.js';
 import { parseM } from '../../services/plan.js';
 import { PHONE } from '../../config/constants.js';
+import { inviteUrl, inviteQr } from '../../services/invite.js';
 import { installState, promptInstall, onInstallChange, notifyState, enableNotifications, disableNotifications, showLocalNotification } from '../../services/install.js';
 
 export function mount(root) {
@@ -41,6 +42,20 @@ export function mount(root) {
   notifyBtn.addEventListener('click', async () => { if (notifyState() === 'on') disableNotifications(); else { const r = await enableNotifications(); if (r === 'on') actions.registerPush?.(); } paintApp(); });
   paintApp();
   const unsubApp = onInstallChange(paintApp);
+
+  // v6.1.0: 친구 초대(링크 · QR) — 개인 정보 없는 앱 주소만 공유
+  const invUrl = inviteUrl();
+  const qrImg = h('img', { class: 'invite-qr', alt: 'QR', width: 168, height: 168, hidden: true });
+  inviteQr(invUrl).then((u) => { qrImg.src = u; qrImg.hidden = false; }).catch(() => {});
+  const invPanel = h('div', { class: 'panel', id: 'invite-panel' },
+    h('h2', { text: `🎁 ${t('inv.title')}` }),
+    h('p', { class: 'muted small', text: t('inv.desc') }),
+    h('button', { class: 'btn btn-primary btn-block', type: 'button', id: 'invite-share', text: t('inv.share'), onclick: async () => {
+      try { if (navigator.share) { await navigator.share({ title: 'ppippi', text: t('inv.shareText'), url: invUrl }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+      try { await navigator.clipboard.writeText(invUrl); toast(t('inv.copied'), 'ok'); } catch { toast(invUrl); }
+    } }),
+    h('button', { class: 'btn btn-soft btn-block', type: 'button', id: 'invite-copy', text: t('inv.copy'), onclick: async () => { try { await navigator.clipboard.writeText(invUrl); toast(t('inv.copied'), 'ok'); } catch { toast(invUrl); } } }),
+    qrImg, h('p', { class: 'muted small', text: t('inv.qrNote') }));
 
   const adminPanel = h('div', { class: 'panel', id: 'admin-panel', hidden: !s.isAdmin },
     h('h2', { text: `🛡️ ${t('adm.title')}` }),
@@ -143,6 +158,7 @@ export function mount(root) {
         h('h2', { text: `🛡️ ${t('sf.title')}` }),
         h('p', { class: 'muted small', text: t('sf.desc') }),
         h('a', { class: 'btn btn-soft btn-block', href: '#/safety', id: 'safety-link', text: t('sf.open') })),
+      invPanel,
       h('div', { class: 'panel', id: 'app-panel' },
         h('h2', { text: `📲 ${t('app.title')}` }),
         h('p', { class: 'muted small', text: t('app.desc') }),

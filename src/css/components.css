@@ -429,3 +429,10 @@
 .emo-body { max-height: min(38vh, 280px); }
 /* 패널이 열려 있는 동안은 대화 영역을 넓히기 위해 안내 배너·추천 첫마디·고지문을 접는다 */
 .chat.emo-open .chat-safe-banner, .chat.emo-open .icebreakers, .chat.emo-open .chat-notice { display: none; }
+
+/* v6.1.0: 새 버전 알림 줄 · 초대 QR */
+.update-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 60; display: flex; gap: 10px; align-items: center; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 14px; background: rgba(24, 22, 32, .96); color: #fff; border: 1px solid rgba(255, 255, 255, .15); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); font-size: 15px; }
+.update-bar { width: max-content; } .update-bar span, .update-bar .btn { white-space: nowrap; }
+.update-bar .btn { min-height: 38px; padding: 6px 14px; }
+.update-bar .link-btn { color: #fff; opacity: .7; }
+.invite-qr { display: block; margin: 12px auto 4px; width: 168px; height: 168px; image-rendering: pixelated; background: #fff; border-radius: 10px; }

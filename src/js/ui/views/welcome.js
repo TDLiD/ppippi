@@ -8,6 +8,8 @@ import { createGlobe } from '../components/globe.js';
 import { PROMO_ART } from '../promo-art.js';
 import { startOrbit } from '../components/promo-orbit.js';
 import { flagOf } from '../../utils/country.js';
+import { isInviteVisit } from '../../services/invite.js';
+import { toast } from '../toast.js';
 import { createBgm } from '../components/bgm.js';
 import { avatarEl } from '../avatar.js';
 import { validId, validEmail, passwordChecks } from '../../utils/validate.js';
@@ -274,6 +276,7 @@ export function mount(root) {
     } else go('home');
   }
   root.append(wrap);
+  if (isInviteVisit() && s.phase !== 'ready') { try { if (!sessionStorage.getItem('ppippi.invSeen')) { sessionStorage.setItem('ppippi.invSeen', '1'); setTimeout(() => toast(t('inv.welcome'), 'ok', 6000), 800); } } catch { /* 무시 */ } } // v6.1.0: 초대 링크로 온 사람에게 환영 안내
   const bgm = createBgm(s.phase === 'ready' && s.user && s.profile?.e ? { avatar: s.profile.e, uid: s.user.uid } : {}); root.append(bgm.el); // v6.0.11: 배경음악(음원이 있을 때만 버튼 표시)
   return { unmount() { bgm.destroy(); clearTimeout(slowTimer); unHome?.(); if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
 }
