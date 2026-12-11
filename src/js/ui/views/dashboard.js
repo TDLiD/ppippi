@@ -136,11 +136,11 @@ export function mount(root) {
     once('greet', `${greetKey()}|${name}|${t('dash.greet.morning')}`, () => setText(greet, t(`dash.greet.${greetKey()}`, { name })));
     const located = s.me && s.locStatus === 'ok';
     const n = s.nearby.length + s.nearOnline.length;
-    once('sub', `${located}|${n}|${s.radius}|${s.locStatus}|${getSig()}`, () => {
+    once('sub', `${located}|${n}|${s.radius}|${s.locStatus}|${s.locError || ''}|${getSig()}`, () => {
       if (located) setText(sub, n ? t('dash.subNear', { n, r: formatDistance(s.radius) }) : t('dash.subNone', { r: formatDistance(s.radius) }));
       else if (s.locStatus === 'asking') setText(sub, t('dash.locAsking'));
       else if (s.locStatus === 'denied') setText(sub, t('dash.locDenied'));
-      else setText(sub, t('dash.locOff'));
+      else setText(sub, s.locStatus === 'unavailable' && s.locError ? `${t('dash.locOff')} (${s.locError})` : t('dash.locOff')); // v6.3.1: 실패 이유(시간 초과/신호 없음 등)를 보여 준다
       cta.hidden = Boolean(located) || s.locStatus === 'asking';
       cta.textContent = s.locStatus === 'denied' ? t('dash.locManual') : t('dash.locOn');
       cta.onclick = () => { if (s.locStatus === 'denied') location.hash = '#/nearby'; else actions.locate(); };
