@@ -146,6 +146,8 @@ export const ko = {
   "pub.ghost": "숨김(고스트) 모드라 내 위치를 올리지 않아요.",
   "pub.error": "내 위치를 서버에 올리지 못했어요",
   "pub.fix": "GPS로 내 위치 올리기",
+  "bgm.mute": "배경음악 끄기",
+  "bgm.play": "배경음악 켜기",
   "person.noBio": "아직 소개글이 없어요",
   "person.chat": "💬 채팅",
   "person.waved": "✓ 인사함",

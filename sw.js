@@ -34,6 +34,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (req.headers.has('range') || /\.(mp3|m4a|ogg|wav)$/i.test(url.pathname)) return; // v6.0.11: 음원은 Range 요청이라 캐시 대상에서 제외(iOS Safari 재생 호환)
   // v5.2.2: Firebase SDK(버전 고정 URL = 내용 불변)는 캐시 우선 → 재방문 시 모바일망 왕복 없이 즉시 로드. 개인 데이터(RTDB/Auth API)는 다른 호스트라 건드리지 않는다.
   if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) {
     e.respondWith(caches.open(SDK_CACHE).then(async (c) => {

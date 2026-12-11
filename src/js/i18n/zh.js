@@ -146,6 +146,8 @@ export const zh = {
   "pub.ghost": "已开启隐身模式，因此不上传位置。",
   "pub.error": "无法将位置上传到服务器",
   "pub.fix": "用GPS上传位置",
+  "bgm.mute": "关闭背景音乐",
+  "bgm.play": "开启背景音乐",
   "person.noBio": "暂无简介",
   "person.chat": "💬 聊天",
   "person.waved": "✓ 已打招呼",

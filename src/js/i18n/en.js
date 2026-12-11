@@ -146,6 +146,8 @@ export const en = {
   "pub.ghost": "Ghost mode is on, so your location is not posted.",
   "pub.error": "Could not post your location to the server",
   "pub.fix": "Use GPS and post my location",
+  "bgm.mute": "Turn music off",
+  "bgm.play": "Turn music on",
   "person.noBio": "No bio yet",
   "person.chat": "💬 Chat",
   "person.waved": "✓ Waved",

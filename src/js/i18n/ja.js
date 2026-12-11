@@ -146,6 +146,8 @@ export const ja = {
   "pub.ghost": "ゴーストモードのため位置を送信していません。",
   "pub.error": "位置をサーバーに送信できませんでした",
   "pub.fix": "GPSで位置を送信",
+  "bgm.mute": "BGMをオフ",
+  "bgm.play": "BGMをオン",
   "person.noBio": "紹介文はまだありません",
   "person.chat": "💬 チャット",
   "person.waved": "✓ あいさつ済み",

@@ -146,6 +146,8 @@ export const id = {
   "pub.ghost": "Mode hantu aktif sehingga lokasi tidak dikirim.",
   "pub.error": "Gagal mengirim lokasi ke server",
   "pub.fix": "Pakai GPS & kirim lokasi",
+  "bgm.mute": "Matikan musik",
+  "bgm.play": "Nyalakan musik",
   "person.noBio": "Belum ada bio",
   "person.chat": "💬 Chat",
   "person.waved": "✓ Sudah menyapa",

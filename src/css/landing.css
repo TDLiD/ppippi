@@ -41,8 +41,9 @@ body:has(.page.welcome)::before {
   .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(300px, 0.85fr); grid-template-areas: 'hero panel' 'globe panel' 'feat panel' 'promo promo'; column-gap: 24px; row-gap: 18px; align-items: start; }
   .page.welcome .features { display: flex; flex-direction: column; }
 }
-@media (min-width: 1000px) {
-  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(330px, 390px); grid-template-areas: 'a b p' 'm m m'; grid-template-rows: auto auto; column-gap: 32px; row-gap: 14px; align-items: start; align-content: start;
+/* v6.0.10: 3단은 본문 폭이 충분한 ≥1400px 에서만(좌측 사이드바 232px 를 빼면 아이패드 가로 1024~1194 는 본문이 800~960px 라 3단이 눌렸음). 그 아래는 2단. */
+@media (min-width: 1400px) {
+  .page.welcome { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(330px, 390px); grid-template-areas: 'a b p' 'm m m'; grid-template-rows: auto auto; column-gap: 32px; row-gap: 14px; align-items: start; align-content: start;
     max-width: 1480px; padding: 16px 28px 24px; box-sizing: border-box; }
   .welcome .wl { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; }
   .welcome .wl-a { grid-area: a; }
@@ -57,8 +58,15 @@ body:has(.page.welcome)::before {
   .welcome .globe-canvas { inset: 3.2vh 0 0; height: calc(100% - 3.2vh); }
   .neon { top: 0; }
 }
+/* v6.0.10: 아이패드 가로·작은 노트북(1000~1399): 왼쪽 소개+지구본 / 오른쪽 로그인·접속 카드, 특징 3개는 아래 한 줄 */
+@media (min-width: 1000px) and (max-width: 1399.98px) {
+  .page.welcome { grid-template-columns: minmax(0, 1.05fr) minmax(340px, 0.95fr); grid-template-areas: 'hero panel' 'globe panel' 'feat feat' 'promo promo'; column-gap: 28px; padding-block: 16px 24px; }
+  .page.welcome .features { flex-direction: row; gap: 10px; }
+  .page.welcome .features > * { flex: 1 1 0; min-width: 0; }
+  .page.welcome .panel { align-self: start; }
+}
 /* v4.1.0: 화면이 충분히 높을 때만 한 화면에 꽉 차게(낮은 노트북/가로 태블릿은 위에서부터 보이고 스크롤 — 제목이 상단바에 가려지지 않음) */
-@media (min-width: 1200px) and (min-height: 740px) {
+@media (min-width: 1400px) and (min-height: 740px) {
   .page.welcome { align-items: center; align-content: center; height: 100%; padding: 12px 28px 8px; overflow: hidden; }
   .page.welcome .panel { align-self: center; max-height: 100%; overflow-y: auto; }
   .welcome .wl .globe-fig { width: min(100%, calc(100vh - 170px - var(--ch))); }
@@ -189,4 +197,13 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
 .welcome .hub-mini .hub-card { flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 2px; text-align: center; }
 .welcome .hub-mini .hub-ic { font-size: 22px; }
 .welcome .hub-mini small { font-size: 11px; line-height: 1.2; word-break: keep-all; }
-@media (min-width: 1000px) { .welcome .live-rows li:nth-child(n+4), .welcome .hub-mini { display: none; } .welcome .live-n { font-size: 28px; } } /* PC: 왼쪽 메뉴가 이미 있고 화면 높이가 고정이라 패널을 작게 */
+@media (min-width: 1400px) { .welcome .live-rows li:nth-child(n+4) { display: none; } .welcome .live-n { font-size: 28px; } } /* PC(3단·높이 고정): 패널을 작게 */
+@media (min-width: 640px) { .welcome .hub-mini { display: none; } } /* 태블릿 이상은 왼쪽 메뉴(레일/사이드바)가 이미 있어 바로가기 줄이 겹침 */
+
+/* v6.0.11: 배경음악 버튼(음원이 있을 때만 나타남). 폰은 아래 탭바 위, PC는 오른쪽 아래 */
+.bgm-btn { position: fixed; right: 14px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 40; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255, 120, 170, .55); background: rgba(14, 10, 34, .82); backdrop-filter: blur(8px); color: #fff; font-size: 21px; line-height: 1; cursor: pointer; box-shadow: 0 6px 20px rgba(0, 0, 0, .45); }
+.bgm-btn.on { box-shadow: 0 0 0 0 rgba(255, 90, 150, .55), 0 6px 20px rgba(0, 0, 0, .45); animation: bgm-pulse 2.2s ease-out infinite; }
+.bgm-btn:focus-visible { outline: 2px solid var(--gold, #f5c451); outline-offset: 3px; }
+@keyframes bgm-pulse { 70% { box-shadow: 0 0 0 14px rgba(255, 90, 150, 0), 0 6px 20px rgba(0, 0, 0, .45); } 100% { box-shadow: 0 0 0 0 rgba(255, 90, 150, 0), 0 6px 20px rgba(0, 0, 0, .45); } }
+@media (min-width: 640px) { .bgm-btn { bottom: 22px; right: 22px; } }
+@media (prefers-reduced-motion: reduce) { .bgm-btn.on { animation: none; } }

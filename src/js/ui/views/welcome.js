@@ -8,6 +8,7 @@ import { createGlobe } from '../components/globe.js';
 import { PROMO_ART } from '../promo-art.js';
 import { startOrbit } from '../components/promo-orbit.js';
 import { flagOf } from '../../utils/country.js';
+import { createBgm } from '../components/bgm.js';
 import { avatarEl } from '../avatar.js';
 import { validId, validEmail, passwordChecks } from '../../utils/validate.js';
 
@@ -273,5 +274,6 @@ export function mount(root) {
     } else go('home');
   }
   root.append(wrap);
-  return { unmount() { clearTimeout(slowTimer); unHome?.(); if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
+  const bgm = createBgm(); root.append(bgm.el); // v6.0.11: 배경음악(음원이 있을 때만 버튼 표시)
+  return { unmount() { bgm.destroy(); clearTimeout(slowTimer); unHome?.(); if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
 }
