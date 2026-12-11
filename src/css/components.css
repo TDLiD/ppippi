@@ -445,3 +445,16 @@
 .tr-btn { display: inline-block; margin-top: 6px; padding: 2px 8px; border: 1px solid currentColor; border-radius: 10px; background: transparent; color: inherit; opacity: .65; font-size: 12px; cursor: pointer; }
 .tr-out { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(127, 127, 127, .5); font-size: .95em; }
 .tr-out a { color: inherit; text-decoration: underline; }
+
+/* v6.3.0 내 국가 검색 선택 */
+.cp { position: relative; }
+.cp-box { position: relative; }
+.cp-input { padding-right: 38px; }
+.cp-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--muted); width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 13px; }
+.cp-clear:hover { background: var(--surface-2); }
+.cp-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; max-height: 240px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 30px -12px rgb(0 0 0 / 35%); overscroll-behavior: contain; }
+.cp-item { padding: 10px 12px; border-radius: 8px; cursor: pointer; }
+.cp-item:hover, .cp-item.on { background: var(--surface-2); }
+.cp-item.sel { font-weight: 700; }
+.cp-empty { padding: 10px 12px; }
+@media (pointer: coarse) { .cp-input { font-size: 16px; } .cp-item { min-height: 44px; display: flex; align-items: center; } }

@@ -19,6 +19,7 @@ import { debounce } from '../utils/throttle.js';
 import { compatibility, diversify } from './compat.js';
 import { passesFilters } from './filters.js';
 import { hostScore, REVIEW } from './evreview.js';
+import { mergeSticky } from './sticky.js';
 
 /** 전화 인증한 사람은 '추천' 정렬에서 조금 위로(차단·필터가 아니라 가산점) */
 export const VERIFIED_BONUS = 5;
@@ -36,6 +37,7 @@ export function createNearbyEngine({ backend, store }) {
   let lastOnline = []; // v6.0.2: 같은 나라 접속자 원본(위치 없이 게시한 사람 포함)
   let lastRows = []; // 마지막으로 받은 원본 행 — 정렬/프로필 변경 시 재조회 없이 다시 계산
   let hadMe = false;
+  const missRows = new Map(); const missOnl = new Map(); // v6.3.0: 조회에서 잠깐 빠진 사람의 '처음 빠진 시각'(깜빡임 방지 유예)
   const unsubs = [];
 
   const metrics = { lastQueryMs: 0, lastRows: 0, queries: 0 };
@@ -95,7 +97,8 @@ export function createNearbyEngine({ backend, store }) {
   function buildOnline(now) {
     const cur = store.get();
     if (!cur.user) return;
-    const seen = new Set(lastRows.map((r) => r.uid)); const blocked = new Set(cur.blocked);
+    // 낡은 위치 행이 '접속 중' 표시까지 가리지 않게 fresh 행만 센다
+    const seen = new Set(lastRows.filter((r) => now - r.t <= LIMITS.STALE_MS).map((r) => r.uid)); const blocked = new Set(cur.blocked);
     const myCard = { i: cur.profile?.i, l: cur.profile?.l, s: cur.profile?.s, sx: cur.profile?.sx, m: cur.profile?.m, cc: cur.profile?.cc };
     const list = [];
     for (const r of lastOnline) {
@@ -127,12 +130,12 @@ export function createNearbyEngine({ backend, store }) {
         validCountry(myCc) && backend.queryCountry ? backend.queryCountry(myCc, 60).catch(() => null) : Promise.resolve(null),
       ]);
       if (id !== reqId) return;
-      if (onl) lastOnline = onl;
+      if (onl) lastOnline = mergeSticky(lastOnline, onl, missOnl, now0(), { staleMs: COUNTRY_LIMITS.STALE_MS });
       metrics.lastQueryMs = Math.round(performance.now() - t0);
       metrics.lastRows = rows.length;
       metrics.queries++;
 
-      lastRows = rows;
+      lastRows = mergeSticky(lastRows, rows, missRows, now0(), { staleMs: LIMITS.STALE_MS });
       // 결과가 적으면 반경을 한 단계씩 넓혀 재조회(최대 RADII_M 끝까지). 끄면 선택 반경 그대로.
       let eff = s.radius;
       if (store.get().autoRadius !== false) {
@@ -141,7 +144,7 @@ export function createNearbyEngine({ backend, store }) {
           if (n >= AUTO_MIN) break;
           const more = await backend.queryNearby(s.me.lat, s.me.lng, next);
           if (id !== reqId) return;
-          lastRows = more; eff = next; metrics.queries++;
+          lastRows = mergeSticky(lastRows, more, missRows, now0(), { staleMs: LIMITS.STALE_MS }); eff = next; metrics.queries++;
           n = build(now0(), eff, true);
         }
       }
@@ -206,7 +209,7 @@ export function createNearbyEngine({ backend, store }) {
       document.removeEventListener('visibilitychange', onVisible);
       unsubs.splice(0).forEach((u) => u());
       lastSig = ''; onlineSig = '';
-      lastRows = []; lastOnline = [];
+      lastRows = []; lastOnline = []; missRows.clear(); missOnl.clear();
       hadMe = false;
       reqId++;
     },

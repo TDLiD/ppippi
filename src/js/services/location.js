@@ -20,7 +20,7 @@ function mapErr(e) {
   return err;
 }
 
-export function getCurrentPosition() {
+export function getCurrentPosition(opt = {}) {
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) {
       const e = new Error(t('loc.unsupported'));
@@ -30,8 +30,8 @@ export function getCurrentPosition() {
     }
     navigator.geolocation.getCurrentPosition((p) => resolve(norm(p)), (e) => reject(mapErr(e)), {
       enableHighAccuracy: false,
-      timeout: 15000,
-      maximumAge: 60000,
+      timeout: opt.timeout ?? 15000,
+      maximumAge: opt.maximumAge ?? 60000,
     });
   });
 }

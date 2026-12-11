@@ -9,6 +9,7 @@ import { compatibility, diversify } from './compat.js';
 import { passesFilters } from './filters.js';
 import { validCountry } from '../utils/country.js';
 import { t } from '../i18n/index.js';
+import { mergeSticky } from './sticky.js';
 
 export function createCountryEngine({ backend, store }) {
   let running = false;
@@ -18,6 +19,7 @@ export function createCountryEngine({ backend, store }) {
   let reqId = 0;
   let failures = 0;
   let lastRows = [];
+  const missRows = new Map();
   let lastSig = '';
   const unsubs = [];
   const metrics = { queries: 0, lastRows: 0 };
@@ -76,7 +78,7 @@ export function createCountryEngine({ backend, store }) {
       const rows = await backend.queryCountry(want, COUNTRY_LIMITS.MAX_RESULTS);
       if (id !== reqId) return;
       metrics.queries++; metrics.lastRows = rows.length;
-      lastRows = rows;
+      lastRows = mergeSticky(lastRows, rows, missRows, Date.now(), { staleMs: COUNTRY_LIMITS.STALE_MS }); // v6.3.0: 연결이 순간 끊긴 접속자가 목록에서 깜빡이지 않게 짧은 유예
       build();
       failures = 0;
     } catch (e) {
@@ -95,7 +97,7 @@ export function createCountryEngine({ backend, store }) {
     const base = Math.min(4 * 60 * 1000, COUNTRY_LIMITS.POLL_MS * 2 ** failures);
     timer = setTimeout(async () => { if (!document.hidden) await refresh(); schedule(); }, delay ?? base * (0.85 + Math.random() * 0.3));
   }
-  const refreshSoon = debounce(() => { lastRows = []; refresh().then(() => schedule()); }, 150);
+  const refreshSoon = debounce(() => { lastRows = []; missRows.clear(); refresh().then(() => schedule()); }, 150);
   const onVisible = () => { if (!document.hidden && active()) refresh().then(() => schedule()); };
 
   return {

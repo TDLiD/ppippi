@@ -3,6 +3,7 @@ import { parseM, cleanM, GOALS, TIMES, PLAN_MAX } from '../../services/plan.js';
 import { parseQ, cleanQ } from '../../services/qcard.js';
 import { QCARD } from '../../config/constants.js';
 import { detectCountry, flagOf, validCountry } from '../../utils/country.js';
+import { createCountryPicker } from './country-picker.js';
 import { h } from '../../utils/dom.js';
 import { INTERESTS, LIMITS, LANGUAGES, MAX_LANGS, STATUSES, STATUS_DURATIONS } from '../../config/constants.js';
 import { t, interestLabel } from '../../i18n/index.js';
@@ -189,11 +190,7 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
   // 내 국가(자기 선언). 비우면 국가별 접속자 목록에 나를 게시하지 않는다. 기본값은 시간대/언어로 추정
   const guess = detectCountry();
   const cc0 = validCountry(initial.cc) ? initial.cc : initial.e ? '' : guess; // 기존 사용자가 의도적으로 비운 경우는 그대로 비움
-  const ccSel = h('select', { class: 'select', id: 'pf-country', 'aria-label': t('ctry.myc') }, [
-    h('option', { value: '', text: t('ctry.none') }),
-    ...COUNTRY_CODES.map((cc) => [cc, t(`cty.${cc}`)]).sort((a, b) => a[1].localeCompare(b[1])).map(([cc, n]) => h('option', { value: cc, text: `${flagOf(cc)} ${n}` })),
-  ]);
-  ccSel.value = cc0;
+  const ccSel = createCountryPicker({ value: cc0 }); // v6.3.0: 검색해서 고르는 국가 선택(숨은 #pf-country 에 코드 보관)
 
   // 성별(필수)
   const gBtns = GENDERS.map((g) => h('button', { type: 'button', class: 'chip chip-gender', role: 'radio', dataset: { gd: g }, 'aria-checked': String(state.gd === g), text: `${g === 'm' ? '♂' : '♀'} ${t(`gender.${g}`)}` }));
@@ -215,7 +212,7 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('pf.interests', { n: LIMITS.MAX_INTERESTS }) }), h('div', { class: 'chips' }, chipBtns)),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('profile.languages') }), h('div', { class: 'chips' }, langBtns)),
     h('div', { class: 'field', id: 'pf-learn' }, h('span', { class: 'label', text: `🗣️ ${t('lp.title')}` }), h('p', { class: 'muted small', text: t('lp.desc') }), h('div', { class: 'chips' }, wBtns)),
-    h('div', { class: 'field' }, h('label', { class: 'label', for: 'pf-country', text: t('ctry.myc') }), ccSel, h('small', { class: 'muted', text: guess ? `${t('ctry.detected', { name: t(`cty.${guess}`) })} · ${t('ctry.myc_hint')}` : t('ctry.myc_hint') })),
+    h('div', { class: 'field' }, h('label', { class: 'label', for: 'pf-country-q', text: t('ctry.myc') }), ccSel.el, h('small', { class: 'muted', text: guess ? `${t('ctry.detected', { name: t(`cty.${guess}`) })} · ${t('ctry.myc_hint')}` : t('ctry.myc_hint') })),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('status.title') }), statusSel, h('div', { class: 'label-row' }, h('span', { class: 'label', text: t('status.duration') }), durSel), h('small', { class: 'muted', text: t('status.hint') })),
     submit,
   );

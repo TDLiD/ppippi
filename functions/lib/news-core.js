@@ -39,6 +39,26 @@ const KW = require('./news-keywords');
 const keywordsOf = (cc) => (KW[cc] && KW[cc].length ? KW[cc] : [countryKo(cc)].filter(Boolean));
 const countryKo = (cc) => { try { return new Intl.DisplayNames(['ko'], { type: 'region' }).of(cc) || ''; } catch { return ''; } };
 
+
+// v6.3.0 현지 뉴스: 키 없이 쓰는 Google News 국가별 헤드라인 RSS(현지어·오늘 기사 중심). 네이버(한국어) 캐시와 독립이라 한쪽이 실패해도 다른 쪽이 갱신된다.
+// 구조: newsCache/{cc}/loc = [{t,u,p,s}] (최신순 10건, 최근 48시간), newsCache/{cc}/lt = 저장 시각
+const GN_LANG = { ID: 'id', KR: 'ko', JP: 'ja', CN: 'zh-CN', TW: 'zh-TW', HK: 'zh-HK', TH: 'th', VN: 'vi', MY: 'ms-MY', FR: 'fr', DE: 'de', ES: 'es', IT: 'it', BR: 'pt-BR', PT: 'pt-PT', RU: 'ru', TR: 'tr', SA: 'ar', AE: 'ar', EG: 'ar', PL: 'pl', NL: 'nl' };
+const LOC_MAX_AGE_MS = 48 * 3600e3;
+const gnUrl = (cc) => { const hl = GN_LANG[cc] || 'en'; const ce = hl.split('-')[0] === 'zh' ? `${cc}:${hl}` : `${cc}:${hl.split('-')[0]}`; return `https://news.google.com/rss?hl=${encodeURIComponent(hl)}&gl=${cc}&ceid=${encodeURIComponent(ce)}`; };
+const tag = (x, n) => { const m = new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`, 'i').exec(x); return m ? m[1].replace(/^<!\[CDATA\[|\]\]>$/g, '') : ''; };
+/** Google News RSS → [{t,u,p,s}] 최신순. 제목 끝의 " - 언론사" 는 떼어 s 로 쓴다. now 기준 maxAge 보다 오래된 기사와 미래 시각(>1h)은 버린다 */
+function parseRss(xml, now, n = 10, maxAge = LOC_MAX_AGE_MS) {
+  const seen = new Set(); const out = [];
+  for (const m of String(xml || '').matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+    const it = m[1]; let t = clean(tag(it, 'title')); const u = safeUrl(clean(tag(it, 'link'))); const p = Date.parse(tag(it, 'pubDate')) || 0;
+    let s = clean(tag(it, 'source')); if (s && t.endsWith(` - ${s}`)) t = t.slice(0, -(s.length + 3)); else if (!s) { const i = t.lastIndexOf(' - '); if (i > 10) { s = t.slice(i + 3); t = t.slice(0, i); } }
+    t = t.slice(0, 120); const k = t.toLowerCase();
+    if (!t || !u || !p || seen.has(k) || now - p > maxAge || p - now > 3600e3) continue;
+    seen.add(k); out.push({ t, u, p, s: s.slice(0, 40) });
+  }
+  return out.sort((a, b) => b.p - a.p).slice(0, n);
+}
+
 const NEWS_V = 3; // 캐시 규칙 버전: 2 = 제목 키워드 필터, 3 = 키워드별 균형 선택(인도네시아·인니·자카르타). 옛 버전 캐시는 최근이어도 즉시 다시 만든다
 function createNews({ db, fetchFn = globalThis.fetch, now = () => Date.now(), log = () => {} }) {
   async function keys() {
@@ -65,14 +85,25 @@ function createNews({ db, fetchFn = globalThis.fetch, now = () => Date.now(), lo
     if (!okAny) return { ok: false, why: 'network' };
     const list = parseNaver({ items }, 10, kws); if (!list.length) return { ok: false, why: 'empty' };
     const q = kws.join(',');
-    await db.ref(`newsCache/${cc}`).set({ v: NEWS_V, t: now(), q, list });
+    await db.ref(`newsCache/${cc}`).update({ v: NEWS_V, t: now(), q, list }); // update: 현지 뉴스(loc)를 지우지 않는다
     return { ok: true, n: list.length };
+  }
+  /** 현지 뉴스(키 불필요). 실패하면 기존 loc 를 그대로 둔다 */
+  async function refreshLocal(cc) {
+    if (!/^[A-Z]{2}$/.test(cc || '')) return { ok: false, why: 'bad-cc' };
+    try {
+      const r = await fetchFn(gnUrl(cc), { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ppippi-news/1.0)' } });
+      if (!r.ok) return { ok: false, why: `http-${r.status}` };
+      const list = parseRss(await r.text(), now()); if (!list.length) return { ok: false, why: 'empty' };
+      await db.ref(`newsCache/${cc}`).update({ loc: list, lt: now() });
+      return { ok: true, n: list.length };
+    } catch { return { ok: false, why: 'network' }; }
   }
   async function refreshAll(opts) {
     const v = (await db.ref('serverConfig/news/ccs').get()).val();
     const ccs = (Array.isArray(v) ? v : Object.values(v || {})).filter((x) => /^[A-Z]{2}$/.test(x)); const list = ccs.length ? ccs.slice(0, 10) : ['ID'];
-    const out = {}; for (const cc of list) out[cc] = await refresh(cc, opts); return out;
+    const out = {}; for (const cc of list) { out[cc] = await refresh(cc, opts); const lr = await refreshLocal(cc); out[cc].local = lr.ok ? lr.n : lr.why; } return out;
   }
-  return { refresh, refreshAll, keys };
+  return { refresh, refreshLocal, refreshAll, keys };
 }
-module.exports = { NEWS_V, createNews, parseNaver, balanced, clean, countryKo, keywordsOf };
+module.exports = { NEWS_V, createNews, parseNaver, parseRss, gnUrl, balanced, clean, countryKo, keywordsOf };

@@ -23,6 +23,7 @@ export function createPresence({ backend, store }) {
   let onAt = 0;
   let onBusy = Promise.resolve();
   const unsubs = [];
+  let healAt = 0;
 
   function cardOf(profile) {
     const card = { n: profile.n, e: profile.e, b: profile.b || '', i: profile.i || '' };
@@ -97,6 +98,17 @@ export function createPresence({ backend, store }) {
     await busy;
   }
 
+  // v6.3.0: 내 노드가 서버에서 사라졌는데 나는 게시 중이라고 믿는 상태면(끊김 직후 옛 연결의 onDisconnect 가 늦게 실행된 경우) 하트비트를 기다리지 않고 바로 다시 올린다.
+  // 방금 올린 직후(2초)·권한 오류로 거부될 때의 무한 재시도를 막기 위해 15초에 한 번만.
+  function onSelf(kind, exists) {
+    if (exists || !running || document.hidden) return;
+    const now = Date.now();
+    if (now - healAt < 15000) return;
+    if (kind === 'online' ? (!onSig || now - onAt < 2000) : (!lastG || now - lastAt < 2000)) return;
+    healAt = now;
+    if (kind === 'online') { onAt = 0; onSig = ''; syncOnline(true); } else { lastAt = 0; lastCard = ''; sync(true); }
+  }
+
   const onVisible = () => { if (!document.hidden) sync(true); }; // 숨겼다 돌아오면(백그라운드에선 하트비트가 멈춤) 즉시 다시 게시
 
   return {
@@ -112,6 +124,8 @@ export function createPresence({ backend, store }) {
       // 연결이 끊겼다 다시 붙으면 서버가 이미 내 노드를 지웠으므로 하트비트를 기다리지 않고 즉시 다시 게시한다
       if (typeof backend.onReconnect === 'function') unsubs.push(backend.onReconnect(() => { lastAt = 0; onAt = 0; lastCard = ''; onSig = ''; sync(true); }));
       hb = setInterval(() => sync(), 60 * 1000);
+      const uid0 = store.get().user?.uid;
+      if (uid0 && typeof backend.watchSelf === 'function') unsubs.push(backend.watchSelf(uid0, onSelf));
       sync();
     },
     stop() {

@@ -6,7 +6,7 @@
 const { createNews } = require('../lib/news-core');
 async function run({ db, fetchFn, log = console.log, now }) {
   const out = await createNews({ db, fetchFn, now, log }).refreshAll({ minAgeMs: 10 * 60 * 1000 });
-  for (const [cc, r] of Object.entries(out)) log(`${cc}: ${r.ok ? `${r.cached ? '최근 캐시 유지' : '갱신'} (${r.n}건)` : `실패(${r.why})`}`);
+  for (const [cc, r] of Object.entries(out)) log(`${cc}: ${r.ok ? `${r.cached ? '최근 캐시 유지' : '갱신'} (${r.n}건)` : `실패(${r.why})`} · 현지 뉴스: ${typeof r.local === 'number' ? `${r.local}건` : `실패(${r.local})`}`);
   return { code: Object.values(out).every((r) => r.ok) ? 0 : 1, out };
 }
 module.exports = { run };

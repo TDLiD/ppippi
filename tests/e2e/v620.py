@@ -1,4 +1,4 @@
-"""v6.2.0: 그 시절 나 카드 · 언어 짝꿍 · 채팅 번역(기기 내 번역 / 웹 링크)."""
+"""v6.3.0: 그 시절 나 카드 · 언어 짝꿍 · 채팅 번역(기기 내 번역 / 웹 링크)."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):

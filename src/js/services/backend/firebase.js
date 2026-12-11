@@ -356,6 +356,11 @@ export async function createFirebaseBackend() {
       await D.set(r, { cc, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.m ? { m: card.m } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.l ? { l: card.l } : {}), ...(card.w ? { w: card.w } : {}), ...(card.r ? { r: card.r } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
       await D.onDisconnect(r).remove();
     },
+    /** v6.3.0: 내 접속/위치 노드를 지켜본다. 연결이 끊겼다 붙을 때 '예전 연결'의 onDisconnect 가 새 연결 뒤에 실행돼 내 노드가 지워지는 경우가 있어, 사라지면 cb(false) 로 알려 즉시 다시 게시하게 한다. 반환: 해제 함수 */
+    watchSelf(uid, cb) {
+      const offs = ['online', 'locations'].map((k) => D.onValue(ref(`${k}/${uid}`), (snap) => { try { cb(k, snap.exists()); } catch (e) { console.warn('[presence] watchSelf', e); } }, () => {}));
+      return () => offs.forEach((f) => { try { f(); } catch { /* 이미 해제 */ } });
+    },
     /** 소켓이 끊겼다가 다시 붙을 때마다 cb() — 끊기는 순간 서버가 onDisconnect 로 내 위치·접속 노드를 지우므로, 다시 붙으면 곧바로 다시 게시해야 한다. 처음 연결은 제외. 반환: 해제 함수 */
     onReconnect(cb) {
       let was = null;

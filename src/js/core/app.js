@@ -246,13 +246,15 @@ export async function startApp() {
     );
   }
 
-  let locRetry = null;
+  let locRetry = null; let locTries = 0;
+  const LOC_RETRY_MS = [4000, 12000, 30000];
   // 앱으로 돌아왔는데 위치가 아직 없으면(백그라운드 중 실패 등) 다시 확인
   document.addEventListener('visibilitychange', () => {
     const s = store.get();
-    if (!document.hidden && s.user && s.phase === 'ready' && !s.me && s.locStatus !== 'asking' && s.locStatus !== 'denied' && load('prefs', {}).locOk) actions.locate();
+    if (!document.hidden && s.user && s.phase === 'ready' && !s.me && s.locStatus !== 'asking' && s.locStatus !== 'denied' && load('prefs', {}).locOk) { locTries = 0; actions.locate(true); }
   });
   async function autoLocate() {
+    if (load('prefs', {}).locOk && store.get().locStatus !== 'ok') store.set({ locStatus: 'asking' }); // 허용한 적 있는 기기: 권한 조회가 끝나기 전에 '내 위치 켜기' 버튼이 번쩍 보이지 않게
     let state = 'prompt';
     try { state = (await navigator.permissions?.query({ name: 'geolocation' }))?.state ?? 'prompt'; } catch { /* 일부 브라우저 미지원 */ }
     // iOS Safari 등은 허용한 뒤에도 permissions.query 가 'prompt' 를 돌려주고, 탭이 백그라운드에서 폐기돼 다시 열릴 때마다 위치 상태(메모리)가 초기화된다.
@@ -373,20 +375,30 @@ export async function startApp() {
       return true;
     },
 
-    async locate() {
+    async locate(relaxed = false) {
       store.set({ locStatus: 'asking' });
       try {
-        const p = await getCurrentPosition();
+        const p = await getCurrentPosition(relaxed ? { maximumAge: 10 * 60 * 1000, timeout: 20000 } : undefined);
+        locTries = 0;
         applyPosition(p, 'gps');
         startWatcher();
         save('prefs', { ...load('prefs', {}), locOk: true });
       } catch (e) {
-        store.set({ locStatus: e.code === 'DENIED' ? 'denied' : 'unavailable', locError: e.message });
-        if (e.code === 'DENIED') { save('prefs', { ...load('prefs', {}), locOk: false }); remove('lastFix'); }
-        if (cachedFix && e.code === 'DENIED') { cachedFix = false; store.set({ me: null }); } // 저장 위치로 시작했지만 권한이 거부됐다면 위치를 거둔다
-        else if (load('prefs', {}).locOk && !locRetry) { // 일시적 실패(시간 초과/신호 없음): 한 번 조용히 재시도
-          locRetry = setTimeout(() => { locRetry = null; if (store.get().locStatus !== 'ok' && store.get().user) actions.locate(); }, 4000);
+        if (e.code === 'DENIED') {
+          store.set({ locStatus: 'denied', locError: e.message });
+          save('prefs', { ...load('prefs', {}), locOk: false }); remove('lastFix');
+          if (cachedFix) { cachedFix = false; store.set({ me: null }); } // 저장 위치로 시작했지만 권한이 거부됐다면 위치를 거둔다
+          return;
         }
+        // v6.3.0: 이미 허용한 적이 있는 기기의 일시적 실패(시간 초과/신호 없음)는 '내 위치 켜기' 버튼을 띄우지 않고 상태를 '확인 중'으로 둔 채 최대 3번 조용히 다시 시도한다(실내·터널·백그라운드 복귀 직후에 흔함)
+        if (load('prefs', {}).locOk && locTries < LOC_RETRY_MS.length && store.get().user) {
+          const wait = LOC_RETRY_MS[locTries]; locTries += 1;
+          store.set({ locStatus: 'asking', locError: e.message });
+          clearTimeout(locRetry);
+          locRetry = setTimeout(() => { locRetry = null; if (store.get().locStatus !== 'ok' && store.get().user) actions.locate(true); }, wait);
+          return;
+        }
+        store.set({ locStatus: 'unavailable', locError: e.message });
       }
     },
     useManualLocation(id) {

@@ -21,7 +21,7 @@ test('refresh: 키로 네이버 호출 → newsCache 저장(키는 캐시에 넣
   const c = (await db.ref('newsCache/ID').get()).val(); assert.equal(c.list.length, 2); assert.equal(c.q, '인도네시아,인니,자카르타'); assert.ok(c.list.every((x) => /인도네시아|인니|자카르타/.test(x.t))); assert.ok(!JSON.stringify(c).includes('SECret123'));
 });
 test('refresh: 키 없음/오류/빈 결과는 캐시를 건드리지 않고, 최근 캐시는 재호출하지 않는다', async () => {
-  const db = mkDb({ newsCache: { ID: { v: 2, t: 1e12 - 1000, list: [{ t: 'old' }] } } }); const calls = [];
+  const db = mkDb({ newsCache: { ID: { v: 3, t: 1e12 - 1000, list: [{ t: 'old' }] } } }); const calls = [];
   assert.deepEqual(await mk(db, { ok: true, json: async () => ({ items }) }, calls).refresh('ID', { minAgeMs: 60000 }), { ok: true, cached: true, n: 1 }); assert.equal(calls.length, 0);
   assert.equal((await mk(db, { ok: true, json: async () => ({ items }) }, calls).refresh('ID')).why, 'no-keys');
   const db2 = mkDb({ serverConfig: { naver: { clientId: 'IDabcdefgh', clientSecret: 'SECret123' } }, newsCache: { ID: { t: 1, list: [{ t: 'old' }] } } });
@@ -71,4 +71,17 @@ test('옛 버전(필터 전) 캐시는 최근이어도 다시 만든다 · 새 �
   const r = await createNews({ db, now: () => 1e12, fetchFn: async (u) => { calls.push(u); return ok; } }).refresh('ID', { minAgeMs: 600000 });
   assert.equal(r.cached, undefined); assert.ok(calls.length > 0); const c = (await db.ref('newsCache/ID').get()).val(); assert.equal(c.v, NEWS_V); assert.ok(c.list.every((x) => /인도네시아|인니|자카르타/.test(x.t)));
   calls.length = 0; assert.equal((await createNews({ db, now: () => 1e12 + 1000, fetchFn: async () => ok }).refresh('ID', { minAgeMs: 600000 })).cached, true);
+});
+
+test('refreshLocal: Google News RSS → newsCache/{cc}/loc 저장(네이버 목록은 지우지 않음), 실패하면 기존 loc 유지', async () => {
+  const now = 1e12; const rss = (p) => `<rss><channel><item><title>Harga BBM - Kompas</title><link>https://news.google.com/rss/articles/x</link><pubDate>${new Date(p).toUTCString()}</pubDate><source url="https://k.test">Kompas</source></item></channel></rss>`;
+  const db = mkDb({ newsCache: { ID: { v: 3, t: now - 1000, list: [{ t: '인도네시아 기사', u: 'https://a.test', p: 1 }] } } }); const calls = [];
+  const n = createNews({ db, now: () => now, fetchFn: async (u) => { calls.push(u); return { ok: true, text: async () => rss(now - 600e3) }; } });
+  assert.deepEqual(await n.refreshLocal('ID'), { ok: true, n: 1 }); assert.match(calls[0], /news\.google\.com\/rss\?hl=id&gl=ID/);
+  const c = (await db.ref('newsCache/ID').get()).val(); assert.equal(c.loc[0].t, 'Harga BBM'); assert.equal(c.lt, now); assert.equal(c.list.length, 1);
+  const bad = createNews({ db, now: () => now, fetchFn: async () => ({ ok: false, status: 503 }) });
+  assert.equal((await bad.refreshLocal('ID')).why, 'http-503'); assert.equal((await db.ref('newsCache/ID/loc/0/t').get()).val(), 'Harga BBM');
+  const stale = createNews({ db, now: () => now, fetchFn: async () => ({ ok: true, text: async () => rss(now - 9 * 86400e3) }) });
+  assert.equal((await stale.refreshLocal('ID')).why, 'empty');
+  assert.equal((await n.refreshLocal('xx')).why, 'bad-cc');
 });

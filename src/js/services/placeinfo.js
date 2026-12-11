@@ -9,13 +9,13 @@ import { NEWS_KEYWORDS } from '../config/news-keywords.js';
 export const NAVER_FRESH_MS = 3 * 3600e3;
 export const ITEM_FRESH_MS = 12 * 3600e3; // 목록의 가장 새 기사가 이보다 오래되면 '어제 뉴스'로 본다
 /** 캐시 신선도: { fresh, ageMs }. t(저장 시각)가 없거나 미래면 알 수 없는 것으로 보고 오래된 것으로 취급 */
-export function newsFreshness(news, now = Date.now()) {
+export function newsFreshness(news, now = Date.now(), { maxAgeMs = NAVER_FRESH_MS, itemMs = ITEM_FRESH_MS } = {}) {
   const t0 = Number(news?.t); if (!Number.isFinite(t0) || t0 <= 0 || t0 > now + 60000) return { fresh: false, ageMs: Infinity };
   const ageMs = Math.max(0, now - t0);
   // 저장 시각이 최근이어도 목록의 가장 새 기사가 오래됐으면(스크립트를 돌렸는데 검색 결과가 옛 기사뿐) 오래된 목록으로 본다
   const ps = (Array.isArray(news?.list) ? news.list : []).map((x) => Number(x?.p) || 0).filter((p) => p > 0 && p <= now + 3600e3);
   const newest = ps.length ? Math.max(...ps) : 0; const itemAge = newest ? Math.max(0, now - newest) : 0;
-  return { fresh: ageMs <= NAVER_FRESH_MS && itemAge <= ITEM_FRESH_MS, ageMs, newest };
+  return { fresh: ageMs <= maxAgeMs && itemAge <= itemMs, ageMs, newest };
 }
 export const TTL = { geo: 24 * 3600e3, wx: 20 * 60e3, air: 30 * 60e3, fx: 6 * 3600e3, news: 30 * 60e3 };
 export const roundCoord = (v) => Math.round(Number(v) * 100) / 100;
