@@ -1,4 +1,4 @@
-"""v6.1.0: 메인 페이지(/welcome) 반응형 — 아이패드 가로(1024~1194)에서 3단이 눌리지 않고, 모든 기기에서 가로 넘침·겹침이 없다."""
+"""v6.2.0: 메인 페이지(/welcome) 반응형 — 아이패드 가로(1024~1194)에서 3단이 눌리지 않고, 모든 기기에서 가로 넘침·겹침이 없다."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):

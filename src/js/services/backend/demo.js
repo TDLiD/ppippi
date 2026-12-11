@@ -48,6 +48,7 @@ function mulberry32(a) {
 
 export function createDemoBackend({ count = 24 } = {}) {
   const rnd = mulberry32(20261204);
+  const demoEra = (n) => `${['78', '75', '80', '72'][n % 4]}${['s', 'w', 'a'][n % 3]}|${['학교 앞 음악다방', '카세트테이프', '삐삐 시절', 'Bioskop kampus'][n % 4]}`; // v6.2.0 데모용(난수 비사용 → 기존 데모 데이터 순서 불변)
   const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
   const authCbs = new Set();
   const waveCbs = new Set();
@@ -156,7 +157,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       const dLat = (dist * Math.cos(ang)) / 111320;
       const dLng = (dist * Math.sin(ang)) / (111320 * Math.cos((lat * Math.PI) / 180));
       const picks = [...INTERESTS].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((x) => x.id);
-      fakes.push({ uid: `demo-${i}`, pv: i % 3 !== 0, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), g: encode(lat + dLat, lng + dLng, GEO.STORE_PRECISION), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), q: pick(QS), m: pick(MS), i: picks.join(','), l: [pick(['id', 'en', 'ko']), pick(['en', 'ja'])].filter((x, k, a) => a.indexOf(x) === k).join(',') });
+      fakes.push({ uid: `demo-${i}`, pv: i % 3 !== 0, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), g: encode(lat + dLat, lng + dLng, GEO.STORE_PRECISION), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), q: pick(QS), m: pick(MS), i: picks.join(','), l: [pick(['id', 'en', 'ko']), pick(['en', 'ja'])].filter((x, k, a) => a.indexOf(x) === k).join(','), ...(i % 2 ? { w: ['ko', 'id', 'en'][i % 3] } : {}), ...(i % 3 !== 1 ? { r: demoEra(i) } : {}) });
     }
   }
 
@@ -168,7 +169,7 @@ export function createDemoBackend({ count = 24 } = {}) {
     for (const [cc, n] of DEMO_CC) {
       for (let j = 0; j < n; j++, k++) {
         const picks = [...INTERESTS].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 3)).map((x) => x.id);
-        ccFakes.push({ uid: `demo-cc-${k}`, pv: k % 3 !== 1, cc, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), q: pick(QS), m: pick(MS), i: picks.join(','), l: [pick(['id', 'en', 'ko', 'ja', 'zh']), pick(['en', 'ja'])].filter((x, q, a) => a.indexOf(x) === q).join(','), age: Math.floor(rnd() * 200000) });
+        ccFakes.push({ uid: `demo-cc-${k}`, pv: k % 3 !== 1, cc, gd: (tmpGd = rnd() < 0.5 ? 'm' : 'f'), n: pick(NAMES), e: randomPortraitCode(tmpGd, rnd), b: pick(BIOS), q: pick(QS), m: pick(MS), i: picks.join(','), l: [pick(['id', 'en', 'ko', 'ja', 'zh']), pick(['en', 'ja'])].filter((x, q, a) => a.indexOf(x) === q).join(','), ...(k % 2 ? { w: ['ko', 'id', 'en'][k % 3] } : {}), ...(k % 3 !== 0 ? { r: demoEra(k + 1) } : {}), age: Math.floor(rnd() * 200000) });
       }
     }
   }
@@ -338,7 +339,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       return ccFakes
         .filter((f) => cc === 'ALL' || f.cc === cc)
         .slice(0, limit)
-        .map((f) => ({ uid: f.uid, cc: f.cc, gd: f.gd, t: now - f.age, n: f.n, e: f.e, b: f.b, q: f.q, m: f.m, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) }));
+        .map((f) => ({ uid: f.uid, cc: f.cc, gd: f.gd, t: now - f.age, n: f.n, e: f.e, b: f.b, q: f.q, m: f.m, i: f.i, l: f.l, ...(f.w ? { w: f.w } : {}), ...(f.r ? { r: f.r } : {}), ...(f.pv ? { pv: true } : {}) }));
     },
     async queryNearby(lat, lng, radius) {
       ensureFakes(lat, lng);
@@ -352,7 +353,7 @@ export function createDemoBackend({ count = 24 } = {}) {
         const c = (per.get(hit) ?? 0) + 1;
         if (c > GEO.PER_CELL_LIMIT) continue; // 실제 쿼리의 limitToFirst 와 동일한 상한
         per.set(hit, c);
-        out.push({ uid: f.uid, g: f.g, gd: f.gd, t: Date.now() - Math.floor(rnd() * 120000), n: f.n, e: f.e, b: f.b, q: f.q, m: f.m, i: f.i, l: f.l, ...(f.pv ? { pv: true } : {}) });
+        out.push({ uid: f.uid, g: f.g, gd: f.gd, t: Date.now() - Math.floor(rnd() * 120000), n: f.n, e: f.e, b: f.b, q: f.q, m: f.m, i: f.i, l: f.l, ...(f.w ? { w: f.w } : {}), ...(f.r ? { r: f.r } : {}), ...(f.pv ? { pv: true } : {}) });
       }
       return out;
     },

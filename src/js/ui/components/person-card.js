@@ -12,6 +12,8 @@ import { verifiedEl, setVerified } from '../verified.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
 import { badgeKey } from '../../services/trust.js';
+import { parseR, sameEra } from '../../services/era.js';
+import { pairKind } from '../../services/langpair.js';
 
 export function createPersonCard() {
   const avatar = h('div', { class: 'avatar', 'aria-hidden': 'true' });
@@ -36,7 +38,7 @@ export function createPersonCard() {
     h('div', { class: 'person-main' }, h('div', { class: 'person-top' }, h('span', { class: 'name-row' }, name, gender, vb, tb), dist), h('div', { class: 'person-pills' }, cty, score, status), bio, qline, why, tags),
     h('div', { class: 'person-actions' }, action, more),
   );
-  el._r = { tb, vb, avatar, name, gender, dist, cty, bio, qline, tags, action, status, score, why, tagsKey: null };
+  el._r = { tb, vb, avatar, name, gender, dist, cty, bio, qline, eraLine: null, matchPills: null, tags, action, status, score, why, tagsKey: null };
   return el;
 }
 
@@ -57,6 +59,21 @@ export function updatePersonCard(el, p, ctx) {
   setText(r.bio, p.b || t('person.noBio'));
   r.bio.classList.toggle('muted', !p.b);
   qlineEl(p.q, r.qline);
+  // v6.2.0: 그 시절 한 줄 + 같은 시절 / 언어 짝꿍 표시(내 프로필과 비교는 이 기기에서만)
+  const era = parseR(p.r); const myP = store.get().profile || {};
+  // 노드 수(성능 예산) 때문에 필요할 때만 만들고, 필요 없어지면 지운다
+  if (era) {
+    if (!r.eraLine) { r.eraLine = h('p', { class: 'eraline small' }); r.qline.after(r.eraLine); }
+    setText(r.eraLine, `🎞️ ${t(`era.show.${era.kind}`, { yy: era.yy })}${era.text ? ` · ${era.text}` : ''}`);
+  } else if (r.eraLine) { r.eraLine.remove(); r.eraLine = null; }
+  const pills = [];
+  if (sameEra(myP.r, p.r)) pills.push(['era', `🎞️ ${t('era.same')}`]);
+  const pk = pairKind(myP, p); if (pk) pills.push(['pair', `🗣️ ${t(`lp.${pk}`)}`]);
+  if (pills.length) {
+    if (!r.matchPills) { r.matchPills = h('div', { class: 'match-pills' }); (r.eraLine || r.qline).after(r.matchPills); }
+    const key = pills.map((x) => x[1]).join('|');
+    if (r.matchKey !== key) { r.matchKey = key; r.matchPills.replaceChildren(...pills.map(([k, tx]) => h('span', { class: `pill pill-match pill-${k}`, text: tx }))); }
+  } else if (r.matchPills) { r.matchPills.remove(); r.matchPills = null; r.matchKey = ''; }
   // v5.9.9: 관심사 태그는 최대 3개(+N) — 나와 겹치는 것을 먼저, 강조 색으로
   const mine = new Set(String(store.get().profile?.i || '').split(',').filter(Boolean));
   const tkey = `${p.i}|${[...mine].join(',')}`;

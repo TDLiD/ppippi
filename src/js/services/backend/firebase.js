@@ -290,7 +290,7 @@ export async function createFirebaseBackend() {
       if (typeof photo === 'string') { await D.set(ref(`photos/${uid}`), { d: photo, t: ts() }); D.set(ref(`photoQueue/${uid}`), { t: ts() }).catch(() => {}); } // 운영자 사진 검수 대기열
       else if (photo === null) await D.remove(ref(`photos/${uid}`));
       // l/s/sx 는 비우면 null → 필드 삭제 (update 의 null = 삭제)
-      const data = { n: p.n, e: p.e, b: p.b, q: p.q || null, m: p.m || null, i: p.i, gd: p.gd || null, cc: p.cc || null, l: p.l || null, s: p.s || null, sx: p.s ? p.sx : null };
+      const data = { n: p.n, e: p.e, b: p.b, q: p.q || null, m: p.m || null, i: p.i, gd: p.gd || null, cc: p.cc || null, l: p.l || null, w: p.w || null, r: p.r || null, s: p.s || null, sx: p.s ? p.sx : null };
       if (isNew) { data.c = ts(); if (p.ag) { data.ag = p.ag; data.a18 = true; } if (p.u) data.u = p.u; } // 동의 시각·만 18세 확인·(이메일 가입) 아이디
       await D.update(ref(`users/${uid}`), data);
     },
@@ -308,7 +308,7 @@ export async function createFirebaseBackend() {
     // ───── 위치(격자) ─────
     async publishLocation(uid, g, card) {
       const r = ref(`locations/${uid}`);
-      await D.set(r, { g, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.m ? { m: card.m } : {}), ...(card.l ? { l: card.l } : {}), ...(card.cc ? { cc: card.cc } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
+      await D.set(r, { g, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.m ? { m: card.m } : {}), ...(card.l ? { l: card.l } : {}), ...(card.w ? { w: card.w } : {}), ...(card.r ? { r: card.r } : {}), ...(card.cc ? { cc: card.cc } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
       await D.onDisconnect(r).remove(); // 연결이 끊기면 서버가 위치를 자동 삭제
     },
     /** 국가별 접속자 게시 — 위치(GPS)와 무관. 연결이 끊기면 서버가 자동 삭제한다 */
@@ -353,7 +353,7 @@ export async function createFirebaseBackend() {
     },
     async publishOnline(uid, cc, card) {
       const r = ref(`online/${uid}`);
-      await D.set(r, { cc, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.m ? { m: card.m } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.l ? { l: card.l } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
+      await D.set(r, { cc, t: ts(), n: card.n, e: card.e, b: card.b, i: card.i, ...(card.q ? { q: card.q } : {}), ...(card.m ? { m: card.m } : {}), ...(card.gd ? { gd: card.gd } : {}), ...(card.l ? { l: card.l } : {}), ...(card.w ? { w: card.w } : {}), ...(card.r ? { r: card.r } : {}), ...(card.s ? { s: card.s, sx: card.sx } : {}), ...(card.pv ? { pv: true } : {}) });
       await D.onDisconnect(r).remove();
     },
     /** 소켓이 끊겼다가 다시 붙을 때마다 cb() — 끊기는 순간 서버가 onDisconnect 로 내 위치·접속 노드를 지우므로, 다시 붙으면 곧바로 다시 게시해야 한다. 처음 연결은 제외. 반환: 해제 함수 */
@@ -380,6 +380,8 @@ export async function createFirebaseBackend() {
           if (typeof v.q === 'string') card.q = v.q.slice(0, 60);
           if (typeof v.m === 'string') card.m = v.m.slice(0, 40);
           if (typeof v.l === 'string') card.l = v.l.slice(0, 20);
+          if (typeof v.w === 'string') card.w = v.w.slice(0, 20);
+          if (typeof v.r === 'string') card.r = v.r.slice(0, 40);
             if (v.gd === 'm' || v.gd === 'f') card.gd = v.gd;
           if (v.pv === true) card.pv = true;
           if (typeof v.s === 'string' && Number(v.sx) > Date.now()) { card.s = v.s; card.sx = Number(v.sx); }
@@ -415,6 +417,8 @@ export async function createFirebaseBackend() {
           if (typeof v.m === 'string') card.m = v.m.slice(0, 40);
             if (typeof v.cc === 'string' && /^[A-Z]{2}$/.test(v.cc)) card.cc = v.cc;
             if (typeof v.l === 'string') card.l = v.l.slice(0, 20);
+          if (typeof v.w === 'string') card.w = v.w.slice(0, 20);
+          if (typeof v.r === 'string') card.r = v.r.slice(0, 40);
             if (v.gd === 'm' || v.gd === 'f') card.gd = v.gd;
             if (v.pv === true) card.pv = true;
             if (typeof v.s === 'string' && Number(v.sx) > Date.now()) { card.s = v.s; card.sx = Number(v.sx); } // 만료된 활동 상태는 버림

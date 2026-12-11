@@ -20,6 +20,7 @@ import { parseM } from '../../services/plan.js';
 import { INTEREST_BY_ID } from '../../config/constants.js';
 import { interestLabel } from '../../i18n/index.js';
 import { emoPanel, parseSticker, stickerEl } from '../emoticons.js';
+import { translateNative, webTranslateUrl, nativeSupported } from '../../services/translate.js';
 
 const LOCALES = { ko: 'ko-KR', en: 'en-US', id: 'id-ID', ja: 'ja-JP', zh: 'zh-CN' };
 const dayKey = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
@@ -45,6 +46,24 @@ function bubbleOf(text, { mask = false } = {}) {
   }));
 }
 
+/** v6.2.0: 받은 말풍선에 '번역' 버튼 — 기기 안 번역(지원 시) 또는 눌렀을 때만 Google 번역 새 탭 */
+function withTranslate(bubble, text, hint) {
+  if (bubble.dataset.kind || !String(text || '').trim()) return bubble;
+  const to = getLang();
+  const out = h('div', { class: 'tr-out', hidden: true });
+  const btn = h('button', { type: 'button', class: 'tr-btn', dataset: { act: 'translate' }, text: `🌐 ${t('tr.btn')}`, title: nativeSupported() ? t('tr.noteNative') : t('tr.noteWeb') });
+  btn.addEventListener('click', async () => {
+    if (!out.hidden) { out.hidden = true; return; }
+    out.hidden = false; setText(out, t('tr.busy'));
+    const r = await translateNative(text, to, { hint });
+    if (r.ok) { setText(out, r.text); return; }
+    if (r.reason === 'same') { setText(out, t('tr.same')); return; }
+    out.replaceChildren(h('a', { href: webTranslateUrl(text, to), target: '_blank', rel: 'noopener noreferrer', text: t('tr.web') }), h('small', { class: 'muted', text: ` ${t('tr.noteWeb')}` }));
+  });
+  bubble.append(btn, out);
+  return bubble;
+}
+
 /** 만남 제안 카드(시간·장소·메모·지도 링크). 지도 링크는 좌표/장소명만 인코딩해 만든 https 주소 */
 function meetCard(m) {
   const when = new Intl.DateTimeFormat(LOCALES[getLang()] || 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(m.mt);
@@ -63,6 +82,9 @@ function meetCard(m) {
 export function mount(root, { id }) {
   const chatOf = () => store.get().chats.find((c) => c.id === id);
   const meUid = store.get().user.uid;
+  // v6.2.0: 받은 말풍선(번역 버튼 포함). 로마자 문장의 원문 언어 힌트 = 상대가 할 수 있는 언어 중 내 언어가 아닌 첫 번째
+  const hintLang = () => { const c = store.get().chats.find((x) => x.id === id); if (!c || c.g) return ''; const s0 = store.get(); const o = [...s0.nearby, ...s0.countryUsers, ...s0.friends, ...s0.dailyPool].find((u) => u.uid === c.w); return String(o?.l || '').split(',').find((x) => x && x !== getLang() && (x === 'id' || x === 'en')) || ''; };
+  const rxBubble = (m) => (m.u === meUid ? bubbleOf(m.x, { mask: false }) : withTranslate(bubbleOf(m.x, { mask: true }), m.x, hintLang()));
 
   const avatar = h('span', { class: 'avatar sm', 'aria-hidden': 'true' });
   const title = h('strong', { class: 'chat-title' });
@@ -174,8 +196,8 @@ export function mount(root, { id }) {
       if (dk !== lastDay) { lastDay = dk; frag.append(h('div', { class: 'date-sep', text: dayLabel(m.t) })); }
       frag.append(h('div', { class: `msg ${m.u === meUid ? 'mine' : 'theirs'}${m.k === 'meet' ? ' meet' : ''}` },
         chatOf()?.g && m.u !== meUid && m.un
-          ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : bubbleOf(m.x, { mask: m.u !== meUid }))
-          : (m.k === 'meet' ? meetCard(m) : bubbleOf(m.x, { mask: m.u !== meUid })),
+          ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : rxBubble(m))
+          : (m.k === 'meet' ? meetCard(m) : rxBubble(m)),
         h('span', { class: 'time', text: formatClock(m.t) })));
       const risk = m.u !== meUid && m.k !== 'meet' ? scan(m.x) : '';
       if (risk) frag.append(h('div', { class: 'msg-warn', role: 'note', dataset: { risk } },

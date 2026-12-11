@@ -75,3 +75,20 @@ test('v6.0.6 events 쿼리 읽기', () => {
   no(S.read(db, U('bob'), 'events', NOW)); // 전체 덤프 금지
   no(S.read(db, U('bob'), 'events', NOW, { orderByChild: 'g', startAt: 'qq', limitToFirst: 30 }));
 });
+
+test('v6.2.0 users/r·w: 그 시절 카드·배우고 싶은 언어 형식만 허용(users·locations·online)', () => {
+  const base = { n: 'A', e: 'f01' };
+  const put = (path, v, auth = U('alice')) => S.write({ users: {} }, auth, { [path]: v }, NOW);
+  ok(put('users/alice', { ...base, r: '78s|학교 앞 음악다방', w: 'ko,id' }));
+  ok(put('users/alice', { ...base, r: '05w|' }));
+  no(put('users/alice', { ...base, r: '78x|abc' })); // 종류 아님
+  no(put('users/alice', { ...base, r: '7s|abc' })); // 연도 1자리
+  no(put('users/alice', { ...base, r: '78s|' + 'x'.repeat(31) })); // 한 줄 31자
+  no(put('users/alice', { ...base, r: '78s|a|b' })); // 구분자 중복
+  no(put('users/alice', { ...base, w: 'KO' })); // 대문자
+  no(put('users/alice', { ...base, w: 'ko,id,en,ja,zh,ko' })); // 6개
+  ok(put('locations/alice', { g: 'qqguy3', t: NOW, n: 'A', e: 'f01', r: '78s|x', w: 'ko' }));
+  no(put('locations/alice', { g: 'qqguy3', t: NOW, n: 'A', e: 'f01', r: 'zzz' }));
+  ok(put('online/alice', { cc: 'ID', t: NOW, n: 'A', e: 'f01', r: '78s|x', w: 'ko' }));
+  no(put('online/alice', { cc: 'ID', t: NOW, n: 'A', e: 'f01', w: 'korean' }));
+});

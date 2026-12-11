@@ -1,5 +1,7 @@
 // 앱 오케스트레이터: 인증 상태 → 프로필 → 위치 → 근처 엔진/프레즌스 시작을 조율하고
 // 뷰가 쓰는 actions 를 채운다. (뷰는 backend/서비스를 직접 import 하지 않는다)
+import { parseLangs } from '../services/langpair.js';
+import { parseR, cleanR } from '../services/era.js';
 
 import { parseM, cleanM } from '../services/plan.js';
 import { loadAff, saveAff, learn, affinityScore, recentlyPassed } from '../services/affinity.js';
@@ -57,6 +59,8 @@ function normalizeProfile(p) {
   const out = { n, e: String(p.e || 'm01').slice(0, 8), b: String(p.b ?? '').trim().slice(0, LIMITS.BIO_MAX), i: ids.join(','), l: langs.join(',') };
   { const q = parseQ(p.q); if (q) out.q = `${q.id}|${q.a}`; } // 질문 카드(선택)
   { const m = cleanM(parseM(p.m).goals, parseM(p.m).times); if (m) out.m = m; } // 친구 목적·활동 시간대(선택)
+  { const w = parseLangs(p.w); if (w.length) out.w = w.join(','); } // 배우고 싶은 언어(선택)
+  { const r = parseR(p.r); if (r) out.r = cleanR(r.yy, r.kind, r.text); } // 그 시절 카드(선택)
   if (p.gd !== 'm' && p.gd !== 'f') throw new Error(t('pf.needGender')); // 성별은 필수
   out.gd = p.gd;
   if (p.photo === null || isPhotoUri(p.photo)) out.photo = p.photo; // 문자열=새 사진 업로드, null=사진 삭제, 없음=변경 없음
@@ -364,7 +368,7 @@ export async function startApp() {
       const ok = await safe(() => backend.saveProfile(s.user.uid, profile, isNew, photo).then(() => true), t('err.profileSave'));
       if (!ok) return false;
       if (isNew) enter(s.user, profile);
-      else { const { s: _s, sx: _sx, l: _l, cc: _cc, q: _q, m: _m, ...keep } = s.profile ?? {}; store.set({ profile: { ...keep, ...profile } }); } // 비운 상태/언어는 남지 않게 교체
+      else { const { s: _s, sx: _sx, l: _l, w: _w, r: _r, cc: _cc, q: _q, m: _m, ...keep } = s.profile ?? {}; store.set({ profile: { ...keep, ...profile } }); } // 비운 상태/언어는 남지 않게 교체
       toast(isNew ? t('ok.welcome') : t('ok.saved'), 'ok');
       return true;
     },

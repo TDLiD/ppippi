@@ -1,4 +1,4 @@
-"""v6.1.0: 배경음악 플레이어 썸네일 = 로그인 전엔 아바타 목록에서 무작위, 로그인 후엔 내 프로필 아바타."""
+"""v6.2.0: 배경음악 플레이어 썸네일 = 로그인 전엔 아바타 목록에서 무작위, 로그인 후엔 내 프로필 아바타."""
 import os, re
 from playwright.sync_api import sync_playwright
 fails=[]

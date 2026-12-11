@@ -436,3 +436,12 @@
 .update-bar .btn { min-height: 38px; padding: 6px 14px; }
 .update-bar .link-btn { color: #fff; opacity: .7; }
 .invite-qr { display: block; margin: 12px auto 4px; width: 168px; height: 168px; image-rendering: pixelated; background: #fff; border-radius: 10px; }
+
+/* v6.2.0: 그 시절 카드 · 같은 시절/언어 짝꿍 표시 · 채팅 번역 */
+.era-row { display: flex; gap: 8px; margin-bottom: 8px; } .era-row .select { flex: 1; min-width: 0; }
+.eraline { margin: 4px 0 0; color: var(--muted, #6b7280); }
+.match-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pill-match { background: rgba(245, 196, 81, .22); color: inherit; border: 1px solid rgba(245, 196, 81, .55); }
+.tr-btn { display: inline-block; margin-top: 6px; padding: 2px 8px; border: 1px solid currentColor; border-radius: 10px; background: transparent; color: inherit; opacity: .65; font-size: 12px; cursor: pointer; }
+.tr-out { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(127, 127, 127, .5); font-size: .95em; }
+.tr-out a { color: inherit; text-decoration: underline; }

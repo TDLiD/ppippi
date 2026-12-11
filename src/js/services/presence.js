@@ -31,6 +31,8 @@ export function createPresence({ backend, store }) {
     if (profile.q) card.q = profile.q;
     if (profile.m) card.m = profile.m;
     if (profile.l) card.l = profile.l;
+    if (profile.w) card.w = profile.w; // v6.2.0 배우고 싶은 언어
+    if (profile.r) card.r = profile.r; // v6.2.0 그 시절 카드
     if (profile.pv === true) card.pv = true; // 전화 인증 배지(규칙이 auth.token.phone_number 로 검증)
     if (profile.s && typeof profile.sx === 'number' && profile.sx > Date.now()) { card.s = profile.s; card.sx = profile.sx; } // 만료된 상태는 올리지 않음
     return card;

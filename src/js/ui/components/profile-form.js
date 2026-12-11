@@ -6,6 +6,8 @@ import { detectCountry, flagOf, validCountry } from '../../utils/country.js';
 import { h } from '../../utils/dom.js';
 import { INTERESTS, LIMITS, LANGUAGES, MAX_LANGS, STATUSES, STATUS_DURATIONS } from '../../config/constants.js';
 import { t, interestLabel } from '../../i18n/index.js';
+import { parseR, cleanR, ERA_KINDS, ERA_YEARS, ERA_TEXT_MAX } from '../../services/era.js';
+import { parseLangs } from '../../services/langpair.js';
 import { toast } from '../toast.js';
 import { avatarEl, setAvatar, setAvatarPhotoUri, isPhotoCode } from '../avatar.js';
 import { isPortraitCode, portraitGender, portraitFile, randomPortraitCode, PORTRAIT_CODES } from '../portraits.js';
@@ -20,6 +22,7 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
     gd: initial.gd === 'm' || initial.gd === 'f' ? initial.gd : '',
     i: new Set(String(initial.i || '').split(',').filter(Boolean)),
     l: new Set(String(initial.l || '').split(',').filter(Boolean)),
+    w: new Set(parseLangs(initial.w)), // v6.2.0 배우고 싶은 언어
   };
   // 활동 상태: 만료된 값은 "없음"으로 시작
   const stActive = initial.s && !(initial.sx && initial.sx <= Date.now());
@@ -152,6 +155,26 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
       },
     }),
   );
+  const wBtns = LANGUAGES.map((lg) =>
+    h('button', {
+      type: 'button', class: 'chip', dataset: { learn: lg.id }, 'aria-pressed': String(state.w.has(lg.id)), text: lg.label,
+      onclick: (ev) => {
+        const btn = ev.currentTarget;
+        if (state.w.has(lg.id)) state.w.delete(lg.id);
+        else if (state.w.size >= MAX_LANGS) return;
+        else state.w.add(lg.id);
+        btn.setAttribute('aria-pressed', String(state.w.has(lg.id)));
+      },
+    }),
+  );
+  // v6.2.0 "그 시절 나" 카드: 연도 + 종류(학교/직장/군대) + 추억 한 줄
+  const r0 = parseR(initial.r);
+  const eraYear = h('select', { class: 'select', id: 'pf-era-year', 'aria-label': t('era.year') }, h('option', { value: '', text: t('era.none') }), ERA_YEARS.slice().reverse().map((y) => h('option', { value: String(y).slice(2), text: String(y) })));
+  const eraKind = h('select', { class: 'select', id: 'pf-era-kind', 'aria-label': t('era.kind') }, ERA_KINDS.map((k) => h('option', { value: k, text: t(`era.k.${k}`) })));
+  const eraText = h('input', { class: 'input', type: 'text', id: 'pf-era-text', maxlength: ERA_TEXT_MAX, placeholder: t('era.ph'), 'aria-label': t('era.ph') });
+  if (r0) { eraYear.value = r0.yy; eraKind.value = r0.kind; eraText.value = r0.text; }
+  const syncEra = () => { eraKind.hidden = !eraYear.value; eraText.hidden = !eraYear.value; };
+  eraYear.addEventListener('change', () => { syncEra(); if (eraYear.value) eraText.focus(); }); syncEra();
   const statusSel = h('select', { class: 'select', id: 'pf-status' },
     h('option', { value: '', text: t('status.none') }),
     STATUSES.map((x) => h('option', { value: x.id, text: `${x.icon} ${t(`status.${x.id}`)}` })));
@@ -187,9 +210,11 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('pf.avatar') }), avatarEditor),
     h('div', { class: 'field' }, h('div', { class: 'label-row' }, h('label', { for: 'pf-bio', text: t('pf.bio') }), counter), bio),
     h('div', { class: 'field', id: 'pf-plan' }, h('label', { text: `🤝 ${t('plan.goals')}` }), h('p', { class: 'muted small', text: t('plan.desc') }), goalChips, h('label', { text: `🕒 ${t('plan.times')}` }), timeChips),
+    h('div', { class: 'field', id: 'pf-era' }, h('label', { for: 'pf-era-year', text: `🎞️ ${t('era.title')}` }), h('p', { class: 'muted small', text: t('era.desc') }), h('div', { class: 'era-row' }, eraYear, eraKind), eraText),
     h('div', { class: 'field' }, h('label', { for: 'pf-q', text: `💬 ${t('q.title')}` }), h('p', { class: 'muted small', text: t('q.desc') }), qSel, qAns),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('pf.interests', { n: LIMITS.MAX_INTERESTS }) }), h('div', { class: 'chips' }, chipBtns)),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('profile.languages') }), h('div', { class: 'chips' }, langBtns)),
+    h('div', { class: 'field', id: 'pf-learn' }, h('span', { class: 'label', text: `🗣️ ${t('lp.title')}` }), h('p', { class: 'muted small', text: t('lp.desc') }), h('div', { class: 'chips' }, wBtns)),
     h('div', { class: 'field' }, h('label', { class: 'label', for: 'pf-country', text: t('ctry.myc') }), ccSel, h('small', { class: 'muted', text: guess ? `${t('ctry.detected', { name: t(`cty.${guess}`) })} · ${t('ctry.myc_hint')}` : t('ctry.myc_hint') })),
     h('div', { class: 'field' }, h('span', { class: 'label', text: t('status.title') }), statusSel, h('div', { class: 'label-row' }, h('span', { class: 'label', text: t('status.duration') }), durSel), h('small', { class: 'muted', text: t('status.hint') })),
     submit,
@@ -201,7 +226,7 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
     if (!state.gd) { toast(t('pf.needGender'), 'error'); genderField.scrollIntoView?.({ block: 'center' }); return; }
     submit.disabled = true;
     try {
-      const out = { n: name.value, e: state.e, b: bio.value, q: cleanQ(qSel.value, qAns.value), m: cleanM([...plan.goals], [...plan.times]), i: [...state.i].join(','), l: [...state.l].join(','), cc: ccSel.value, gd: state.gd };
+      const out = { n: name.value, e: state.e, b: bio.value, q: cleanQ(qSel.value, qAns.value), m: cleanM([...plan.goals], [...plan.times]), i: [...state.i].join(','), l: [...state.l].join(','), w: [...state.w].join(','), r: cleanR(eraYear.value, eraKind.value, eraText.value), cc: ccSel.value, gd: state.gd };
       if (photoUri) out.photo = photoUri; else if (!photoMode && hadPhoto) out.photo = null; // 새 사진 / 사진 삭제 / 변경 없음
       if (statusSel.value) {
         out.s = statusSel.value;

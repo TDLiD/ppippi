@@ -57,7 +57,7 @@ export function createNearbyEngine({ backend, store }) {
       const c = decodeCenter(r.g);
       const dist = haversine(cur.me.lat, cur.me.lng, c.lat, c.lng);
       if (dist > maxD) continue;
-      const u = { uid: r.uid, g: r.g, t: r.t, lat: c.lat, lng: c.lng, dist, n: r.n, e: r.e, cc: r.cc || '', gd: r.gd || '', b: r.b || '', q: r.q || '', m: r.m || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true };
+      const u = { uid: r.uid, g: r.g, t: r.t, lat: c.lat, lng: c.lng, dist, n: r.n, e: r.e, cc: r.cc || '', gd: r.gd || '', b: r.b || '', q: r.q || '', m: r.m || '', i: r.i || '', l: r.l || '', w: r.w || '', r: r.r || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true };
       if (!passesFilters(u, cur.filters, now)) continue;
       u.compat = compatibility(myCard, u, { radius: eff, now, affinity: (o) => affinityScore(cur.aff, o) });
       // 정렬 가산점(boost): 화면에 보이는 호환성 점수는 그대로 두고 '추천' 순서에만 반영한다
@@ -100,7 +100,7 @@ export function createNearbyEngine({ backend, store }) {
     const list = [];
     for (const r of lastOnline) {
       if (r.uid === cur.user.uid || blocked.has(r.uid) || seen.has(r.uid) || !validCountry(r.cc) || now - r.t > COUNTRY_LIMITS.STALE_MS) continue;
-      const u = { uid: r.uid, cc: r.cc, gd: r.gd || '', t: r.t, n: r.n, e: r.e, b: r.b || '', q: r.q || '', m: r.m || '', i: r.i || '', l: r.l || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true, noLoc: true };
+      const u = { uid: r.uid, cc: r.cc, gd: r.gd || '', t: r.t, n: r.n, e: r.e, b: r.b || '', q: r.q || '', m: r.m || '', i: r.i || '', l: r.l || '', w: r.w || '', r: r.r || '', s: r.s || '', sx: r.sx || 0, pv: r.pv === true, noLoc: true };
       // v6.0.3: 필터는 서비스에서 걸지 않는다(지도·대시보드는 지구본처럼 전부 표시, 발견 탭만 화면에서 필터)
       
       u.compat = compatibility(myCard, u, { radius: cur.radius, now, affinity: (o) => affinityScore(cur.aff, o) });
