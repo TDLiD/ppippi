@@ -8,3 +8,10 @@ export function brandMark() {
   img.addEventListener('error', () => el.classList.add('noimg'));
   return el;
 }
+
+/** 상단 프로필 칩의 관리자 이미지(애니메이션 GIF). 못 불러오면 예전처럼 'A' 원형 아바타로 대신한다 */
+export function adminAvatar() {
+  const el = h('span', { class: 'ax-avatar ax-avatar-gif' }, h('img', { src: 'assets/img/admin.gif', alt: 'admin', width: '44', height: '36', decoding: 'async' }));
+  el.firstChild.addEventListener('error', () => { el.classList.remove('ax-avatar-gif'); el.replaceChildren('A'); });
+  return el;
+}

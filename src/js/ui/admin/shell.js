@@ -1,5 +1,5 @@
 // 관리자 셸: 접이식 사이드바 · 상단바(경로/전역 검색/알림/테마/언어/프로필) · 섹션 라우팅. 권한 표시는 편의일 뿐, 실제 차단은 서버가 한다.
-import { brandMark } from './brand.js';
+import { brandMark, adminAvatar } from './brand.js';
 import { siteFooter } from '../footer.js';
 import { h, T, toast, errText, skeleton, errorBox, num } from './ui.js';
 import { LANG_LIST, curLang, switchLang } from './strings.js';
@@ -43,7 +43,7 @@ export function mountShell(root, api, sess) {
   const pop = h('div', { class: 'ax-pop', hidden: true, role: 'menu' });
   const search = h('input', { class: 'ax-input ax-gsearch', type: 'search', placeholder: T('shell.search'), 'aria-label': T('shell.search'), maxlength: 60, onkeydown: (e) => { if (e.key === 'Enter' && e.target.value.trim()) { go(`members?q=${encodeURIComponent(e.target.value.trim())}`); e.target.blur(); } } });
   const theme = h('button', { type: 'button', class: 'ax-icon-btn ax-hide-m', 'aria-label': T('shell.theme'), onclick: () => { const t = root.dataset.theme === 'light' ? 'dark' : 'light'; root.dataset.theme = t; try { localStorage.setItem('ppippi-admin-theme', t); } catch { /* 무시 */ } }, text: '☾' });
-  const prof = h('button', { type: 'button', class: 'ax-profile', 'aria-haspopup': 'true' }, h('span', { class: 'ax-avatar', text: 'A' }), h('span', { class: 'ax-pn' }, h('strong', { text: sess.id || 'admin' }), h('small', { text: T(`role.${role}`) })));
+  const prof = h('button', { type: 'button', class: 'ax-profile', 'aria-haspopup': 'true' }, adminAvatar(), h('span', { class: 'ax-pn' }, h('strong', { text: sess.id || 'admin' }), h('small', { text: T(`role.${role}`) })));
   const pmenu = h('div', { class: 'ax-pop right', hidden: true, role: 'menu' },
     h('button', { type: 'button', role: 'menuitem', class: 'ax-m-only', onclick: () => { theme.click(); }, text: `☾ ${T('shell.theme')}` }),
     h('select', { class: 'ax-input ax-lang ax-m-only', 'aria-label': 'Language', onchange: (e) => switchLang(e.target.value) }, LANG_LIST.map(([c, l]) => h('option', { value: c, selected: c === curLang(), text: l }))),
