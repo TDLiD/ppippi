@@ -185,6 +185,8 @@ export const en = {
   "ctry.search": "Search country name or code (e.g. indo, ID)",
   "ctry.noMatch": "No matching country",
   "pl.newsOldest": "Newest article is from {ago} · nothing from today yet",
+  "wel.globeTitleW": "Friends your age, all around the world",
+  "wel.globeHere": "Near you",
   "person.noBio": "No bio yet",
   "person.chat": "💬 Chat",
   "person.waved": "✓ Waved",

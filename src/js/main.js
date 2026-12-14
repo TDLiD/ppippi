@@ -231,7 +231,7 @@ function bootMember() {
   // v6.0.1: 로그인 직후 한가할 때 지도 라이브러리를 미리 받아 둔다(지도 탭 첫 진입이 즉시 뜨도록). 절약 모드(저사양/데이터 절약)에서는 건너뜀.
   let leafletPrefetched = false;
   store.subscribe(['phase'], () => {
-    if (leafletPrefetched || store.get().phase !== 'ready' || document.documentElement.classList.contains('lite')) return;
+    if (leafletPrefetched || store.get().phase !== 'ready' || document.documentElement.classList.contains('lite') || document.documentElement.classList.contains('slownet')) return;
     leafletPrefetched = true;
     setTimeout(() => { for (const [href, as] of [['assets/vendor/leaflet/leaflet.css', 'style'], ['assets/vendor/leaflet/leaflet.js', 'script']]) { const l = document.createElement('link'); l.rel = 'prefetch'; l.as = as; l.href = href; document.head.append(l); } }, 1500);
   });

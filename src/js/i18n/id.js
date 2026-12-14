@@ -185,6 +185,8 @@ export const id = {
   "ctry.search": "Cari nama negara atau kode (mis. indo, ID)",
   "ctry.noMatch": "Tidak ada negara yang cocok",
   "pl.newsOldest": "Artikel terbaru dari {ago} · belum ada berita hari ini",
+  "wel.globeTitleW": "Teman seusiamu ada di seluruh dunia",
+  "wel.globeHere": "Dekat kamu",
   "person.noBio": "Belum ada bio",
   "person.chat": "💬 Chat",
   "person.waved": "✓ Sudah menyapa",

@@ -185,6 +185,8 @@ export const ko = {
   "ctry.search": "국가 이름이나 코드로 검색 (예: 인도, ID)",
   "ctry.noMatch": "일치하는 국가가 없어요",
   "pl.newsOldest": "가장 최근 기사가 {ago} 것이에요 · 오늘 기사가 아직 없어요",
+  "wel.globeTitleW": "전 세계 곳곳, 내 또래 친구가 있어요",
+  "wel.globeHere": "여기, 내 근처",
   "person.noBio": "아직 소개글이 없어요",
   "person.chat": "💬 채팅",
   "person.waved": "✓ 인사함",

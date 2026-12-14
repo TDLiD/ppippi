@@ -72,6 +72,28 @@ body:has(.page.welcome)::before {
   .welcome .wl .globe-fig { width: min(100%, calc(100vh - 170px - var(--ch))); }
 }
 @media (min-width: 1700px) and (min-height: 800px) { .page.welcome { max-width: 1700px; } }
+/* v6.6.0: PC 배치 B안 — 지구본이 화면 중앙 뒤 배경으로 가장 크게(남는 높이를 꽉 채움), 소개(왼쪽)·로그인(오른쪽)은 반투명 카드로 위에 얹고, 카드 궤도는 맨 아래.
+   ≥1400px 이면서 높이 ≥740px 일 때만(낮은 노트북은 위 3단 + 스크롤 그대로). 모바일·태블릿 배치는 건드리지 않는다. */
+@media (min-width: 1400px) and (min-height: 740px) {
+  body:has(.page.welcome), .page.welcome, .promo { --cw: clamp(130px, 10vw, 180px); --ch: min(calc(var(--cw) * 1.25), 24vh); }
+  .page.welcome { grid-template-columns: minmax(300px, 400px) minmax(0, 1fr) minmax(320px, 380px); grid-template-areas: 'a . p' 'm m m'; grid-template-rows: minmax(0, 1fr) auto; row-gap: 10px; align-items: start; align-content: stretch; }
+  .welcome .wl-b { position: absolute; z-index: 0; left: 0; right: 0; top: 6px; bottom: calc(var(--ch) + 40px); display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .welcome .wl .globe-fig { height: 100%; width: auto; max-width: none; min-width: 0; pointer-events: auto; }
+  .welcome .wl-a { position: relative; z-index: 2; align-self: start; max-height: 100%; overflow: hidden; gap: 10px; padding: 18px 18px 14px; border-radius: 22px; background: rgb(12 9 32 / 62%); border: 1px solid rgb(255 220 150 / 22%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .welcome .wl-a .hero h1 { font-size: clamp(28px, 3vw, 46px); }
+  .page.welcome .panel { position: relative; z-index: 2; align-self: start; max-height: 100%; }
+  .page.welcome .promo { position: relative; z-index: 2; align-self: end; }
+  /* 음악 플레이어는 카드 궤도 위(오른쪽 빈 곳)로 — 카드와 겹치지 않게 */
+  body:has(.page.welcome) .bgm-wrap { bottom: calc(var(--ch) + 24px); width: 300px; }
+  body:has(.page.welcome) .bgm-eq { display: none; }
+}
+/* 높이가 낮은 노트북(740~860px): 소개 카드를 줄여 궤도와 겹치지 않게 */
+@media (min-width: 1400px) and (min-height: 740px) and (max-height: 860px) {
+  .welcome .wl-a .features small { display: none; }
+  .welcome .wl-a .features li { padding: 7px 10px; }
+  .welcome .wl-a .lead { font-size: 13px; line-height: 1.45; }
+  .welcome .wl-a .eras { display: none; }
+}
 @media (max-height: 480px) and (orientation: landscape) { .welcome .promo { display: none; } }
 
 /* ───────── 소개 문구 ───────── */

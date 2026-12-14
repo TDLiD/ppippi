@@ -185,6 +185,8 @@ export const zh = {
   "ctry.search": "按国家名称或代码搜索（例：印度、ID）",
   "ctry.noMatch": "没有匹配的国家",
   "pl.newsOldest": "最新文章发布于{ago}·今天还没有新文章",
+  "wel.globeTitleW": "世界各地，都有同龄的朋友",
+  "wel.globeHere": "你的附近",
   "person.noBio": "暂无简介",
   "person.chat": "💬 聊天",
   "person.waved": "✓ 已打招呼",

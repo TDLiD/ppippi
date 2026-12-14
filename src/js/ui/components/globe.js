@@ -72,7 +72,19 @@ const ringPoint = (a) => {
 };
 
 /** 지구본을 container 에 그린다. 반환: { destroy } */
-export function createGlobe(container) {
+// 세계 순회 모드 타임라인(초): 첫 바퀴는 7초 회전 후 첫 지점 도착, 이후 지점마다 2.2초 이동 + 2.4초 머무름
+const W_INTRO0 = 6.4, W_INTRO = 3.4, W_STEP = 4.6, W_TRAVEL = 2.2, W_HOLD = 3.2;
+const wrapLon = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
+const lerpLon = (a, b, u) => a + wrapLon(b - a) * u;
+
+/** 지구본을 container 에 그린다. opts.mode='world' + opts.stops 이면 한국 확대 없이 여러 도시를 차례로 돈다. 반환: { destroy } */
+export function createGlobe(container, opts = {}) {
+  const stops = Array.isArray(opts.stops) && opts.stops.length ? opts.stops : null;
+  // 연출 종류: 'korea'(한반도 확대) · 'zoom'(opts.zoom 의 지역 확대 — 해안선·핀을 호출자가 준다) · 'tour'(확대 없이 도시 순회, 해안선 데이터를 못 받았을 때의 대체)
+  const zm = opts.zoom && opts.zoom.region ? opts.zoom : null;
+  const koreaMode = !(opts.mode === 'world' && stops && !zm); // 확대 연출을 쓰는가(한국 또는 지역)
+  const isKr = koreaMode && !zm;
+  const ZL = isKr ? KR_LAT : zm ? zm.lat : KR_LAT, ZO = isKr ? KR_LON : zm ? zm.lon : KR_LON; // 확대 후 화면 중심
   const canvas = document.createElement('canvas');
   canvas.className = 'globe-canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -81,17 +93,19 @@ export function createGlobe(container) {
   if (!ctx) return { destroy() { canvas.remove(); } };
 
   const land = landPoints();
-  const kr = koreaData();
-  const seoul = vec(37.566, 126.978);
+  const kr = isKr ? koreaData() : zm ? { rings: zm.region.rings.map((r) => r.map(([x, y]) => vec(y, x))), dots: zm.region.dots.map(([x, y, q]) => { const v = vec(y, x); return [v[0], v[1], v[2], y, q]; }) } : null;
+  const sigLL = isKr ? [37.566, 126.978] : zm ? zm.signal : [37.566, 126.978];
+  const seoul = vec(sigLL[0], sigLL[1]); // 지구본 시기에 먼저 깜빡이는 점(한국은 서울, 지역은 내 위치)
+  const PL = isKr ? PINS : zm ? zm.pins : PINS;
   const ring = Array.from({ length: 121 }, (_, i) => ringPoint((i / 120) * 6.2832));
-  const order = PINS.map((p, i) => ({ i, d: Math.hypot(p[0] - 37.566, (p[1] - 126.978) * 0.81) })).sort((a, b) => a.d - b.d).map((o) => o.i); // 서울에서 바깥으로
+  const order = PL.map((p, i) => ({ i, d: Math.hypot(p[0] - sigLL[0], (p[1] - sigLL[1]) * 0.81) })).sort((a, b) => a.d - b.d).map((o) => o.i); // 서울에서 바깥으로
   const rank = []; order.forEach((pi, r) => { rank[pi] = r; });
-  const pins = PINS.map(([la, lo, major, ko, en, dx], i) => ({ v: vec(la, lo), major: !!major, ko, en, dx: dx || 0, t0: T.PIN0 + rank[i] * 0.062, i }));
+  const pins = PL.map(([la, lo, major, ko, en, dx], i) => ({ v: vec(la, lo), major: !!major, ko, en, dx: dx || 0, t0: T.PIN0 + rank[i] * (isKr ? 0.062 : 0.32), i }));
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const stars = Array.from({ length: 110 }, () => ({ x: rnd(), y: rnd(), r: 0.35 + rnd() * 1.2, p: rnd() * 6.28, s: 0.8 + rnd() * 2 }));
 
   let W = 0, H = 0, dpr = 1, R = 0, cx = 0, cy = 0, ZMAX = 30;
-  let theta = KR_LON * D2R, tilt = 14 * D2R, off = 0;
+  let theta = ZO * D2R, tilt = 14 * D2R, off = 0;
   let velocity = 0, dragging = false, lastX = 0, lastMove = 0;
   let raf = 0, running = false, visible = true, t0 = performance.now(), last = t0;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('lite');
@@ -104,7 +118,7 @@ export function createGlobe(container) {
     W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     R = Math.min(W * 0.33, H * 0.35); cx = W / 2; cy = H * 0.47;
-    const wRad = 5.6 * Math.cos(KR_LAT * D2R) * D2R, hRad = 5.7 * D2R * Math.cos(PITCH);
+    const wRad = 5.6 * Math.cos(ZL * D2R) * D2R, hRad = 5.7 * D2R * Math.cos(PITCH);
     ZMAX = Math.min((W * 0.84) / wRad, (H * 0.66) / hRad) / R;
     draw(performance.now());
   };
@@ -125,6 +139,86 @@ export function createGlobe(container) {
     ctx.stroke();
   };
 
+  // ── 세계 순회 모드 ──
+  const WN = stops ? stops.length : 0;
+  const wBody = (WN - 1) * W_STEP + W_HOLD;
+  const wTilt = (lat) => Math.max(-48, Math.min(52, lat * 0.85 + 3));
+  /** 시각 → 카메라(경도·기울기), 각 지점 도착 시각(arr), 이번 바퀴 경과 시간(tq) */
+  function worldState(time) {
+    const c0 = W_INTRO0 + wBody, c1 = W_INTRO + wBody;
+    const first = time < c0;
+    const tq = reduce ? 1e6 : first ? time : (time - c0) % c1;
+    const intro = first ? W_INTRO0 : W_INTRO;
+    const arr = stops.map((_, j) => intro + j * W_STEP); // j번째 지점 도착 시각(이동은 도착 전 W_TRAVEL 초 동안)
+    let lon, lat;
+    const last = stops[WN - 1], f0 = stops[0];
+    if (reduce) { lon = f0.lon; lat = f0.lat; }
+    else if (tq < intro) {
+      const u = clamp01(tq / intro);
+      if (first) { const e = 1 - (1 - u) * (1 - u); lon = f0.lon + 360 * (1 - e); lat = 14 + (f0.lat - 14) * smooth(clamp01(u * 1.15)); }
+      else { const e = smooth(u); lon = lerpLon(last.lon, f0.lon, e); lat = last.lat + (f0.lat - last.lat) * e; }
+    } else {
+      let j = 0; while (j + 1 < WN && tq >= arr[j + 1] - W_TRAVEL) j++;
+      const a = stops[j], b = stops[Math.min(WN - 1, j + 1)];
+      const u = j + 1 < WN ? clamp01((tq - (arr[j + 1] - W_TRAVEL)) / W_TRAVEL) : 0, e = smooth(u);
+      lon = lerpLon(a.lon, b.lon, e); lat = a.lat + (b.lat - a.lat) * e;
+    }
+    return { lon: wrapLon(lon), tilt: wTilt(lat), arr, tq };
+  }
+  /** 도시 위에 꽂히는 핀(낙하→통통→파문→이름표). 구면 위의 점이라 radial 로 솟는다 */
+  function worldPins(ws, time, u) {
+    const ko = getLang() === 'ko';
+    stops.forEach((st, j) => {
+      const lt = reduce ? 5 : ws.tq - ws.arr[j];
+      if (lt < 0) return;
+      const v = vec(st.lat, st.lon), p = rot(v);
+      if (p[2] < 0.06) return;
+      const face = clamp01((p[2] - 0.06) / 0.2), main = j === 0;
+      const sz = main ? 1.25 : 1;
+      let drop = 0;
+      if (lt < 0.42) drop = 110 * (1 - (lt / 0.42) * (lt / 0.42));
+      else if (lt < 0.72) drop = 12 * Math.sin(Math.PI * ((lt - 0.42) / 0.3)) * (1 - (lt - 0.42) / 0.3);
+      const [bx, by] = scr(p), tipP = scr(rot(v, 1.085));
+      const stem = Math.max(u * 2.2, Math.hypot(tipP[0] - bx, tipP[1] - by)) * sz;
+      const hr = u * 0.95 * sz, tx = bx + (tipP[0] - bx) * 0.4, ty = by - stem * 0.9 - drop, a = face * clamp01(lt / 0.12);
+      const blink = 0.5 + 0.5 * Math.sin(time * 3.2 + j * 2.1);
+      ctx.globalAlpha = a;
+      // 구면 위 파문
+      const land = lt - 0.42;
+      if (land > 0) {
+        const ph = land < 1.6 ? land / 1.6 : ((time * 0.4 + j * 0.31) % 1);
+        const rho = (1.2 + 7.5 * ph) * (main ? 1.2 : 0.9);
+        ctx.lineWidth = 1.6; ctx.strokeStyle = `rgba(255,130,175,${(1 - ph) * (land < 1.6 ? 0.9 : 0.4)})`; ctx.beginPath(); let pen = false;
+        for (let k = 0; k <= 40; k++) {
+          const ang = (k / 40) * 6.2832, q = rot(vec(Math.max(-89, Math.min(89, st.lat + rho * Math.cos(ang))), st.lon + (rho * Math.sin(ang)) / Math.max(0.2, Math.cos(st.lat * D2R))));
+          if (q[2] < 0.02) { pen = false; continue; }
+          const [x, y] = scr(q); if (pen) ctx.lineTo(x, y); else { ctx.moveTo(x, y); pen = true; }
+        }
+        ctx.stroke();
+      }
+      ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.4, u * 0.2 * sz); ctx.strokeStyle = 'rgba(255,240,215,0.92)';
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty + hr * 0.6); ctx.stroke();
+      const haloR = hr * (1.6 + 0.9 * blink);
+      let gg = ctx.createRadialGradient(tx, ty, hr * 0.3, tx, ty, haloR);
+      gg.addColorStop(0, `rgba(255,90,140,${0.28 + 0.4 * blink})`); gg.addColorStop(1, 'rgba(255,90,140,0)');
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(tx, ty, haloR, 0, 6.2832); ctx.fill();
+      gg = ctx.createRadialGradient(tx - hr * 0.35, ty - hr * 0.4, hr * 0.1, tx, ty, hr);
+      gg.addColorStop(0, '#fff0f4'); gg.addColorStop(0.4, blink > 0.45 ? '#ff6a9a' : '#ff3d7f'); gg.addColorStop(1, '#a3103f');
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(tx, ty, hr, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(tx - hr * 0.32, ty - hr * 0.36, hr * 0.22, 0, 6.2832); ctx.fill();
+      const label = st.here ? opts.hereLabel : ko ? st.ko : st.en;
+      if (label && land > 0.25 && (main || ws.tq - ws.arr[j] < W_STEP + 0.5)) {
+        const fs = Math.max(10, u * 1.5); ctx.font = `800 ${fs}px system-ui, sans-serif`;
+        const w = ctx.measureText(label).width + fs * 1.0, h2 = fs * 1.5, lx = tx - w / 2, ly = ty - hr - h2 - 4;
+        ctx.globalAlpha = a * clamp01((land - 0.25) / 0.3);
+        ctx.fillStyle = 'rgba(14,10,38,0.84)'; ctx.strokeStyle = 'rgba(255,214,140,0.9)'; ctx.lineWidth = 1;
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx, ly, w, h2, h2 / 2); else ctx.rect(lx, ly, w, h2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffe3a8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, lx + w / 2, ly + h2 / 2 + 0.5);
+      }
+      ctx.globalAlpha = 1;
+    });
+  }
+
   function draw(now) {
     const time = (now - t0) / 1000;
     const tq = reduce ? T.PIN0 + 6 : time % T.LOOP;
@@ -132,16 +226,19 @@ export function createGlobe(container) {
     const rotU = clamp01(tq / T.ROT), rotE = 1 - (1 - rotU) * (1 - rotU);
     const zIn = ease3(clamp01((tq - T.ZS) / (T.ZE - T.ZS)));
     const zOut = ease3(clamp01((tq - T.OUT) / T.ZOUT));
-    const zp = reduce ? 1 : zIn * (1 - zOut);
-    theta = KR_LON * D2R + (reduce ? 0 : 6.2832 * (1 - rotE)) + off;
-    tilt = (14 + (KR_LAT - 14 - PITCH / D2R) * smooth(clamp01(tq / T.ROT * 1.15))) * D2R;
-    if (zOut > 0 || reduce) tilt = (KR_LAT - PITCH / D2R) * D2R;
+    const zp = !koreaMode ? 0 : reduce ? 1 : zIn * (1 - zOut);
+    const ws = koreaMode ? null : worldState(time);
+    if (koreaMode) {
+      theta = ZO * D2R + (reduce ? 0 : 6.2832 * (1 - rotE)) + off;
+      tilt = (14 + (ZL - 14 - PITCH / D2R) * smooth(clamp01(tq / T.ROT * 1.15))) * D2R;
+      if (zOut > 0 || reduce) tilt = (ZL - PITCH / D2R) * D2R;
+    } else { theta = ws.lon * D2R + off; tilt = ws.tilt * D2R; }
     c = Math.cos(theta); s = Math.sin(theta); ct = Math.cos(tilt); st = Math.sin(tilt);
-    const kc = rot(vec(KR_LAT, KR_LON));
+    const kc = koreaMode ? rot(vec(ZL, ZO)) : [0, 0, -1];
     const zoom = Math.exp(Math.log(ZMAX) * zp);
     Rz = R * zoom;
     { const kx = cx + R * kc[0] * (1 - zp), ky = cy + (H * 0.52 - cy) * zp - R * kc[1] * (1 - zp); ccx = kx - Rz * kc[0]; ccy = ky + Rz * kc[1]; } // 한반도가 화면 중앙(약간 아래)으로 이동
-    const mapA = smooth(clamp01((zp - 0.2) / 0.5));         // 지도 요소의 나타남(0~1)
+    const mapA = isKr ? smooth(clamp01((zp - 0.2) / 0.5)) : smooth(clamp01((zp - 0.4) / 0.5)); // 지역 확대는 잘린 가장자리가 안 보이도록 더 늦게 나타난다         // 지도 요소의 나타남(0~1)
     const globeA = 1 - smooth(clamp01(zp / 0.7));           // 지구본 요소의 사라짐(1~0)
     const u = Math.max(5, Math.min(W, H) * 0.0125);         // 핀 크기 단위(px)
 
@@ -198,8 +295,9 @@ export function createGlobe(container) {
       for (let lo = -180; lo < 180; lo += 30) line((q) => vec(-90 + 180 * q, lo), 48, 0.13 * globeA);
     }
     if (mapA > 0.02) {
-      for (let la = 32; la <= 40; la += 1) line((q) => vec(la, 123 + 9 * q), 16, 0.12 * mapA);
-      for (let lo = 123; lo <= 132; lo += 1) line((q) => vec(32 + 8 * q, lo), 16, 0.12 * mapA);
+      const gl0 = Math.floor(ZL - 3.8), go0 = Math.floor(ZO - 4.9);
+      for (let la = gl0; la <= gl0 + 8; la += 1) line((q) => vec(la, go0 + 9 * q), 16, 0.12 * mapA);
+      for (let lo = go0; lo <= go0 + 9; lo += 1) line((q) => vec(gl0 + 8 * q, lo), 16, 0.12 * mapA);
     }
 
     // 세계 육지 점(확대되면서 사라짐)
@@ -216,7 +314,7 @@ export function createGlobe(container) {
     }
 
     // ───────── 대한민국 ─────────
-    if (kc[2] > 0.05) {
+    if (koreaMode && kc[2] > 0.05) {
       const facing = clamp01((kc[2] - 0.05) / 0.25);
       const hv = (0.0042 * smooth(clamp01(zp / 0.9))) ;           // 솟아오르는 높이(반지름 비율)
       const pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
@@ -248,10 +346,10 @@ export function createGlobe(container) {
         }
       }
       // 윗면: 반투명 금빛 + 점 채움(남→북으로 차오름) + 해안선 발광
-      const reveal = reduce ? 99 : 32.9 + 6.0 * smooth(clamp01((tq - (T.ZE - 0.9)) / 2.0));
+      const reveal = reduce ? 99 : ZL - 2.9 + 6.0 * smooth(clamp01((tq - (T.ZE - 0.9)) / 2.0));
       for (let k = 0; k < kr.rings.length; k++) {
         topPath(kr.rings[k], lift);
-        const fa = (0.2 + 0.2 * pulse * (1 - mapA)) + 0.42 * mapA;
+        const fa = (isKr ? 0.2 + 0.2 * pulse * (1 - mapA) : 0) + 0.42 * mapA;
         ctx.fillStyle = `rgba(${210 + 30 * pulse | 0},${140 + 30 * pulse | 0},${70},${fa * facing})`; ctx.fill();
       }
       if (mapA > 0.05) {
@@ -268,15 +366,16 @@ export function createGlobe(container) {
       }
       for (const rv of kr.rings) {
         topPath(rv, lift); ctx.lineJoin = 'round';
-        ctx.lineWidth = 5; ctx.strokeStyle = `rgba(255,150,90,${0.16 * (0.4 + mapA)})`; ctx.stroke();
-        ctx.lineWidth = 1.5; ctx.strokeStyle = `rgba(255,236,190,${0.55 + 0.4 * mapA})`; ctx.stroke();
+        const sa = isKr ? 1 : mapA; if (sa < 0.01) continue;
+        ctx.lineWidth = 5; ctx.strokeStyle = `rgba(255,150,90,${0.16 * (0.4 + mapA) * sa})`; ctx.stroke();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = `rgba(255,236,190,${(0.55 + 0.4 * mapA) * sa})`; ctx.stroke();
       }
       ctx.globalAlpha = 1;
     }
 
     // 지구본 시기의 서울 신호(핀이 꽂히기 전)
     const sp = rot(seoul);
-    if (sp[2] > 0.05 && globeA > 0.05) {
+    if (koreaMode && sp[2] > 0.05 && globeA > 0.05) {
       const [bx, by] = scr(sp), tip = scr(rot(seoul, 1.14)), pl = 0.5 + 0.5 * Math.sin(time * 3.4);
       ctx.globalAlpha = globeA * clamp01((sp[2] - 0.05) / 0.2);
       ctx.strokeStyle = 'rgba(255,240,215,0.85)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tip[0], tip[1]); ctx.stroke();
@@ -289,7 +388,7 @@ export function createGlobe(container) {
     }
 
     // ───────── 전국 핀 ─────────
-    if (zp > 0.4 && kc[2] > 0.05) {
+    if (koreaMode && zp > 0.4 && kc[2] > 0.05) {
       const showA = clamp01((zp - 0.4) / 0.4), hv = 0.0042 * smooth(clamp01(zp / 0.9));
       const ko = getLang() === 'ko';
       const list = pins.map((p) => ({ p, b: rot(p.v, 1 + hv) })).sort((a, b) => a.b[1] - b.b[1]); // 위(북) → 아래(남): 앞쪽 핀이 위에 그려짐
@@ -340,6 +439,8 @@ export function createGlobe(container) {
       }
     }
 
+    if (!koreaMode && ws) worldPins(ws, time, u);
+
     // 궤도 링의 앞쪽 절반 + 위성(지구본 시기)
     if (globeA > 0.02) {
       ctx.globalAlpha = globeA;
@@ -367,7 +468,7 @@ export function createGlobe(container) {
   const start = () => { if (reduce || running || !visible || document.hidden) return; running = true; last = performance.now(); raf = requestAnimationFrame(frame); };
   const stop = () => { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; };
 
-  const zoomedNow = () => ((performance.now() - t0) / 1000 % T.LOOP) > T.ZS + 1;
+  const zoomedNow = () => koreaMode && ((performance.now() - t0) / 1000 % T.LOOP) > T.ZS + 1;
   const down = (e) => { if (zoomedNow()) return; dragging = true; lastX = e.clientX; velocity = 0; canvas.setPointerCapture?.(e.pointerId); canvas.classList.add('grab'); };
   const move = (e) => {
     if (!dragging) return;
@@ -393,6 +494,8 @@ export function createGlobe(container) {
     destroy() { stop(); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', vis); canvas.remove(); },
     /** 테스트/미리보기용: 연출 시각(초)으로 점프 */
     _seek(sec) { t0 = performance.now() - sec * 1000; draw(performance.now()); },
+    /** 테스트용: 모드와 (세계 모드면) 해당 시각의 카메라 경도·꽂힌 핀 수 */
+    _info(sec) { if (koreaMode) return { mode: isKr ? 'korea' : 'zoom', pins: pins.length, center: [ZL, ZO] }; const w = worldState(sec ?? (performance.now() - t0) / 1000); return { mode: 'world', lon: w.lon, shown: w.arr.filter((a) => w.tq >= a).length, first: [stops[0].lat, stops[0].lon] }; },
   };
   container._globe = api; // 테스트용 접근
   return api;

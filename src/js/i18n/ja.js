@@ -185,6 +185,8 @@ export const ja = {
   "ctry.search": "国名またはコードで検索（例: インド、ID）",
   "ctry.noMatch": "一致する国がありません",
   "pl.newsOldest": "最新の記事は{ago}のものです・今日の記事はまだありません",
+  "wel.globeTitleW": "世界のあちこちに、同世代の友だちがいます",
+  "wel.globeHere": "あなたの近く",
   "person.noBio": "紹介文はまだありません",
   "person.chat": "💬 チャット",
   "person.waved": "✓ あいさつ済み",

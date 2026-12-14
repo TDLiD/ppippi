@@ -36,6 +36,10 @@ export function guessCountry(tz, langs = []) {
   }
   return '';
 }
+/** 시간대만으로 추정한 국가(브라우저 언어 지역은 부정확해 쓰지 않음) 또는 '' */
+export function detectCountryByTz() {
+  try { return guessCountry(Intl.DateTimeFormat().resolvedOptions().timeZone || '', []); } catch { return ''; }
+}
 export function detectCountry() {
   let tz = '';
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* ignore */ }
