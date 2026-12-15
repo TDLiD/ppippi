@@ -1,0 +1,28 @@
+# 관리자 대시보드 집계(Auth 포함: DAU/WAU/MAU·게스트·가입 추이)를 1시간마다 stats/summary 에 저장한다. Blaze(유료) 없이 동작.
+# 이 파일을 .github/workflows/snapshot-stats.yml 로 복사해 사용한다(refresh-news 와 같은 Secrets 2개를 그대로 씀).
+name: snapshot-stats
+on:
+  schedule: [{ cron: '17 * * * *' }]
+  workflow_dispatch: {}
+permissions: { contents: read }
+concurrency: { group: snapshot-stats, cancel-in-progress: false }
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: 의존성 설치
+        working-directory: functions
+        run: npm install --no-audit --no-fund
+      - name: 집계 스냅샷
+        working-directory: functions
+        env:
+          FIREBASE_DATABASE_URL: ${{ secrets.FIREBASE_DATABASE_URL }}
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          umask 077
+          printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npm run snapshot-stats
+          rm -f "$RUNNER_TEMP/sa.json"
