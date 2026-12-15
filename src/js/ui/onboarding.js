@@ -6,6 +6,7 @@ import { actions } from '../core/actions.js';
 import { t } from '../i18n/index.js';
 import { load, save } from '../utils/storage.js';
 import { isNewAccount } from '../services/newaccount.js';
+import { PRESETS } from '../config/constants.js';
 
 /** 순수: 보여 줄지 판단 */
 export function shouldOnboard({ phase, user, profile }, seen = {}, now = Date.now()) {
@@ -33,6 +34,12 @@ function open() {
   const close = (href) => { root?.remove(); root = null; if (href) location.hash = href; };
   const STEPS = [
     () => ({ ico: '📍', title: t('ob.1.t'), sub: t('ob.1.d'), pts: [t('ob.1.a'), t('ob.1.b'), t('ob.1.c')],
+      // v6.10.0: 권한을 묻기 전에 '무엇을 만날 수 있는지'부터 보여 주고, 권한 없이 동네만 골라 미리 볼 수도 있게 한다
+      extra: [
+        h('p', { class: 'ob-peek', id: 'ob-peek', text: (store.get().countryUsers?.length || 0) > 0 ? t('ob.1.peek', { n: store.get().countryUsers.length }) : t('ob.1.peekNone') }),
+        h('p', { class: 'muted small', text: t('ob.1.pick') }),
+        h('div', { class: 'ob-hoods', role: 'group', 'aria-label': t('ob.1.pick') }, PRESETS.slice(0, 8).map((pr) => h('button', { class: 'chip', type: 'button', dataset: { hood: pr.id }, text: pr.name, onclick: () => { actions.useManualLocation(pr.id); go(1); } }))),
+      ],
       btns: [['primary', t('ob.1.use'), 'ob-loc', () => { actions.locate(); go(1); }], ['soft', t('ob.1.ghost'), 'ob-ghost', async () => { await actions.setGhost(true, 3600000); go(1); }]] }),
     () => ({ ico: '🧩', title: t('ob.2.t'), sub: t('ob.2.d'), pts: [t('ob.2.a'), t('ob.2.b')],
       btns: [['primary', t('ob.2.go'), 'ob-quiz', () => close('#/profile?quiz=1')], ['soft', t('ob.next'), 'ob-next', () => go(2)]] }),
@@ -48,6 +55,7 @@ function open() {
       h('h2', { class: 'ob-title', text: s.title }),
       h('p', { class: 'ob-sub', text: s.sub }),
       h('ul', { class: 'ob-pts' }, s.pts.map((x) => h('li', { text: x }))),
+      ...(s.extra || []),
       h('div', { class: 'ob-btns' }, s.btns.map(([k, label, act, run]) => h('button', { class: `btn btn-${k} btn-block`, type: 'button', dataset: { act }, text: label, onclick: run }))));
     body.querySelector('button')?.focus();
   }

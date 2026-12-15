@@ -20,6 +20,8 @@ import { parseM } from '../../services/plan.js';
 import { INTEREST_BY_ID } from '../../config/constants.js';
 import { interestLabel } from '../../i18n/index.js';
 import { emoPanel, parseSticker, stickerEl } from '../emoticons.js';
+import { parsePager, encodePager, pagerAlert } from '../../services/pager.js';
+import { pagerBubble, openPagerSheet } from '../components/pager-sheet.js';
 import { translateNative, webTranslateUrl, nativeSupported } from '../../services/translate.js';
 
 const LOCALES = { ko: 'ko-KR', en: 'en-US', id: 'id-ID', ja: 'ja-JP', zh: 'zh-CN' };
@@ -33,6 +35,8 @@ function dayLabel(ts) {
 
 /** 일반 말풍선 — 스티커 토큰이면 그림으로 */
 function bubbleOf(text, { mask = false } = {}) {
+  const pg = parsePager(text);
+  if (pg) return pagerBubble(pg); // v6.10.0 삐삐 메시지
   const i = parseSticker(text);
   if (i >= 0) return h('div', { class: 'bubble sticker-bubble', dataset: { kind: 'sticker' } }, stickerEl(i));
   // v5.5.0: 받은 메시지의 비속어는 별표로 가리고, 별표를 누르면 원문을 보여 준다(다시 누르면 가림). 설정에서 끌 수 있다.
@@ -118,13 +122,15 @@ export function mount(root, { id }) {
     onText: insertText,
     onSticker: async (token) => { if (actions.guestGate('chat')) return; await deliver(token); }, // 스티커는 바로 전송, 패널은 열어 둔 채(연속 전송)
   });
-  const form = h('form', { class: 'composer' }, meetBtn, emoBtn, input, send);
+  const pagerBtn = h('button', { class: 'icon-btn pager-btn', type: 'button', id: 'pager-btn', 'aria-label': t('pager.btn'), title: t('pager.btn'), dataset: { act: 'pager' }, text: '📟' });
+  const form = h('form', { class: 'composer' }, meetBtn, emoBtn, pagerBtn, input, send);
   const toBottomSoon = () => requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
   function setPanel(on) {
     if (panel.hidden === !on) return;
     panel.hidden = !on; emoBtn.setAttribute('aria-expanded', String(on)); form.classList.toggle('emo-on', on); form.closest('.chat')?.classList.toggle('emo-open', on);
     if (on) { if (document.activeElement === input) input.blur(); setTimeout(toBottomSoon, 60); setTimeout(toBottomSoon, 300); } // 키보드 닫기 + 최신 대화가 보이게
   }
+  pagerBtn.addEventListener('click', () => { if (actions.guestGate('chat')) return; openPagerSheet({ onSend: (d) => { save('ach.pager', true); deliver(encodePager(d)); } }); });
   emoBtn.addEventListener('pointerdown', (e) => e.preventDefault()); // 버튼을 눌러도 입력창 포커스(키보드)가 흔들리지 않게
   emoBtn.addEventListener('click', () => { if (panel.hidden) setPanel(true); else { setPanel(false); input.focus(); } });
   input.addEventListener('focus', () => setPanel(false));
@@ -143,7 +149,7 @@ export function mount(root, { id }) {
     return [...out, ...[1, 2, 3, 4].map((n) => t(`ice.${n}`))].slice(0, 4);
   };
   const ice = h('div', { class: 'icebreakers', 'aria-label': t('ice.title') });
-  const paintIce = () => ice.replaceChildren(...iceTexts().map((x) => h('button', { type: 'button', text: x, onclick: () => { input.value = x; input.focus(); } })));
+  const paintIce = () => ice.replaceChildren(...iceTexts().map((x) => h('button', { type: 'button', text: x, onclick: () => { input.value = x; input.focus(); } })), h('button', { type: 'button', class: 'ice-pager', text: `📟 ${t('pager.btn')}`, onclick: () => pagerBtn.click() })); // v6.10.0: 첫 인사로 삐삐도
   paintIce();
   // v5.7.0 안전 배너: 1:1 대화에서 돈·개인정보 요구 주의를 한 번 안내(닫으면 이 대화에서는 다시 안 보임)
   const seenKey = `ppippi.chatSafe.${id}`;
@@ -212,7 +218,7 @@ export function mount(root, { id }) {
   });
   const unsubMsgs = actions.subscribeMessages(
     id,
-    (m) => { if (seen.has(m.id)) return; seen.add(m.id); queue.push(m); flush(); },
+    (m) => { if (seen.has(m.id)) return; seen.add(m.id); if (m.u !== meUid && parsePager(m.x) && Date.now() - (Number(m.t) || 0) < 20000) pagerAlert(); queue.push(m); flush(); }, // v6.10.0: 방금 온 삐삐는 진동·소리
     () => { notice.textContent = t('chat.cannotOpen'); send.disabled = true; },
   );
 

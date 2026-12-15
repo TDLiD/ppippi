@@ -12,6 +12,7 @@ import { avatarEl } from '../avatar.js';
 import { createDailyPicks } from '../components/daily-picks.js';
 import { createPlaceInfo } from '../components/place-info.js';
 import { buildTodo } from '../../services/todo.js';
+import { boltPick, boltWhen } from '../../services/bolt.js';
 import { maskText, maskEnabled } from '../../services/profanity.js';
 import { parseM } from '../../services/plan.js';
 
@@ -59,6 +60,7 @@ export function mount(root) {
   root.append(page);
   let dead = false;
   let eventsInfo = null; // { n, next } | 'err' | null
+  let boltList = null; // v6.10.0 오늘의 번개: 앞으로 3시간 이내 시작하는 모임(null = 아직 못 읽음)
 
   // ───────── 히어로: 인사 + 상태 칩 + 3D 레이더 ─────────
   const greet = h('h1', { class: 'dh-title' });
@@ -78,6 +80,9 @@ export function mount(root) {
   // ───────── 지금 할 일 (v5.3.0): 통계보다 먼저 '다음 행동'을 보여 준다 ─────────
   const todoList = h('div', { class: 'dtd-list' });
   const todoCard = h('section', { class: 'panel dash-todo', id: 'dash-todo', 'aria-label': t('todo.title') }, h('h2', { text: `🎯 ${t('todo.title')}` }), todoList);
+  // v6.10.0 ⚡ 오늘의 번개: 막연한 채팅보다 '지금 곧 열리는 짧은 모임'으로 실제 만남을 돕는다
+  const boltBody = h('div', { class: 'dtd-list' });
+  const boltCard = h('section', { class: 'panel dash-bolt', id: 'dash-bolt', 'aria-label': t('bolt.title'), hidden: true }, h('h2', { text: `⚡ ${t('bolt.title')}` }), h('p', { class: 'muted small', text: t('bolt.sub') }), boltBody);
 
   // ───────── KPI 타일 ─────────
   const TILES = [
@@ -125,7 +130,7 @@ export function mount(root) {
     ghostBtn,
     qa('🗺️', t('dash.qMap'), () => { location.hash = '#/map'; }, 'dq-map'));
 
-  page.append(hero, todoCard, tiles, quick, h('div', { class: 'dash-grid' }, picksBox), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard), place.el); // v5.3.1: 날씨·뉴스 카드는 맨 아래
+  page.append(hero, todoCard, boltCard, tiles, quick, h('div', { class: 'dash-grid' }, picksBox), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard), place.el); // v5.3.1: 날씨·뉴스 카드는 맨 아래
 
   // ───────── 렌더 ─────────
   const sigs = {};
@@ -200,6 +205,22 @@ export function mount(root) {
     for (const x of TILES) tileEls[x.k].el.classList.toggle('last-odd', shown.length % 2 === 1 && shown.at(-1)?.k === x.k);
   }
 
+  function paintBolt(s) {
+    boltCard.hidden = boltList === null;
+    if (boltList === null) return;
+    const now = Date.now(); const near = boltPick(boltList, s.me, now);
+    once('bolt', `${near.map((x) => `${x.id}:${x.at}:${x.m}`).join(',')}|${Math.floor(now / 60000)}|${getSig()}`, () => {
+      if (!near.length) { boltBody.replaceChildren(h('a', { class: 'dtd-row', href: '#/events', dataset: { bolt: 'none' } }, h('span', { class: 'dtd-ico', 'aria-hidden': 'true', text: '➕' }), h('span', { class: 'dtd-t', text: t('bolt.none') }), h('span', { class: 'dtd-go', 'aria-hidden': 'true', text: '›' }))); return; }
+      boltBody.replaceChildren(...near.map((e) => {
+        const w = boltWhen(e.at, now);
+        const sub = [e.p, e.dist != null ? formatDistance(e.dist) : '', t('bolt.seats', { n: e.going, m: e.cap })].filter(Boolean).join(' · ');
+        return h('a', { class: 'dtd-row', href: '#/events', dataset: { bolt: e.id } }, h('span', { class: 'dtd-ico', 'aria-hidden': 'true', text: '⚡' }),
+          h('span', { class: 'dtd-t' }, h('strong', { text: `${w.now ? t('bolt.now') : t(w.h ? 'bolt.inHour' : 'bolt.inMin', { n: w.h || w.m })} · ${String(e.t || '').slice(0, 24)}` }), h('small', { class: 'muted', text: sub })),
+          h('span', { class: 'dtd-go', 'aria-hidden': 'true', text: '›' }));
+      }));
+    });
+  }
+
   function paintTodo(s) {
     const ev = eventsInfo && eventsInfo !== 'err' ? eventsInfo : null;
     const items = buildTodo({ located: Boolean(s.me && s.locStatus === 'ok'), waves: s.waves.length, reqs: s.friendRequests.length, eventsN: ev ? ev.n : null, hasPlan: parseM(s.profile?.m).goals.length > 0, trusted: s.safety?.trusted?.length || 0, friends: s.friends.length });
@@ -259,7 +280,7 @@ export function mount(root) {
 
   const paint = rafOnce(() => {
     if (dead) return;
-    const s = store.get(); paintHero(s); paintTodo(s); paintTiles(s); paintActivity(s); paintSafety(s); paintProfile(s); paintQuick(s); place.update(s);
+    const s = store.get(); paintHero(s); paintTodo(s); paintBolt(s); paintTiles(s); paintActivity(s); paintSafety(s); paintProfile(s); paintQuick(s); place.update(s);
   });
 
   async function loadEvents() {
@@ -268,8 +289,9 @@ export function mount(root) {
       const now = Date.now();
       const list = (r.list || []).filter((e) => e.at >= now - 3600000);
       const next = list.find((e) => e.at >= now);
+      boltList = r.list || [];
       eventsInfo = { n: list.length, next: next ? `${formatClock(next.at)} ${String(next.t || '').slice(0, 14)}`.trim() : '' };
-    } catch { eventsInfo = 'err'; }
+    } catch { eventsInfo = 'err'; boltList = null; }
     paint();
   }
 

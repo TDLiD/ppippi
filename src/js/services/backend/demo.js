@@ -97,11 +97,11 @@ export function createDemoBackend({ count = 24 } = {}) {
   function seedEvents(lat, lng) {
     if (evSeeded) return; evSeeded = true; const now = Date.now();
     const rows = [
-      ['한강 아침 산책', '여의도 한강공원 입구', 20, 'f07', '영희', 'hike', 6], ['동네 바둑·장기 한판', '단지 앞 경로당 옆 카페', 26, 'm05', '철수', 'game', 4], ['트로트 같이 부르기', '문화센터 2층', 50, 'f12', '순자', 'music', 8],
+      ['한강 아침 산책', '여의도 한강공원 입구', 20, 'f07', '영희', 'hike', 6], ['동네 바둑·장기 한판', '단지 앞 경로당 옆 카페', 26, 'm05', '철수', 'game', 4], ['저녁 전 카페 번개', '단지 앞 카페', 0.75, 'f09', '미영', 'cafe', 4], ['트로트 같이 부르기', '문화센터 2층', 50, 'f12', '순자', 'music', 8],
     ];
     rows.forEach(([t, p, hrs, he, hn, i, cap], k) => {
       const id = `evseed${k + 1}`;
-      evs.set(id, { id, h: `demo-evh${k + 1}`, hn, he, t, p, at: now + hrs * 3600000, cap, g: encode(lat + (k - 1) * 0.004, lng + k * 0.003, GEO.STORE_PRECISION), i, d: '편하게 오세요. 처음 오시는 분도 환영해요.', m: k === 2 ? cap - 1 : k, c: now, gid: `g-${id}`, seed: true, pv: k !== 1 });
+      evs.set(id, { id, h: `demo-evh${k + 1}`, hn, he, t, p, at: now + hrs * 3600000, cap, g: encode(lat + (k - 1) * 0.004, lng + k * 0.003, GEO.STORE_PRECISION), i, d: '편하게 오세요. 처음 오시는 분도 환영해요.', m: k === 2 ? 1 : k, c: now, gid: `g-${id}`, seed: true, pv: k !== 1 });
       evJoins.set(id, new Map());
     });
   }

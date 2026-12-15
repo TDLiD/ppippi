@@ -12,3 +12,10 @@ functions/.env.*
 functions/.secret.local
 *serviceAccount*.json
 *-firebase-adminsdk-*.json
+
+# v6.10.0: DB 내보내기·백업 파일(이메일 등 개인정보 포함)은 절대 올리지 않는다
+backup*/
+backup-*/
+*-backup*.json
+*export*.json
+*.bak

@@ -1,8 +1,8 @@
-# ppippi 📍 — 위치 기반 친구 만들기 (v4.0.0)
+# ppippi 📍 — 위치 기반 친구 만들기
 
 내 근처에서 새 친구를 만나는 웹앱. **GitHub Pages(정적 호스팅) + Firebase(Auth + Realtime Database)** 만으로 동작하며, 빌드 도구 없이 ES 모듈로 구성돼 있습니다.
 
-> 화면 상단(앱 바)에 **항상 버전이 표시**됩니다 (`v4.0.0`). 버전의 단일 출처는 `src/js/config/version.js` 입니다.
+> 화면 상단(앱 바)에 **항상 버전이 표시**됩니다. 버전의 단일 출처는 `src/js/config/version.js` 이며, README 에는 버전 숫자를 적지 않습니다(옛 숫자가 남는 문제 방지). **현재 기능·변경 내역은 [`docs/STATUS.md`](docs/STATUS.md)** 를 보세요.
 
 ## 바로 체험 (Firebase 설정 없이)
 
@@ -74,6 +74,11 @@ ppippi/
 ```
 
 자세한 설계: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · 성능 예산: [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · 벤치마킹 근거: [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · 다음 계획: [`docs/ROADMAP.md`](docs/ROADMAP.md)
+
+## 보안·운영 메모 (꼭 읽기)
+- **Spark(무료) 요금제 전제**: Cloud Functions 는 배포하지 않습니다. 서버 쪽 강제는 `firebase/database.rules.json`(시각·횟수 검증)이 맡습니다. 규칙은 콘솔/CLI 에서 직접 배포합니다(`firebase deploy --only database`).
+- **비밀은 저장소에 두지 않습니다**: API 키·서비스 계정 키·토큰·DB 백업(내보내기) 파일은 커밋 금지. `.gitignore` 에 `backup*`, `*serviceAccount*.json` 등이 들어 있습니다. 실수로 올렸다면 파일 삭제만으로는 부족하고 Git 이력 제거와 키 교체가 필요합니다.
+- 알려진 한계(상세: `docs/LIMITATIONS_AND_ROADMAP_V4.md`): 통화는 STUN 만 사용(TURN 없음), App Check 미적용, 규칙은 공식 에뮬레이터 검증 전.
 
 ## 버전 올리기
 

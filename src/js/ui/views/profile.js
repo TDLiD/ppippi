@@ -9,6 +9,7 @@ import { createProfileForm } from '../components/profile-form.js';
 import { confirmSheet } from '../sheet.js';
 import { t, LANGS, getLang, setLang } from '../../i18n/index.js';
 import { passwordChecks } from '../../utils/validate.js';
+import { buildAchievements, achievementCtx } from '../../services/achievements.js';
 import { load, save } from '../../utils/storage.js';
 import { pageHero } from '../components/page-hero.js';
 import { openQuiz } from '../components/quiz-sheet.js';
@@ -141,6 +142,7 @@ export function mount(root) {
 
   const acct = s.user?.anonymous ? t('prof.guest') : s.user?.name || t('prof.loggedIn');
   const accountRows = buildAccountRows(s);
+  const achievementsPanel = buildAchievementsPanel(s);
 
   root.append(
     h('section', { class: 'page page-profile' },
@@ -184,6 +186,7 @@ export function mount(root) {
         h('h2', { text: `🏅 ${t('trust.title')}` }),
         h('p', { class: 'muted small', text: t('trust.profNote') }),
         h('a', { class: 'btn btn-soft btn-block', id: 'prof-rep', href: '#/reputation', text: t('trust.myRep') })),
+      achievementsPanel,
       h('div', { class: 'panel' },
         h('h2', { text: t('prof.account') }),
         h('p', { class: 'muted', text: `${acct}${s.backendKind === 'demo' ? t('prof.demoMode') : ''}` }),
@@ -265,4 +268,17 @@ function buildAccountRows(s) {
   opener.addEventListener('click', () => { form.hidden = !form.hidden; opener.setAttribute('aria-expanded', String(!form.hidden)); if (!form.hidden) cur.input.focus(); });
   box.append(opener, form);
   return box;
+}
+
+/** v6.10.0 🏆 친구 업적 — 이미 가진 상태로만 계산(서버 변경 없음) */
+function buildAchievementsPanel(s) {
+  const list = buildAchievements(achievementCtx({ friends: s.friends, chats: s.chats, profile: s.profile, user: s.user, goals: parseM(s.profile?.m).goals.length, pager: load('ach.pager', false) }));
+  const n = list.filter((x) => x.done).length;
+  return h('div', { class: 'panel', id: 'ach-panel' },
+    h('h2', { text: `🏆 ${t('ach.title')}` }),
+    h('p', { class: 'muted small', text: `${t('ach.sub')} · ${t('ach.count', { n, m: list.length })}` }),
+    h('div', { class: 'ach-grid' }, list.map((a) => h('div', { class: `ach${a.done ? ' on' : ''}`, dataset: { ach: a.id, done: String(a.done) } },
+      h('span', { class: 'ach-ico', 'aria-hidden': 'true', text: a.ico }),
+      h('span', { class: 'ach-t', text: t(`ach.${a.id}`) }),
+      !a.done && a.prog ? h('small', { class: 'muted', text: `${a.prog[0]}/${a.prog[1]}` }) : null))));
 }
