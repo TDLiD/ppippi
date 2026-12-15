@@ -20,7 +20,7 @@ test('초대 QR 이 만들어진다(GIF data URI)', async () => {
   assert.ok(d.length > 200);
 });
 test('version.js 에서 버전 문자열 읽기', () => {
-  assert.equal(parseVersion("export const VERSION = '6.9.1';"), '6.9.1');
+  assert.equal(parseVersion("export const VERSION = '6.9.3';"), '6.9.3');
   assert.equal(parseVersion(''), '');
   assert.equal(parseVersion('garbage'), '');
 });

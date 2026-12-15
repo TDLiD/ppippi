@@ -81,7 +81,41 @@ export function mount(root) {
       h('figcaption', null, globeTitleEl, h('small', { text: t('wel.globeSub') })));
     // 열 래퍼(.wl): 모바일/태블릿에서는 display: contents 로 사라지고 grid-area 로 배치, PC 에서는 3열(소개 | 지구본 | 로그인)
     // v6.9.0 PC 시안: 왼쪽 아래 삐삐 단말기(장식) · 하단 기능 바 5칸 · 오른쪽 아래 거리 사진 카드. 모바일·태블릿에서는 CSS 로 숨긴다(기존 카드 궤도 갤러리 유지)
-    const pager = h('div', { class: 'pager', 'aria-hidden': 'true' }, h('span', { class: 'pg-lcd', text: '7942-8282' }), h('span', { class: 'pg-lbl', text: t('wel.pagerLbl') }), h('i', { class: 'pg-dot' }));
+    const pager = h('div', { class: 'pager', 'aria-hidden': 'true' }); pager.innerHTML = `<svg viewBox="0 0 360 252" xmlns="http://www.w3.org/2000/svg" focusable="false">
+<defs>
+<linearGradient id="pgBody" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#6b6e75"/><stop offset=".25" stop-color="#43454b"/><stop offset=".7" stop-color="#2a2b30"/><stop offset="1" stop-color="#17181b"/></linearGradient>
+<linearGradient id="pgRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a9da5"/><stop offset=".3" stop-color="#4b4d53"/><stop offset="1" stop-color="#0d0d10"/></linearGradient>
+<linearGradient id="pgBezel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050506"/><stop offset="1" stop-color="#17181b"/></linearGradient>
+<linearGradient id="pgLcd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6f07a"/><stop offset=".55" stop-color="#7fd548"/><stop offset="1" stop-color="#5fb534"/></linearGradient>
+<linearGradient id="pgBtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4c52"/><stop offset=".5" stop-color="#2d2e33"/><stop offset="1" stop-color="#1b1c1f"/></linearGradient>
+<linearGradient id="pgClip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55575d"/><stop offset="1" stop-color="#1b1c1f"/></linearGradient>
+<linearGradient id="pgGlass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
+<clipPath id="pgLcdClip"><rect x="50" y="54" width="260" height="78" rx="7"/></clipPath>
+</defs>
+<path d="M44 20 L210 10 Q222 9 222 20 L222 30 L44 34 Z" fill="url(#pgClip)" stroke="#0b0b0d" stroke-width="1.5"/>
+<rect x="8" y="22" width="344" height="222" rx="36" fill="url(#pgRim)"/>
+<rect x="11" y="24" width="338" height="214" rx="34" fill="url(#pgBody)" stroke="#0b0b0d" stroke-width="1.2"/>
+<path d="M30 40 Q40 27 62 27 L300 27" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" stroke-linecap="round"/>
+<rect x="30" y="40" width="300" height="110" rx="18" fill="url(#pgBezel)" stroke="#000" stroke-width="2"/>
+<rect x="30" y="40" width="300" height="110" rx="18" fill="none" stroke="#fff" stroke-opacity=".08"/>
+<rect x="50" y="54" width="260" height="78" rx="7" fill="url(#pgLcd)"/>
+<g clip-path="url(#pgLcdClip)" class="pg-lcd" font-family="'Courier New',monospace" fill="#173a1a">
+<circle cx="66" cy="68" r="4" fill="none" stroke="#173a1a" stroke-opacity=".55" stroke-width="1.4"/><path d="M80 65 l8 0 l-4 7 z" fill="#173a1a" fill-opacity=".55"/><path d="M96 66 h4 l6 -4 v12 l-6 -4 h-4 z" fill="none" stroke="#173a1a" stroke-opacity=".55" stroke-width="1.2"/>
+<text x="196" y="74" font-size="15" font-weight="700" fill-opacity=".45">88:88</text><path d="M276 63 l9 5 l-9 5 z" fill="#173a1a" fill-opacity=".7"/>
+<text x="180" y="108" text-anchor="middle" font-size="29" font-weight="700" letter-spacing="1.5">7942-8282</text>
+<text x="180" y="124" text-anchor="middle" font-size="11" font-weight="700" fill-opacity=".7" letter-spacing="2">ppippi  ♥</text>
+<path d="M50 54 H210 L130 132 H50 Z" fill="url(#pgGlass)" opacity=".55"/>
+</g>
+<rect x="50" y="54" width="260" height="78" rx="7" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="1.5"/>
+<g stroke="#0a0a0c" stroke-width="1.5">
+<rect x="36" y="162" width="64" height="38" rx="15" fill="url(#pgBtn)"/><rect x="108" y="162" width="64" height="38" rx="15" fill="url(#pgBtn)"/><rect x="188" y="162" width="64" height="38" rx="15" fill="url(#pgBtn)"/><rect x="262" y="162" width="64" height="38" rx="15" fill="url(#pgBtn)"/>
+</g>
+<g stroke="#fff" stroke-opacity=".12" fill="none"><path d="M46 168 H90"/><path d="M118 168 H162"/><path d="M198 168 H242"/><path d="M272 168 H316"/></g>
+<path d="M54 182 L82 173 L82 191 Z" fill="#f2c41b"/><path d="M130 176 L152 181 L130 186 Z" fill="#f2c41b"/><path d="M220 174 L234 192 L206 192 Z" fill="#e5473f"/>
+<circle cx="294" cy="182" r="9" fill="none" stroke="#2fd16a" stroke-width="3"/><path d="M294 171 V181" stroke="#2fd16a" stroke-width="3" stroke-linecap="round"/>
+<path d="M110 214 Q112 206 124 206 H236 Q248 206 250 214 L256 240 H104 Z" fill="url(#pgClip)" stroke="#0b0b0d" stroke-width="1.2"/>
+<path d="M118 211 H242" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/>
+</svg>`;
     const BAR = [['📍', 'grid'], ['💬', 'chat'], ['🎤', 'voice'], ['🎉', 'events'], ['🔒', 'safety']];
     const featBar = h('ul', { class: 'fbar' }, BAR.map(([ic, id]) => h('li', null, h('b', { 'aria-hidden': 'true', text: ic }), h('strong', { text: t(`promo.${id}.t`) }), h('small', { text: t(`promo.${id}.d`) }))));
     const pstreet = h('figure', { class: 'pstreet', 'aria-hidden': 'true' }, photo('assets/img/ppippi-street.webp', 1200, 655, ''), h('figcaption', null, h('strong', { text: t('promo.street.t') }), h('small', { text: t('promo.street.d') })));
