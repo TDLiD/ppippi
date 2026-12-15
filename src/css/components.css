@@ -458,3 +458,7 @@
 .cp-item.sel { font-weight: 700; }
 .cp-empty { padding: 10px 12px; }
 @media (pointer: coarse) { .cp-input { font-size: 16px; } .cp-item { min-height: 44px; display: flex; align-items: center; } }
+
+/* v6.8.0 관리자 테스트 위치 안내 띠 */
+.sim-banner { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; display: flex; gap: 10px; align-items: center; background: #3a2a00; color: #ffd37a; border: 1px solid #b8860b; padding: 6px 8px 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; box-shadow: var(--shadow); max-width: 92vw; }
+.sim-banner button { background: #ffd37a; color: #3a2a00; border: 0; border-radius: 999px; padding: 4px 12px; font-weight: 800; cursor: pointer; }

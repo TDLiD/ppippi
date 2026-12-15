@@ -34,6 +34,7 @@ import { pairId } from '../utils/geo.js';
 import { validId, validEmail, normalizeId, passwordChecks } from '../utils/validate.js';
 import { FRESH_FILTERS, DEFAULT_FILTERS } from '../services/filters.js';
 import { load, save, remove } from '../utils/storage.js';
+import { simInfo, clearSim, SIM_EVENT } from '../services/locsim.js';
 import { toast } from '../ui/toast.js';
 import { noteText, restrictionText, canMessage, activeRes } from '../services/trust.js';
 
@@ -253,7 +254,18 @@ export async function startApp() {
     const s = store.get();
     if (!document.hidden && s.user && s.phase === 'ready' && !s.me && s.locStatus !== 'asking' && s.locStatus !== 'denied' && load('prefs', {}).locOk) { locTries = 0; actions.locate(true); }
   });
+  /** 테스트 위치 안내 띠(관리자 확인용). 켜져 있는 동안 화면 아래쪽에 떠 있고 '해제'로 끈다 */
+  function paintSimBanner() {
+    document.getElementById('sim-banner')?.remove(); const sim = simInfo(); if (!sim) return;
+    const b = document.createElement('div'); b.id = 'sim-banner'; b.className = 'sim-banner'; b.setAttribute('role', 'status');
+    const sp = document.createElement('span'); sp.textContent = t('sim.banner', { n: `${sim.ko} (${sim.cc})` });
+    const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = t('sim.off'); bt.addEventListener('click', () => clearSim());
+    b.append(sp, bt); document.body.append(b);
+  }
+  window.addEventListener(SIM_EVENT, () => { paintSimBanner(); if (!store.get().user) return; if (simInfo()) actions.applyTestLocation(); else actions.clearTestLocation(); });
+  paintSimBanner();
   async function autoLocate() {
+    if (simInfo()) { actions.applyTestLocation(); return; } // 관리자 테스트 위치가 켜져 있으면 실제 위치 대신 사용(게시·공유 안 함)
     if (load('prefs', {}).locOk && store.get().locStatus !== 'ok') store.set({ locStatus: 'asking' }); // 허용한 적 있는 기기: 권한 조회가 끝나기 전에 '내 위치 켜기' 버튼이 번쩍 보이지 않게
     let state = 'prompt';
     try { state = (await navigator.permissions?.query({ name: 'geolocation' }))?.state ?? 'prompt'; } catch { /* 일부 브라우저 미지원 */ }
@@ -376,6 +388,7 @@ export async function startApp() {
     },
 
     async locate(relaxed = false) {
+      if (simInfo()) { actions.applyTestLocation(); toast(t('sim.active', { n: simInfo().ko })); return; } // 테스트 위치 중에는 실제 위치로 덮어쓰지 않는다
       store.set({ locStatus: 'asking' });
       try {
         const p = await getCurrentPosition(relaxed ? { maximumAge: 10 * 60 * 1000, timeout: 20000 } : undefined);
@@ -401,6 +414,14 @@ export async function startApp() {
         store.set({ locStatus: 'unavailable', locError: e.message });
       }
     },
+    /** 관리자 테스트 위치(locsim)를 내 위치로 적용. source 'manual' 이라 서버에 게시되지 않는다 */
+    applyTestLocation() {
+      const sim = simInfo(); if (!sim) return;
+      session?.watcher?.stop();
+      applyPosition({ lat: sim.lat, lng: sim.lng, acc: 0 }, 'manual');
+      store.set({ simLoc: sim.cc });
+    },
+    clearTestLocation() { store.set({ simLoc: '', me: null, locStatus: 'idle' }); if (store.get().user) autoLocate(); },
     useManualLocation(id) {
       const preset = PRESETS.find((x) => x.id === id);
       if (!preset) return;
