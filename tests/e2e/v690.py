@@ -1,4 +1,4 @@
-"""v6.9.8: PC 메인 시안(삐삐 단말기·기능 바·거리 카드) + 입체 지구본 + 위치 기반 나라 최종 핀 (DEMO)."""
+"""v6.9.9: PC 메인 시안(삐삐 단말기·기능 바·거리 카드) + 입체 지구본 + 위치 기반 나라 최종 핀 (DEMO)."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):

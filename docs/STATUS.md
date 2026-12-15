@@ -300,3 +300,11 @@
 - 원인 2(하단 바 라벨): 라벨 span 이 overflow:hidden + flex 축소로 높이 0 → `.tabbar a > span { flex:none }`.
 - 원인 3(iOS Safari 추정, 실기기 미확인): 부모 .ti 와 자식 img 에 filter 가 겹쳐 비활성 아이콘이 사라지는 증상 → filter 는 이미지에만, 비활성은 opacity .8.
 - 아이콘 크기는 `--ti-size` 변수로 화면별 조절(폰 26 / 가로폰 24·20 / 태블릿 36 / PC 32).
+
+
+## 0-43. v6.9.9 — 내 정보 > 계정 패널: 이메일 표시 + 비밀번호 변경
+- 로그인 ID, 가입 이메일(기본 `al**@도메인` 마스킹, [보기] 토글). 게스트는 '이메일 없음' 안내, 소셜(구글) 로그인은 '해당 서비스에서 변경' 안내.
+- 비밀번호 변경(이메일 계정만): 현재 비밀번호로 재인증(`reauthenticateWithCredential`) 후 `updatePassword`. 새 비밀번호는 가입 때와 같은 규칙(7자+대·소문자+특수문자). 오류: 현재 비밀번호 틀림 / 이전과 동일 / 약함 / 최근 로그인 필요.
+- 백엔드 `changePassword(current, next)` 추가(firebase·demo), 앱 액션 `actions.changePassword`. i18n 16키 ×5개 언어.
+- 현재 비밀번호를 잊은 경우는 로그아웃 후 로그인 화면의 '비밀번호 찾기'(이메일 재설정) 안내.
+- 테스트: tests/e2e/v699.py (17항목).

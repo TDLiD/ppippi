@@ -179,6 +179,13 @@ export async function createFirebaseBackend() {
       try { await A.sendPasswordResetEmail(auth, email); } catch (e) { if (e.code !== 'auth/user-not-found') throw e; }
       return { sent: true };
     },
+    /** v6.9.9: 비밀번호 변경 — 현재 비밀번호로 재인증한 뒤 새 비밀번호로 바꾼다(이메일 계정만) */
+    async changePassword(current, next) {
+      const u = auth.currentUser;
+      if (!u || u.isAnonymous || !u.email) throw Object.assign(new Error('auth/no-password-account'), { code: 'auth/no-password-account' });
+      await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, current));
+      await A.updatePassword(u, next);
+    },
     async getAccount(uid) {
       const s = (await takePre('account', uid)) || await D.get(ref(`accounts/${uid}`));
       return s.exists() ? { id: s.val().id, email: s.val().em } : null;

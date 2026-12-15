@@ -8,6 +8,7 @@ import { VERSION, BUILD_DATE, CODENAME } from '../../config/version.js';
 import { createProfileForm } from '../components/profile-form.js';
 import { confirmSheet } from '../sheet.js';
 import { t, LANGS, getLang, setLang } from '../../i18n/index.js';
+import { passwordChecks } from '../../utils/validate.js';
 import { load, save } from '../../utils/storage.js';
 import { pageHero } from '../components/page-hero.js';
 import { openQuiz } from '../components/quiz-sheet.js';
@@ -139,6 +140,7 @@ export function mount(root) {
   const unsubPhone = store.subscribe(['user'], paintPhone);
 
   const acct = s.user?.anonymous ? t('prof.guest') : s.user?.name || t('prof.loggedIn');
+  const accountRows = buildAccountRows(s);
 
   root.append(
     h('section', { class: 'page page-profile' },
@@ -185,6 +187,7 @@ export function mount(root) {
       h('div', { class: 'panel' },
         h('h2', { text: t('prof.account') }),
         h('p', { class: 'muted', text: `${acct}${s.backendKind === 'demo' ? t('prof.demoMode') : ''}` }),
+        accountRows,
         h('div', { class: 'stack' },
           h('button', { class: 'btn btn-soft btn-block', type: 'button', text: t('prof.signOut'), onclick: () => actions.signOut() }),
           h('button', { class: 'btn btn-danger btn-block', type: 'button', text: t('prof.deleteData'), onclick: async () => {
@@ -208,4 +211,58 @@ export function mount(root) {
   if (/[?&]quiz=1\b/.test(location.hash)) setTimeout(startQuiz, 0);
 
   return { unmount() { unsubScope(); unsub(); unsubPhone(); unsubApp(); unsubAdm(); } };
+}
+
+
+/** v6.9.9: 계정 패널 — 로그인 ID·가입 이메일(기본은 일부만 보임)과 비밀번호 변경(이메일 계정만) */
+function maskEmail(e) {
+  const [u = '', d = ''] = String(e).split('@');
+  return `${u.slice(0, 2)}${'*'.repeat(Math.max(1, Math.min(4, u.length - 2)))}@${d}`;
+}
+function buildAccountRows(s) {
+  const box = h('div', { class: 'acct-rows' });
+  const acc = s.account;
+  const email = acc?.email || s.user?.email || '';
+  if (s.user?.anonymous || (!acc && !email)) { box.append(h('p', { class: 'muted small', text: t('prof.noEmail') })); return box; } // 게스트(이메일 없음)
+  if (acc?.id) box.append(h('p', { class: 'acct-row' }, h('span', { class: 'muted small', text: t('prof.loginId') }), h('strong', { text: acc.id })));
+  if (email) {
+    const val = h('strong', { class: 'acct-email', text: maskEmail(email) });
+    let shown = false;
+    const tg = h('button', { class: 'btn btn-soft btn-sm', type: 'button', id: 'acct-email-toggle', text: t('prof.emailShow'), 'aria-pressed': 'false' });
+    tg.addEventListener('click', () => { shown = !shown; val.textContent = shown ? email : maskEmail(email); tg.textContent = t(shown ? 'prof.emailHide' : 'prof.emailShow'); tg.setAttribute('aria-pressed', String(shown)); });
+    box.append(h('p', { class: 'acct-row' }, h('span', { class: 'muted small', text: t('prof.email') }), val, tg));
+  }
+  if (!acc) { box.append(h('p', { class: 'muted small', text: t('prof.socialAcct') })); return box; }
+  // 비밀번호 변경(이메일 계정)
+  const mk = (id, label, ac) => { const input = h('input', { class: 'input', id, type: 'password', autocomplete: ac, maxlength: 100 }); return { input, row: h('div', { class: 'field' }, h('label', { for: id, text: label }), input) }; };
+  const cur = mk('pw-cur', t('prof.pwCurrent'), 'current-password');
+  const nw = mk('pw-new', t('prof.pwNew'), 'new-password');
+  const nw2 = mk('pw-new2', t('prof.pwNew2'), 'new-password');
+  const hint = h('p', { class: 'muted small', id: 'pw-hint' });
+  const msg = h('p', { class: 'small', id: 'pw-msg', role: 'status', hidden: true });
+  const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit', id: 'pw-submit', text: t('prof.pwSubmit'), disabled: true });
+  const setMsg = (text, ok) => { msg.textContent = text || ''; msg.hidden = !text; msg.style.color = ok ? 'var(--ok, #1f9d63)' : 'var(--danger, #d64545)'; };
+  const paint = () => {
+    const c = passwordChecks(nw.input.value);
+    const need = ['len', 'letter', 'upper', 'lower', 'special'].filter((k) => !c[k]).map((k) => t(`auth.pw.${k}`));
+    hint.textContent = nw.input.value && need.length ? need.join(' · ') : '';
+    const mismatch = nw2.input.value && nw2.input.value !== nw.input.value;
+    if (mismatch) setMsg(t('prof.pwMismatch'), false); else if (!msg.dataset.keep) setMsg('', false);
+    submit.disabled = !(cur.input.value && c.ok && nw2.input.value && !mismatch);
+  };
+  for (const f of [cur, nw, nw2]) f.input.addEventListener('input', () => { msg.dataset.keep = ''; paint(); });
+  const form = h('form', { class: 'stack', id: 'pw-form', hidden: true, novalidate: true }, cur.row, nw.row, hint, nw2.row, msg, submit, h('p', { class: 'muted small', text: t('prof.pwForgot') }));
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true; msg.dataset.keep = '1'; setMsg('…', true);
+    const err = await actions.changePassword(cur.input.value, nw.input.value);
+    if (err) { setMsg(err, false); paint(); submit.disabled = !(cur.input.value && passwordChecks(nw.input.value).ok && nw2.input.value === nw.input.value); return; }
+    form.reset(); setMsg('', true); msg.dataset.keep = ''; paint(); form.hidden = true; opener.setAttribute('aria-expanded', 'false');
+    toast(t('prof.pwDone'), 'ok');
+  });
+  const opener = h('button', { class: 'btn btn-soft btn-block', type: 'button', id: 'pw-open', text: t('prof.pwChange'), 'aria-expanded': 'false', 'aria-controls': 'pw-form' });
+  opener.addEventListener('click', () => { form.hidden = !form.hidden; opener.setAttribute('aria-expanded', String(!form.hidden)); if (!form.hidden) cur.input.focus(); });
+  box.append(opener, form);
+  return box;
 }

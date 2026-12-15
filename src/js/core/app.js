@@ -44,6 +44,7 @@ export function authErrorKey(e) {
   if (/id-taken/.test(c)) return 'auth.err.idTaken';
   if (/email-already-in-use/.test(c)) return 'auth.err.emailUsed';
   if (/weak-password/.test(c)) return 'auth.err.weakPw';
+  if (/requires-recent-login/.test(c)) return 'prof.pwRecent';
   if (/invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c)) return 'auth.err.badCreds';
   if (/too-many-requests/.test(c)) return 'auth.err.tooMany';
   if (/operation-not-allowed|admin-restricted/.test(c)) return 'auth.err.notEnabled';
@@ -340,6 +341,16 @@ export async function startApp() {
     async login(idOrEmail, password) {
       if (!String(idOrEmail).trim() || !password) return t('auth.err.badCreds');
       try { await backend.signInWithId(idOrEmail, password); return null; } catch (e) { console.warn('[auth] login', e); return t(authErrorKey(e)); }
+    },
+    /** 비밀번호 변경: 성공이면 null, 실패면 사용자 메시지 */
+    async changePassword(current, next) {
+      if (!current) return t('prof.pwWrong');
+      if (!passwordChecks(next).ok) return t('auth.err.weakPw');
+      if (next === current) return t('prof.pwSame');
+      try { await backend.changePassword(current, next); return null; } catch (e) {
+        console.warn('[auth] changePassword', e);
+        return t(/invalid-credential|wrong-password/.test(e?.code || e?.message || '') ? 'prof.pwWrong' : authErrorKey(e));
+      }
     },
     async resetPassword(idOrEmail) {
       const v = String(idOrEmail).trim();

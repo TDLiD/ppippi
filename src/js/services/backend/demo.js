@@ -241,6 +241,12 @@ export function createDemoBackend({ count = 24 } = {}) {
     },
     async sendPasswordReset() { await sleep(100); return { sent: true, demo: true }; }, // 데모: 실제 메일 없음
     async getAccount() { return load('demo.account'); },
+    async changePassword(current, next) {
+      await sleep(120);
+      const me = load('demo.account'); const acc = load('demo.accounts') ?? {};
+      if (!me || !acc[me.id] || acc[me.id].hash !== (await sha256(current))) throw Object.assign(new Error('auth/wrong-password'), { code: 'auth/wrong-password' });
+      acc[me.id].hash = await sha256(next); save('demo.accounts', acc);
+    },
 
     async signOut() {
       remove('demo.account');
