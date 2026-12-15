@@ -1,4 +1,4 @@
-"""v6.9.3: PC 메인 시안(삐삐 단말기·기능 바·거리 카드) + 입체 지구본 + 위치 기반 나라 최종 핀 (DEMO)."""
+"""v6.9.4: PC 메인 시안(삐삐 단말기·기능 바·거리 카드) + 입체 지구본 + 위치 기반 나라 최종 핀 (DEMO)."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):
@@ -20,7 +20,7 @@ with sync_playwright() as pw:
         p.evaluate("document.querySelector('.globe-fig')._globe._seek(28)"); p.wait_for_timeout(200)
         check(f'PC {tz}: 최종 화면 오류 없음', not errs, str(errs)); b.close()
     b,p,errs=page(pw,390,844,'Asia/Seoul')
-    check('모바일: PC 전용 요소 숨김', not vis(p,'.pager') and not vis(p,'.fbar') and not vis(p,'.pstreet'))
-    check('모바일: 카드 궤도 갤러리 유지', vis(p,'.promo'))
+    check('모바일: 삐삐·기능 바 5칸·거리 카드도 PC 와 같이 표시', vis(p,'.pager') and vis(p,'.fbar') and vis(p,'.pstreet') and p.locator('.fbar li').count()==5)
+    check('모바일: 카드 궤도 갤러리는 숨김(하단 구성 통일)', not vis(p,'.promo'))
     b.close()
 print('FAILS',fails)
