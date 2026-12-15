@@ -7,6 +7,8 @@ const REGION = 'asia-southeast1';
 
 export async function createApi() {
   const params = new URLSearchParams(location.search);
+  const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || /\.localhost$/.test(location.hostname);
+  if (!localHost) params.delete('demo'); // 운영 주소의 ?demo 는 무시(가짜 관리자 화면과 혼동 방지)
   if (params.has('demo') || !isFirebaseConfigured()) { const { createDemoApi } = await import('./demo-api.js'); return createDemoApi(); }
   if (adminMode === 'browser') { const { createBrowserApi } = await import('./browser-api.js'); return createBrowserApi({ firebaseConfig }); } // 서버 없이 로그인만으로
   const [appMod, A, F] = await Promise.all([import(`${SDK}firebase-app.js`), import(`${SDK}firebase-auth.js`), adminApiBase ? null : import(`${SDK}firebase-functions.js`)]);

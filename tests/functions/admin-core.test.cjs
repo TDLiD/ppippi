@@ -173,3 +173,44 @@ test('비밀번호 복구: 존재 여부와 무관하게 동일 응답, 등록 �
   assert.deepEqual(await core.adminRecover({ id: 'nobody' }, send), { ok: true }); assert.deepEqual(await core.adminRecover({ id: 'admin' }, send), { ok: true });
   assert.deepEqual(sent, ['a@x.io']); assert.ok(Object.values(root().adminAudit).some((a) => a.a === 'admin.recover'));
 });
+
+// ───────── v6.7.0 ─────────
+test('v6.7: 대시보드 lite 는 캐시만 돌려주고, 브라우저 재집계는 서버 스냅샷(Auth) 값을 0 으로 덮지 않는다', async () => {
+  const snap = { at: NOW - 60_000, srv: true, srvAt: NOW - 60_000, measured: { accounts: 9, guests: 3, disabled: 0, dau: 7, wau: 8, mau: 9, admins: 1 }, regDaily: { '2027-01-01': { m: 1, g: 2 } }, members: { total: 9 }, social: {}, safety: {}, location: {}, countries: {}, gender: {} };
+  const { core, root } = world({ stats: { summary: snap } });
+  const lite = await core.call('dashboard', ADMIN, { lite: true });
+  assert.equal(lite.summary.measured.dau, 7); assert.equal(lite.daily, undefined); // 추가 읽기 없음
+  // 브라우저 모드(Admin Auth 없음)에서 강제 새로고침 → 직전 서버 스냅샷의 Auth 값 유지 + srv 표시 유지
+  const db = world({ stats: { summary: { ...snap, at: NOW - 10 * 3600_000 } } });
+  const authStub = { listUsers: async () => { throw Object.assign(new Error('x'), { code: 'unavailable' }); } };
+  const core2 = createCore({ db: db.db, auth: authStub, now: () => NOW, ServerValue: { TIMESTAMP: NOW }, config: { browserMode: true } });
+  const d = await core2.call('dashboard', ADMIN, { refresh: true });
+  assert.equal(d.summary.measured.dau, 7); assert.equal(d.summary.srv, true); assert.equal(d.summary.authUnavailable, false);
+  assert.ok(root().stats.summary.at > 0);
+});
+test('v6.7: 브라우저 재집계만 있고 서버 스냅샷이 없으면 srv=false(화면이 0 대신 — 표시)', async () => {
+  const db = world(); const authStub = { listUsers: async () => { throw Object.assign(new Error('x'), { code: 'unavailable' }); } };
+  const core2 = createCore({ db: db.db, auth: authStub, now: () => NOW, ServerValue: { TIMESTAMP: NOW }, config: { browserMode: true } });
+  const d = await core2.call('dashboard', ADMIN, { refresh: true }); assert.equal(d.summary.srv, false); assert.equal(d.summary.authUnavailable, true);
+});
+test('v6.7: 신고 메모·담당자는 상태를 유지하고, 담당 \'me\' 는 서버가 관리자 ID 로 채운다', async () => {
+  const { core, root } = world({ reports: { r9: { target: 'u2', by: 'u1', why: 'spam', t: NOW - 30 * 3600_000 } } });
+  const l = await core.call('listReports', ADMIN, { status: 'open' }); assert.equal(l.rows.find((r) => r.id === 'r9').ageH, 30);
+  await core.call('reportAction', ADMIN, { id: 'r9', action: 'reviewing', reason: 'x' });
+  await core.call('reportAction', ADMIN, { id: 'r9', action: 'note', note: '  증거 확인 필요  ', assignee: 'me', reason: 'memo' });
+  const rv = root().reportReview.r9; assert.equal(rv.s, 'reviewing'); assert.equal(rv.n, '증거 확인 필요'); assert.equal(rv.as, 'admin');
+  const l2 = await core.call('listReports', ADMIN, { status: 'open' }); const row = l2.rows.find((r) => r.id === 'r9'); assert.equal(row.note, '증거 확인 필요'); assert.equal(row.as, 'admin');
+  assert.equal(await E(core.call('reportAction', ADMIN, { id: 'r9', action: 'bogus' })), 'BAD_ACTION');
+});
+test('v6.7: 위치 목록은 실제 공유 중인 국가 목록(ccs)을 준다 / 뉴스 상태는 국가별 갱신·정체 판단 재료를 준다', async () => {
+  const { core } = world({ locations: { u1: { n: 'Ann', g: 'qqguwx', t: NOW, cc: 'ID' }, u2: { n: 'Bob', g: 'wydm9q', t: NOW, cc: 'US' } },
+    newsCache: { ID: { t: NOW - 1000, lt: NOW - 2000, list: [{ t: 'a' }, { t: 'b' }], loc: [{ t: 'c' }] } }, systemJobs: { refreshNews: { t: NOW - 500, ok: true } } });
+  const loc = await core.call('listLocations', ADMIN, { cc: 'US' }); assert.deepEqual(loc.ccs, ['ID', 'US']); assert.equal(loc.rows.length, 1);
+  const n = await core.call('newsStatus', ADMIN, {}); assert.equal(n.rows[0].cc, 'ID'); assert.equal(n.rows[0].n, 2); assert.equal(n.rows[0].nl, 1); assert.equal(n.newest, NOW - 1000); assert.equal(n.job.ok, true);
+  assert.equal(await E(core.call('newsStatus', { uid: 'mod1', token: { admin: true, role: 'moderator' } }, {})), 'INSUFFICIENT_ROLE');
+});
+test('v6.7: 집계 스냅샷 스크립트는 Auth 포함 집계를 stats/summary 에 srv:true 로 저장하고 작업 기록을 남긴다', async () => {
+  const { db, auth, root } = world(); const { run } = require('../../functions/scripts/snapshot-stats.js');
+  const s = await run({ db, auth, ServerValue: { TIMESTAMP: NOW }, now: () => NOW, log: () => {} });
+  assert.equal(s.srv, true); assert.equal(root().stats.summary.srv, true); assert.equal(root().systemJobs.snapshotStats.ok, true);
+});

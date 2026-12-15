@@ -1,7 +1,7 @@
 // 관리자 셸: 접이식 사이드바 · 상단바(경로/전역 검색/알림/테마/언어/프로필) · 섹션 라우팅. 권한 표시는 편의일 뿐, 실제 차단은 서버가 한다.
 import { brandMark, adminAvatar } from './brand.js';
 import { siteFooter } from '../footer.js';
-import { h, T, toast, errText, skeleton, errorBox, num } from './ui.js';
+import { h, T, toast, errText, skeleton, errorBox, num, safeAppend } from './ui.js';
 import { LANG_LIST, curLang, switchLang } from './strings.js';
 import { VERSION } from '../../config/version.js';
 
@@ -23,6 +23,7 @@ export const SECTIONS = [
   ['analytics', '📈', 'admin', () => import('./sections/analytics.js')],
   ['settings', '⚙', 'super', () => import('./sections/settings.js')],
   ['system', '🩺', 'admin', () => import('./sections/system.js')],
+  ['news', '📰', 'admin', () => import('./sections/news.js')],
   ['audit', '📜', 'admin', () => import('./sections/audit.js')],
   ['admins', '👑', 'super', () => import('./sections/admins.js')],
 ];
@@ -36,7 +37,7 @@ export function mountShell(root, api, sess) {
   const role = sess.role; let who = { id: '', role };
   const allowed = SECTIONS.filter((s) => ROLE[role] >= ROLE[s[2]]);
   const side = h('nav', { class: 'ax-side', 'aria-label': T('shell.nav') });
-  const main = h('main', { class: 'ax-main', id: 'ax-main', tabindex: '-1' });
+  const main = safeAppend(h('main', { class: 'ax-main', id: 'ax-main', tabindex: '-1' })); // 섹션의 `조건 && 요소` 가 'false' 글자로 나오지 않게
   const crumbs = h('nav', { class: 'ax-crumbs', 'aria-label': 'breadcrumb' });
   const bell = h('button', { type: 'button', class: 'ax-icon-btn', 'aria-label': T('shell.notif'), 'aria-haspopup': 'true', text: '🔔' });
   const bellN = h('b', { class: 'ax-dot-n', hidden: true }); bell.append(bellN);
@@ -68,7 +69,7 @@ export function mountShell(root, api, sess) {
   async function loadNotif() {
     pop.replaceChildren(skeleton(3));
     try {
-      const d = await api.call('dashboard', {}); const s = d.summary || {}; const sf = s.safety || {}; const m = s.members || {};
+      const d = await api.call('dashboard', { lite: true }); // 캐시된 집계만(재집계·추가 읽기 없음) const s = d.summary || {}; const sf = s.safety || {}; const m = s.members || {};
       const items = [['reports', T('notif.reports', { n: num(sf.reportsOpen) }), sf.reportsOpen], ['photos', T('notif.photos', { n: num(sf.photosPending) }), sf.photosPending], ['safety', T('notif.review', { n: num(m.review) }), m.review]].filter((x) => x[2] > 0);
       bellN.hidden = !items.length; bellN.textContent = String(items.reduce((a, x) => a + x[2], 0));
       pop.replaceChildren(h('div', { class: 'ax-pop-h', text: T('shell.notif') }), ...(items.length ? items.map(([to, label]) => h('button', { type: 'button', role: 'menuitem', onclick: () => { closeAll(); go(to); }, text: label })) : [h('p', { class: 'ax-muted pad', text: T('notif.none') })]));
@@ -97,6 +98,10 @@ export function mountShell(root, api, sess) {
   addEventListener('hashchange', render);
   api.call('whoami', {}).then((w) => { who = w; prof.querySelector('strong').textContent = w.id || 'admin'; }).catch((e) => { toast(errText(e), 'error'); });
   render(); loadNotif();
-  const iv = setInterval(loadNotif, 60000);
-  return () => { clearInterval(iv); removeEventListener('hashchange', render); document.removeEventListener('click', closeAll); cleanup?.(); };
+  const iv = setInterval(loadNotif, 180000);
+  // 무활동 30분이면 자동 로그아웃(자리를 비운 채 열려 있는 관리자 세션 방지). 2분 전에 안내한다.
+  const IDLE = 30 * 60 * 1000; let last = Date.now(); let warned = false; const bump = () => { last = Date.now(); warned = false; }; const EVS = ['pointerdown', 'keydown', 'scroll', 'touchstart'];
+  EVS.forEach((ev) => addEventListener(ev, bump, { passive: true }));
+  const idleIv = setInterval(() => { const d = Date.now() - last; if (d > IDLE) { toast(T('idle.out'), 'error'); api.signOut(); } else if (d > IDLE - 120000 && !warned) { warned = true; toast(T('idle.warn', { m: 2 }), 'info'); } }, 15000);
+  return () => { clearInterval(iv); clearInterval(idleIv); EVS.forEach((ev) => removeEventListener(ev, bump)); removeEventListener('hashchange', render); document.removeEventListener('click', closeAll); cleanup?.(); };
 }

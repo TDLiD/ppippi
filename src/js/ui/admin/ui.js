@@ -39,8 +39,12 @@ export function errorBox(e, retry) {
 export const badge = (text, kind = '') => h('span', { class: `ax-badge ${kind}`, text });
 export const modBadge = (state) => badge(T(`mod.${state || 'active'}`), { active: 'ok', review: 'warn', restricted: 'warn', suspended: 'bad', banned: 'bad' }[state || 'active']);
 
+// DOM 의 append 는 false/null/undefined 를 글자('false' 등)로 화면에 넣는다. `조건 && 요소` 를 그대로 넘겨도 안전하도록 걸러 내는 append 로 바꾼다.
+export const safeAppend = (el) => { const raw = Element.prototype.append; el.append = (...kids) => raw.apply(el, kids.filter((k) => k !== false && k != null)); return el; };
+
 // ───── 비동기 영역: 로딩 → 결과/오류 ─────
 export async function loadInto(box, fn, render) {
+  safeAppend(box);
   box.replaceChildren(skeleton());
   try { const d = await fn(); if (!box.isConnected) return; box.replaceChildren(); render(d, box); }
   catch (e) { if (!box.isConnected) return; box.replaceChildren(errorBox(e, () => loadInto(box, fn, render))); }
@@ -60,6 +64,8 @@ export function table(cols, rows, { onRow, empty: emptyMsg, caption } = {}) {
 }
 export const card = (title, ...kids) => h('section', { class: 'ax-card' }, title && h('h3', { text: title }), kids);
 export const btn = (text, onclick, cls = '') => h('button', { type: 'button', class: `ax-btn ${cls}`, onclick, text });
+// 서버(Admin SDK)가 있어야 하는 기능의 버튼: 브라우저 직접 모드에서는 눌러서 실패하게 두지 않고 비활성 + 이유(툴팁)를 보여 준다
+export const serverBtn = (api, text, onclick, cls = '') => (api?.transport === 'browser' ? h('button', { type: 'button', class: `ax-btn ${cls}`, disabled: true, title: T('adm.serverOnly'), 'aria-label': `${text} — ${T('adm.serverOnly')}`, text }) : btn(text, onclick, cls));
 
 // ───── 확인 대화상자(모든 파괴적 작업 공통) ─────
 //  opts: {title, body, danger, confirmText(사용자가 그대로 입력해야 함), reason(필수 사유 입력), okLabel}
@@ -68,6 +74,7 @@ export function confirmDialog(opts) {
     const prev = document.activeElement;
     const reason = opts.reason ? h('textarea', { class: 'ax-input', rows: 2, maxlength: 200, placeholder: T('confirm.reason'), 'aria-label': T('confirm.reason') }) : null;
     const typed = opts.confirmText ? h('input', { class: 'ax-input', autocomplete: 'off', placeholder: opts.confirmText, 'aria-label': T('confirm.type', { v: opts.confirmText }) }) : null;
+    const quick = reason ? h('div', { class: 'ax-chips', role: 'group', 'aria-label': T('confirm.quick') }, [1, 2, 3, 4, 5, 6].map((i) => h('button', { type: 'button', class: 'ax-chip', text: T(`reason.q${i}`), onclick: () => { reason.value = T(`reason.q${i}`); sync(); reason.focus(); } }))) : null; // 자주 쓰는 사유 한 번에 입력
     const ok = h('button', { type: 'button', class: `ax-btn ${opts.danger ? 'danger' : 'primary'}`, text: opts.okLabel || T('common.confirm'), disabled: true });
     const sync = () => { ok.disabled = !((!typed || typed.value === opts.confirmText) && (!reason || reason.value.trim().length >= 3)); };
     reason?.addEventListener('input', sync); typed?.addEventListener('input', sync);
@@ -77,7 +84,7 @@ export function confirmDialog(opts) {
     ok.addEventListener('click', () => done({ reason: reason?.value.trim() || '' }));
     const dlg = h('div', { class: 'ax-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title, onkeydown: (e) => { if (e.key === 'Escape') done(null); } },
       h('div', { class: 'ax-modal-card' }, h('h3', { text: opts.title }), opts.body && h('p', { class: 'ax-muted', text: opts.body }),
-        typed && h('label', { class: 'ax-label' }, T('confirm.type', { v: opts.confirmText }), typed), reason && h('label', { class: 'ax-label' }, T('confirm.reasonLabel'), reason),
+        typed && h('label', { class: 'ax-label' }, T('confirm.type', { v: opts.confirmText }), typed), reason && h('label', { class: 'ax-label' }, T('confirm.reasonLabel'), reason), quick,
         h('div', { class: 'ax-row end' }, cancel, ok)));
     document.body.append(dlg); (typed || reason || ok).focus();
   });

@@ -2,7 +2,7 @@
 import { T as T0, curLang } from '../strings.js';
 import { avatarEl, primePhoto, isPhotoCode } from '../../avatar.js';
 import { trustPanel } from './trust-panel.js';
-import { h, card, btn, table, num, ago, fmtDate, short, loadInto, modBadge, badge, toast, errText, confirmDialog, secretDialog, debounce, sel, downloadCsv, empty } from '../ui.js';
+import { h, card, btn, serverBtn, table, num, ago, fmtDate, short, loadInto, modBadge, badge, toast, errText, confirmDialog, secretDialog, debounce, sel, downloadCsv, empty } from '../ui.js';
 
 // 윈도우 등 국기 이모지를 못 그리는 환경에서는 국기가 'ID' 같은 글자로 보여 국가 코드와 겹친다 → 캔버스로 지원 여부를 한 번 확인하고, 미지원이면 국기를 생략한다
 const flagOK = (() => { try { const c = document.createElement('canvas'); c.width = 40; c.height = 20; const x = c.getContext('2d', { willReadFrequently: true }); x.font = '16px sans-serif'; x.textBaseline = 'top'; x.fillText('\u{1F1FA}\u{1F1F8}', 0, 0); const d = x.getImageData(0, 0, 40, 20).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) > 40) return true; return false; } catch { return false; } })();
@@ -36,8 +36,10 @@ function list({ api, go, role }, el, query) {
   const st = { q: query.q || '', filter: query.filter || 'all', sort: 'reg', rows: [], next: null };
   const body = h('div'); const more = h('div', { class: 'ax-row center' });
   const qi = h('input', { class: 'ax-input', type: 'search', value: st.q, placeholder: T('mem.search'), 'aria-label': T('mem.search'), maxlength: 60, oninput: debounce(() => { st.q = qi.value.trim(); reload(); }, 350) });
-  const bar = h('div', { class: 'ax-toolbar' }, qi, sel(FILTERS.map((f) => [f, T(`mem.f.${f}`)]), st.filter, (v) => { st.filter = v; reload(); }, T('mem.filter')), sel(SORTS.map((f) => [f, T(`mem.s.${f}`)]), st.sort, (v) => { st.sort = v; reload(); }, T('mem.sort')),
-    h('span', { class: 'sp' }), btn(T('common.csv'), () => downloadCsv('members.csv', cols, st.rows)), role !== 'moderator' && btn(`＋ ${T('mem.create')}`, () => go('members/new'), 'primary'));
+  const ccSel = h('select', { class: 'ax-input', 'aria-label': T('mem.byCountry'), onchange: (e) => { qi.value = e.target.value; st.q = e.target.value; reload(); } }, h('option', { value: '', text: T('mem.byCountry') })); // 국가별 보기: 실제 가입자가 있는 국가만(캐시된 집계에서)
+  api.call('dashboard', { lite: true }).then((d) => { for (const [c, n] of Object.entries(d.summary?.countries || {}).sort((a, b) => b[1] - a[1])) ccSel.append(h('option', { value: c, text: `${c} (${n})` })); }).catch(() => {});
+  const bar = h('div', { class: 'ax-toolbar' }, qi, sel(FILTERS.map((f) => [f, T(`mem.f.${f}`)]), st.filter, (v) => { st.filter = v; reload(); }, T('mem.filter')), sel(SORTS.map((f) => [f, T(`mem.s.${f}`)]), st.sort, (v) => { st.sort = v; reload(); }, T('mem.sort')), ccSel,
+    h('span', { class: 'sp' }), btn(T('common.csv'), () => downloadCsv('members.csv', cols, st.rows)), role !== 'moderator' && serverBtn(api, `＋ ${T('mem.create')}`, () => go('members/new'), 'primary'));
   el.append(h('div', { class: 'ax-pagehead' }, h('h2', { text: T('nav.members') })), bar, body, more);
   const cols = [
     { k: 'n', label: T('mem.name'), render: (r) => h('span', { class: 'ax-who' }, h('b', { text: r.n || '—' }), h('small', { text: short(r.uid, 10) }), r.np && badge(T('mem.noProfile'), 'warn'), r.ipGroup > 1 && badge(T('mem.ipGroup', { n: r.ipGroup }), 'warn')), csv: (r) => r.n },
@@ -106,9 +108,9 @@ function detail({ api, go, role }, el, uid) {
         card(T('mod.title'), d.moderation && kv([[T('mod.state'), T(`mod.${d.moderation.state}`)], [T('mod.reason'), d.moderation.rs || '—'], [T('mod.by'), short(d.moderation.by, 10)], [T('mod.at'), fmtDate(d.moderation.t)], d.moderation.exp && [T('mod.expiry'), fmtDate(d.moderation.exp)]]), isAdm ? h('p', { class: 'ax-muted', text: T('mem.adminProtected') }) : modUi())),
       card(T('mem.history'), d.history.length ? table([{ label: T('audit.time'), render: (r) => fmtDate(r.t) }, { label: T('audit.by'), render: (r) => r.bn || short(r.by) }, { label: T('audit.action'), render: (r) => r.a }, { label: T('audit.reason'), render: (r) => r.rs || '—' }], d.history) : h('p', { class: 'ax-muted', text: T('common.empty') })),
       role === 'super' && !isAdm && card(T('mem.danger'), h('p', { class: 'ax-muted', text: T('mem.deleteNote') }), h('div', { class: 'ax-row wrap' },
-        a && btn(a.disabled ? T('acc.enable') : T('acc.disable'), async () => { const ok = await confirmDialog({ title: a.disabled ? T('acc.enable') : T('acc.disable'), body: p.n, reason: true, danger: !a.disabled }); if (ok && await act(() => api.call('accountAction', { uid, action: a.disabled ? 'enable' : 'disable', reason: ok.reason }), T('common.done'))) load(); }),
-        btn(T('mem.delete'), async () => {
-          const ok = await confirmDialog({ title: T('mem.delete'), body: T('mem.deleteConfirm', { n: p.n || uid }), danger: true, confirmText: uid, reason: true, okLabel: T('mem.delete') }); if (!ok) return;
+        a && serverBtn(api, a.disabled ? T('acc.enable') : T('acc.disable'), async () => { const ok = await confirmDialog({ title: a.disabled ? T('acc.enable') : T('acc.disable'), body: p.n, reason: true, danger: !a.disabled }); if (ok && await act(() => api.call('accountAction', { uid, action: a.disabled ? 'enable' : 'disable', reason: ok.reason }), T('common.done'))) load(); }),
+        serverBtn(api, T('mem.delete'), async () => {
+          const ok = await confirmDialog({ title: T('mem.delete'), body: T('mem.deleteConfirm', { n: p.n || uid }), danger: true, confirmText: p.n || uid, reason: true, okLabel: T('mem.delete') }); // 긴 UID 대신 닉네임을 입력해 확인 if (!ok) return;
           const r = await act(() => api.call('deleteMember', { uid, confirmUid: uid, reason: ok.reason }), T('mem.deleted')); if (r) go('members');
         }, 'danger'))));
     const slot = box.querySelector('.ax-trust-slot'); if (slot) trustPanel({ api, role, uid, go }, slot); // 회원 포인트(표시·수정)

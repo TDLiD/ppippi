@@ -9,9 +9,13 @@ export function mount({ api }, el) {
     tabs.replaceChildren(seg([['pending', T('photo.pending')], ['history', T('photo.history')]], status, (k) => { status = k; load(); }));
     loadInto(body, () => api.call('listPhotos', { status }), (d, box) => {
       if (status === 'pending') {
-        box.append(d.rows.length ? h('div', { class: 'ax-photos' }, d.rows.map((r) => h('article', { class: 'ax-photo' }, h('div', { class: 'img' }, r.d ? h('img', { src: r.d, alt: r.name || '', loading: 'lazy' }) : h('span', { text: '🖼' })),
+        const cardOf = (r) => h('article', { class: 'ax-photo' }, h('div', { class: 'img' }, r.d ? h('img', { src: r.d, alt: r.name || '', loading: 'lazy' }) : h('span', { text: '🖼' })),
           h('div', { class: 'meta' }, h('b', { text: r.name || '—' }), h('small', { text: `${short(r.uid, 10)} · ${ago(r.t)}` }), r.prev && h('div', { class: 'ax-tags' }, badge(`${T('photo.prev')}: ${r.prev.s}`, r.prev.n >= 2 ? 'bad' : 'warn'))),
-          h('div', { class: 'ax-row wrap' }, btn(T('photo.approve'), () => decide(r, 'approve'), 'primary'), btn(T('photo.reject'), () => decide(r, 'reject'), 'danger'))))) : h('div', { class: 'ax-empty' }, h('p', { text: T('photo.none') })));
+          h('div', { class: 'ax-row wrap' }, btn(T('photo.approve'), () => decide(r, 'approve'), 'primary'), btn(T('photo.reject'), () => decide(r, 'reject'), 'danger')));
+        const grid = h('div', { class: 'ax-photos' }, d.rows.map(cardOf)); const more = h('div', { class: 'ax-row center' });
+        const paintMore = (next) => more.replaceChildren(next ? btn(T('common.more'), async () => { try { const d2 = await api.call('listPhotos', { status, cursor: next }); grid.append(...d2.rows.map(cardOf)); paintMore(d2.next); } catch (e) { toast(errText(e), 'error'); } }) : []); // 20장 이후도 이어서 검수
+        paintMore(d.next);
+        box.append(d.rows.length ? h('div', null, grid, more) : h('div', { class: 'ax-empty' }, h('p', { text: T('photo.none') })));
       } else box.append(table([{ label: T('audit.time'), render: (r) => fmtDate(r.t) }, { label: 'UID', render: (r) => h('a', { href: `#/admin/members/${r.uid}`, text: short(r.uid, 10) }) }, { label: T('mem.status'), render: (r) => badge(r.s === 'ok' ? T('photo.approved') : T('photo.removed'), r.s === 'ok' ? 'ok' : 'bad') }, { label: T('photo.violations'), render: (r) => String(r.n ?? 0) }], d.rows, { empty: T('common.empty') }));
     });
   }

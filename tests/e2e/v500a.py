@@ -41,7 +41,7 @@ with sync_playwright() as pw:
     check('옛 비밀번호 무효', True)
     login(p,PW); p.wait_for_selector('.ax-shell'); p.wait_for_selector('.ax-stat')
     check('대시보드 진입', '#/admin' in p.url and '대시보드' in p.inner_text('.ax-main'))
-    check('사이드바 16개 메뉴', p.locator('.ax-side a').count()==16, str(p.locator('.ax-side a').count()))
+    check('사이드바 18개 메뉴', p.locator('.ax-side a').count()==18, str(p.locator('.ax-side a').count()))
     # 3) 회원 관리
     go(p,'members'); p.wait_for_selector('.ax-table tbody tr')
     n0=p.locator('.ax-table tbody tr').count(); check('회원 목록(25행 페이지)', n0==25, str(n0))
@@ -56,11 +56,11 @@ with sync_playwright() as pw:
     p.fill('.ax-modal textarea','test reason'); p.click('.ax-modal .ax-btn.primary'); p.wait_for_selector('.ax-toast.ok'); p.wait_for_function("document.querySelector('form.ax-form input').value=='ChangedName'")
     check('수정 반영', True)
     # 제재
-    p.select_option('select[aria-label="제재 상태 선택"]','suspended'); p.click('text=적용'); p.wait_for_selector('.ax-modal'); p.fill('.ax-modal textarea','abuse'); p.click('.ax-modal .ax-btn.danger'); p.wait_for_selector('.ax-toast.ok')
+    p.select_option('select[aria-label="제재 상태 선택"]','suspended'); p.click('button:text-is("적용")'); p.wait_for_selector('.ax-modal'); p.fill('.ax-modal textarea','abuse'); p.click('.ax-modal .ax-btn.danger'); p.wait_for_selector('.ax-toast.ok')
     p.wait_for_function("document.querySelector('.ax-main').innerText.includes('정지')"); check('정지 적용 표시', True)
-    # 삭제: UID 재입력 필요
+    # 삭제: 닉네임 재입력 필요(v6.7.0)
     p.click('button:has-text("회원 완전 삭제")'); p.wait_for_selector('.ax-modal'); okb=p.locator('.ax-modal .ax-btn.danger')
-    p.fill('.ax-modal textarea','cleanup'); check('UID 미입력 시 삭제 불가', okb.is_disabled()); p.fill('.ax-modal input',uid); check('UID 입력 시 삭제 가능', not okb.is_disabled()); okb.click()
+    p.fill('.ax-modal textarea','cleanup'); check('확인 문구 미입력 시 삭제 불가', okb.is_disabled()); p.fill('.ax-modal input','ChangedName'); check('닉네임 입력 시 삭제 가능', not okb.is_disabled()); okb.click()
     p.wait_for_selector('.ax-table'); check('삭제 후 목록으로 이동', '#/admin/members' in p.url)
     p.fill('.ax-main input[type=search]',uid); p.wait_for_selector('.ax-empty'); check('삭제된 회원 검색 결과 없음', True)
     # 생성
@@ -90,7 +90,7 @@ with sync_playwright() as pw:
     # 6) 시스템: 알 수 없는 값은 '확인 불가'
     go(p,'system','.ax-grid'); check('측정 불가 항목은 확인 불가 표시', '확인 불가' in p.inner_text('.ax-main'))
     # 7) 로그아웃 → 보호
-    p.click('.ax-profile'); p.click('text=로그아웃'); p.wait_for_selector('.ax-login-card'); check('로그아웃 → 로그인', '#/admin-login' in p.url)
+    p.click('.ax-profile'); p.click('.ax-pop button:has-text("로그아웃")'); p.wait_for_selector('.ax-login-card'); check('로그아웃 → 로그인', '#/admin-login' in p.url)
     p.evaluate("location.hash='#/admin/members'"); p.wait_for_timeout(500); check('로그아웃 후 직접 주소 접근 차단', p.is_visible('.ax-login-card') and not p.is_visible('.ax-shell'))
     check('JS 오류 없음', not errs, str(errs[:3]))
     b.close()

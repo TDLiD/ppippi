@@ -62,6 +62,7 @@ export async function createBrowserApi({ firebaseConfig }) {
       let cred; try { cred = await auth.signInWithEmailAndPassword(email, password); } catch (e) { throw authErr(e); }
       const r = await cred.user.getIdTokenResult(true);
       if (r.claims.admin !== true) { await auth.signOut(); throw err('BAD_CREDENTIALS', 'unauthenticated'); } // 일반 회원 계정은 동일한 오류(존재 여부 비노출)
+      try { await core.audit({ uid: cred.user.uid, id: '', role: r.claims.role }, { a: 'admin.login', tg: cred.user.uid.slice(0, 8), ok: true, rs: '' }); } catch { /* 규칙 미배포 등: 로그인은 막지 않음 */ }
       return { mustChange: r.claims.mustChange === true, role: r.claims.role || 'moderator' };
     },
     async recover(email) { try { if (/^[^ @]+@[^ @]+\.[^ @]{2,}$/.test(email)) await auth.sendPasswordResetEmail(email); } catch { /* 항상 같은 안내 */ } },

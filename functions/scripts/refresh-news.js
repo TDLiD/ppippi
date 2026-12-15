@@ -7,7 +7,10 @@ const { createNews } = require('../lib/news-core');
 async function run({ db, fetchFn, log = console.log, now }) {
   const out = await createNews({ db, fetchFn, now, log }).refreshAll({ minAgeMs: 10 * 60 * 1000 });
   for (const [cc, r] of Object.entries(out)) log(`${cc}: ${r.ok ? `${r.cached ? '최근 캐시 유지' : '갱신'} (${r.n}건)` : `실패(${r.why})`} · 현지 뉴스: ${typeof r.local === 'number' ? `${r.local}건` : `실패(${r.local})`}`);
-  return { code: Object.values(out).every((r) => r.ok) ? 0 : 1, out };
+  const okAll = Object.values(out).every((r) => r.ok);
+  // 관리자 화면(뉴스 상태)이 마지막 실행과 실패 사유를 보여 주도록 기록한다(키·본문은 넣지 않음). 실패해도 본 작업 결과에는 영향 없음.
+  await db.ref('systemJobs/refreshNews').set({ t: (now ? now() : Date.now()), ok: okAll, err: okAll ? null : Object.entries(out).filter(([, r]) => !r.ok).map(([cc, r]) => `${cc}:${r.why}`).join(',').slice(0, 80) }).catch(() => {});
+  return { code: okAll ? 0 : 1, out };
 }
 module.exports = { run };
 if (require.main === module) {

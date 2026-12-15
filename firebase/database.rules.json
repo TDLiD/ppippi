@@ -666,6 +666,12 @@
         "by": {
           ".validate": "newData.isString()"
         },
+        "n": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "as": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
         "t": {
           ".validate": "newData.isNumber()"
         },

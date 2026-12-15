@@ -24,7 +24,7 @@ const MIN_ROLE = {
   sendNotification: 'admin', listNotifications: 'admin',
   trustMember: 'moderator', trustAdjust: 'admin', trustReverse: 'admin', trustWarn: 'admin', warnAction: 'admin', listCases: 'moderator', caseAction: 'moderator', listAppeals: 'moderator', appealDecide: 'admin',
   trustPolicyGet: 'admin', trustPolicySet: 'super', trustSummary: 'moderator', trustQueueList: 'moderator', trustQueueClose: 'moderator', runSweep: 'admin',
-  getSettings: 'admin', setSettings: 'super', system: 'admin', audit: 'admin', listAdmins: 'super', manageAdmin: 'super',
+  newsStatus: 'admin', getSettings: 'admin', setSettings: 'super', system: 'admin', audit: 'admin', listAdmins: 'super', manageAdmin: 'super',
 };
 const WRITE_ACTIONS = new Set(['updateMember', 'createMember', 'deleteMember', 'accountAction', 'moderate', 'locationAction', 'socialAction', 'eventAction',
   'reportAction', 'photoAction', 'sendNotification', 'setSettings', 'manageAdmin',
@@ -203,6 +203,8 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
 
   // 정식 가입자 uid 집합: usernames(아이디→uid, 정식 가입 때만 생성)에서 얻는다. 15초 캐시. 읽기가 거절되면 빈 집합.
   let regCache = { t: 0, set: new Set() };
+  let usersCache = { t: 0, v: null }; // 15초 캐시: '정식 회원' 목록이 회원 수만큼 개별 읽기를 하지 않도록 users 를 한 번만 읽는다
+  const usersAll = async () => { if (usersCache.v && now() - usersCache.t < 15000) return usersCache.v; const v = (await valSoft('users')) || {}; usersCache = { t: now(), v }; return v; };
   async function regUids() {
     if (now() - regCache.t < 15000) return regCache.set;
     // 정식 회원 = usernames(아이디 가입) ∪ adminRoster(관리자, 이메일 로그인) ∪ ipLog.p 가 anonymous 가 아닌 계정(구글 등 소셜 로그인)
@@ -240,7 +242,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     const profileOf = async (uid) => { const p = await val(`users/${uid}`); return p ? [uid, p] : null; };
     if (!q && filter === 'member') { // 정식 회원: users(프로필)가 아니라 usernames(가입 기록) 기준 — 프로필을 아직 안 만든 가입자도 빠뜨리지 않는다
       const reg = [...(await regUids())];
-      const all = await Promise.all(reg.map(async (u) => [u, await val(`users/${u}`)]));
+      const uAll = await usersAll(); const all = reg.map((u) => [u, uAll[u] || null]);
       all.sort((a, b) => (Number(b[1]?.c) || 0) - (Number(a[1]?.c) || 0));
       const start = Math.max(0, Number(cursor?.i) || 0); rows = all.slice(start, start + limit); next = start + limit < all.length ? { i: start + limit } : null;
     } else if (q) { // 검색: UID / 이메일 / 전화 / 아이디 / 국가 / 닉네임(접두)
@@ -473,15 +475,19 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     const [rs, rv, mod] = await Promise.all([db.ref('reports').orderByChild('t').limitToLast(Math.min(300, limit)).get(), val('reportReview'), val('moderation')]);
     const all = entries(rs).map(([id, r]) => ({ id, ...r })); const by = {};
     all.forEach((r) => { (by[r.target] ||= new Set()).add(r.by); });
-    const rows = all.map((r) => ({ ...r, review: rv?.[r.id]?.s || '', reporters: by[r.target].size, mod: mod?.[r.target]?.state || 'active' }))
+    const rows = all.map((r) => ({ ...r, review: rv?.[r.id]?.s || '', note: rv?.[r.id]?.n || '', as: rv?.[r.id]?.as || '', ageH: Math.floor((now() - (r.t || 0)) / 3600000), reporters: by[r.target].size, mod: mod?.[r.target]?.state || 'active' }))
       .filter((r) => (status === 'all' ? true : status === 'open' ? !r.review || r.review === 'reviewing' : r.review === status)).sort((a, b) => b.t - a.t);
     return { rows };
   }
-  async function reportAction(ctx, { id, action, reason }) {
-    const map = { dismiss: 'dismissed', reviewing: 'reviewing', actioned: 'actioned' };
-    if (!map[action]) fail('invalid-argument', 'BAD_ACTION');
+  async function reportAction(ctx, { id, action, reason, note, assignee }) {
+    const map = { dismiss: 'dismissed', reviewing: 'reviewing', actioned: 'actioned', note: null };
+    if (!(action in map)) fail('invalid-argument', 'BAD_ACTION');
     const rep = await val(`reports/${id}`); if (!rep) fail('not-found', 'NO_SUCH_REPORT');
-    await db.ref(`reportReview/${id}`).set({ s: map[action], by: ctx.uid, t: now() });
+    const prev = (await valSoft(`reportReview/${id}`)) || {};
+    const rec = { s: map[action] || prev.s || 'reviewing', by: ctx.uid, t: now() }; // 메모·담당자만 바꿀 때는 상태를 유지(없으면 '검토 중')
+    const nn = note !== undefined ? clip(note, 200).trim() : prev.n; const aa = assignee !== undefined ? (assignee === 'me' ? (ctx.id || String(ctx.uid).slice(0, 8)) : clip(assignee, 40).trim()) : prev.as;
+    if (nn) rec.n = nn; if (aa) rec.as = aa;
+    await db.ref(`reportReview/${id}`).set(rec);
     return { result: { ok: true }, audit: { a: `report.${action}`, tg: id, rs: reason, af: { target: rep.target } } };
   }
   async function listPhotos(ctx, { status = 'pending', limit = 20, cursor = null } = {}) {
@@ -514,11 +520,13 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
   async function listLocations(ctx, { cc = '', limit = 100 } = {}) {
     limit = Math.min(200, limit);
     const snap = await db.ref('locations').orderByChild('t').limitToLast(limit).get();
-    const rows = entries(snap).map(([uid, l]) => ({ uid, n: l.n, cc: l.cc || '', g: l.g, t: l.t, s: l.s || '' })).sort((a, b) => b.t - a.t).filter((r) => !cc || r.cc === cc);
+    const rows0 = entries(snap).map(([uid, l]) => ({ uid, n: l.n, cc: l.cc || '', g: l.g, t: l.t, s: l.s || '' })).sort((a, b) => b.t - a.t);
+    const ccs = [...new Set(rows0.map((r) => r.cc).filter(Boolean))].sort(); // 실제 공유 중인 국가 목록(필터 메뉴용)
+    const rows = rows0.filter((r) => !cc || r.cc === cc);
     const cells = {}; rows.forEach((r) => { cells[r.g] = (cells[r.g] || 0) + 1; });
     const online = await db.ref('online').orderByChild('t').startAt(now() - 10 * 60 * 1000).get();
     const onlineSet = new Set(entries(online).map(([u]) => u));
-    return { rows: rows.map((r) => ({ ...r, online: onlineSet.has(r.uid), cluster: cells[r.g] >= 8 })), stale: rows.filter((r) => now() - r.t > 30 * 60 * 1000).length,
+    return { ccs, rows: rows.map((r) => ({ ...r, online: onlineSet.has(r.uid), cluster: cells[r.g] >= 8 })), stale: rows.filter((r) => now() - r.t > 30 * 60 * 1000).length,
       future: rows.filter((r) => r.t > now() + 120000).length, clusters: Object.entries(cells).filter(([, n]) => n >= 8).map(([g, n]) => ({ g, n })) }; // 정확한 좌표가 아닌 약 1km 격자(geohash 6자리)만 다룬다
   }
   async function locationAction(ctx, { action, uid, minutes = 30, reason }) {
@@ -682,7 +690,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
         if (t - last < dayMs) dau += 1; if (t - last < 7 * dayMs) wau += 1; if (t - last < 30 * dayMs) mau += 1;
       }
     } while (token && seen < 20000); } catch (e) { if (e.code !== 'unavailable') throw e; summary.authUnavailable = true; } // 브라우저 직접 모드: Auth 집계 불가(0 으로 위장하지 않고 표시)
-    summary.authTruncated = !!token;
+    summary.authTruncated = !!token; summary.srv = !summary.authUnavailable; summary.srvAt = t; // srv: 서버(Admin SDK)가 Auth 까지 집계한 값
     summary.measured = { accounts: seen - admins, guests, disabled, dau, wau, mau, admins };
     summary.regDaily = Object.fromEntries(Object.keys({ ...reg, ...guestReg }).sort().map((k) => [k, { m: reg[k] || 0, g: guestReg[k] || 0 }]));
     const [users, online, locs, fr, friends, userChats, events, joinsKeys, reports, reviews, photoQ, mods, tokensKeys] = await Promise.all([
@@ -708,14 +716,29 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     summary.safety = { reportsOpen: reports.filter((k) => !reviewSet.has(k)).length, reportsTotal: reports.length, photosPending: photoQ.length, pushRegisteredUsers: tokensKeys.length };
     return summary;
   }
-  async function dashboard(ctx, { refresh = false } = {}) {
+  async function dashboard(ctx, { refresh = false, lite = false } = {}) {
     let s = await val('stats/summary');
-    if (!s || refresh || now() - s.at > 5 * 60 * 1000) { s = await computeSummary(); await db.ref('stats/summary').set(s); }
+    if (lite && s) return { summary: s, cached: true }; // 알림 센터용: 캐시만(재집계·추가 읽기 없음)
+    // 서버(GitHub Actions)가 집계한 스냅샷이 3시간 안이면 그대로 쓴다(브라우저 재집계는 Auth 값을 못 채워 0 으로 덮어쓸 수 있음)
+    const srvFresh = !!(s && s.srv && now() - s.at < 3 * 3600 * 1000);
+    if (!s || (refresh && !(config.browserMode && srvFresh && now() - s.at < 5 * 60 * 1000)) || (!srvFresh && now() - s.at > 5 * 60 * 1000)) {
+      const n = await computeSummary();
+      if (n.authUnavailable && s && s.srv && s.measured) { // 브라우저 재집계: Auth 기반 값(DAU·게스트·가입 추이)은 직전 서버 스냅샷 값을 유지하고 시각을 표시
+        n.measured = s.measured; n.regDaily = s.regDaily; n.authUnavailable = false; n.srv = true; n.srvAt = s.srvAt || s.at; n.authTruncated = !!s.authTruncated;
+      }
+      s = n; await db.ref('stats/summary').set(s);
+    }
     const days = []; for (let i = 13; i >= 0; i -= 1) days.push(dayKey(now() - i * 86400000));
     const daily = (await Promise.all(days.map(async (d) => [d, (await val(`statsDaily/${d}`)) || null]))).filter(([, v]) => v);
     const recent = entries(await db.ref('adminAudit').orderByChild('t').limitToLast(8).get()).map(([id, r]) => ({ id, ...r })).reverse();
     const mods = entries(await db.ref('moderation').orderByChild('state').equalTo('suspended').limitToLast(5).get()).map(([uid, m]) => ({ uid, ...m }));
     return { summary: s, daily, recent, incidents: mods, cached: !refresh };
+  }
+  async function newsStatus() { // 뉴스 캐시 상태(국가별 마지막 갱신·건수) + 갱신 작업 기록. 키는 다루지 않는다.
+    const [nc, jobs] = await Promise.all([valSoft('newsCache'), valSoft('systemJobs')]);
+    const rows = Object.entries(nc || {}).map(([cc, v]) => ({ cc, t: v?.t || 0, lt: v?.lt || 0, n: Array.isArray(v?.list) ? v.list.length : (v?.list ? Object.keys(v.list).length : 0), nl: Array.isArray(v?.loc) ? v.loc.length : (v?.loc ? Object.keys(v.loc).length : 0) })).sort((a, b) => b.t - a.t);
+    const newest = rows.reduce((a, r) => Math.max(a, r.t, r.lt), 0);
+    return { rows, newest, job: jobs?.refreshNews || null, snapshot: jobs?.snapshotStats || null };
   }
   async function analytics(ctx, { from, to } = {}) {
     const toMs = Math.min(now(), Number(to) || now()); const fromMs = Math.max(toMs - 365 * 86400000, Number(from) || toMs - 30 * 86400000);
@@ -760,7 +783,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
   // ─────────── 디스패처(권한·속도제한·감사의 단일 관문) ───────────
   const { trustSweep, _x: trustX, ...trustH } = trust;
   const HANDLERS = { ...trustH, whoami, dashboard, analytics, listMembers, memberStats, getMember, updateMember, createMember, deleteMember, accountAction, moderate, listLocations, locationAction, listSocial, socialAction,
-    listChats, listEvents, eventAction, listReports, reportAction, listPhotos, photoAction, sendNotification, listNotifications, getSettings, setSettings, system, audit: auditList, listAdmins, manageAdmin };
+    listChats, listEvents, eventAction, listReports, reportAction, listPhotos, photoAction, sendNotification, listNotifications, newsStatus, getSettings, setSettings, system, audit: auditList, listAdmins, manageAdmin };
   async function call(action, tokenInfo, data) {
     const h = HANDLERS[action]; if (!h || !MIN_ROLE[action] && action !== 'listNotifications') fail('not-found', 'NO_SUCH_ACTION');
     const token = tokenInfo?.token; const uid = tokenInfo?.uid;
