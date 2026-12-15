@@ -2,9 +2,10 @@
 .site-footer { margin: 28px 0 0; padding: 18px 16px calc(22px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line, rgb(128 128 128 / 25%)); color: var(--muted, #8a8f9c); font-size: 12px; line-height: 1.55; text-align: center; }
 .site-footer .sf-in { max-width: 1040px; margin: 0 auto; display: grid; gap: 14px; justify-items: center; }
 .site-footer .sf-main { display: grid; gap: 6px; justify-items: center; min-width: 0; }
-.site-footer .sf-brand { display: inline-flex; align-items: center; gap: 8px; }
-.site-footer .sf-logo { height: 24px; width: auto; display: block; }
-.site-footer .sf-labs { height: 20px; width: auto; display: block; margin-left: 2px; } /* v6.9.5: 회사명 Ppippi Labs 글자 로고 */
+.site-footer .sf-brand { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 12px; background: linear-gradient(160deg, #1a1236, #0d0f24); } /* v6.9.7: 3D 로고는 어두운 바탕 위에 */
+.site-footer .sf-pager { height: 28px; width: auto; display: block; }
+.site-footer .sf-logo { height: 26px; width: auto; display: block; }
+.site-footer .sf-labs { height: 16px; width: auto; display: block; margin-left: 2px; } /* v6.9.5: 회사명 Ppippi Labs 글자 로고 */
 .site-footer .sf-about { text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; } /* 좁은 화면에서 줄이 나뉠 때 두 줄 길이를 고르게 */
 .site-footer .sf-contact { display: flex; align-items: center; gap: 12px; flex: none; }
 .site-footer .sf-wa { display: inline-flex; border-radius: 12px; line-height: 0; transition: transform .15s ease, filter .15s ease; }

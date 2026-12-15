@@ -287,3 +287,9 @@
 - 첨부 이미지(6종)를 잘라 `assets/img/tab-{dashboard,map,nearby,events,inbox,profile}-{64,128}.webp` 생성(라벨 알약 제거, 가장자리 페이드).
 - `index.html` #tabbar의 이모지 `.ti` → `<img class="ti-img">`. 비활성은 살짝 눌린 색, 활성/hover는 원색.
 - CSS: layout.css `.ti-img`(30px), tokens.css 쉬운모드 38px, premium.css 활성 drop-shadow 보라 계열로.
+
+
+## 0-41. v6.9.7 — 헤더·푸터 로고를 3D 이미지로 교체
+- 첨부 이미지에서 삐삐기·삐삐 글자·Ppippi Labs를 각각 오려(밝기 기반 배경 제거) `assets/img/hd-{pager,word,labs}-*.webp` 생성.
+- 헤더 `a.brand`: pager + word(.brand-mark) + labs(.brand-labs, ≥760px만). 3D 로고는 어두운 바탕이 필요해 어두운 둥근 판 위에 배치(밝은 헤더에서도 보이도록).
+- 푸터 `.sf-brand`도 같은 구성. 기존 logo-kr-*/ppippi-labs-* 파일은 관리자 화면 등에서 쓰므로 남겨 둠.
