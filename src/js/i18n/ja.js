@@ -187,6 +187,7 @@ export const ja = {
   "pl.newsOldest": "最新の記事は{ago}のものです・今日の記事はまだありません",
   "wel.globeTitleW": "世界のあちこちに、同世代の友だちがいます",
   "wel.globeHere": "あなたの近く",
+  "wel.pagerLbl": "ポケベル",
   "person.noBio": "紹介文はまだありません",
   "person.chat": "💬 チャット",
   "person.waved": "✓ あいさつ済み",

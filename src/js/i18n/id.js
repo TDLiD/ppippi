@@ -187,6 +187,7 @@ export const id = {
   "pl.newsOldest": "Artikel terbaru dari {ago} · belum ada berita hari ini",
   "wel.globeTitleW": "Teman seusiamu ada di seluruh dunia",
   "wel.globeHere": "Dekat kamu",
+  "wel.pagerLbl": "pager",
   "person.noBio": "Belum ada bio",
   "person.chat": "💬 Chat",
   "person.waved": "✓ Sudah menyapa",

@@ -187,6 +187,7 @@ export const ko = {
   "pl.newsOldest": "가장 최근 기사가 {ago} 것이에요 · 오늘 기사가 아직 없어요",
   "wel.globeTitleW": "전 세계 곳곳, 내 또래 친구가 있어요",
   "wel.globeHere": "여기, 내 근처",
+  "wel.pagerLbl": "삐삐",
   "person.noBio": "아직 소개글이 없어요",
   "person.chat": "💬 채팅",
   "person.waved": "✓ 인사함",

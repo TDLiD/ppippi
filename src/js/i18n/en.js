@@ -187,6 +187,7 @@ export const en = {
   "pl.newsOldest": "Newest article is from {ago} · nothing from today yet",
   "wel.globeTitleW": "Friends your age, all around the world",
   "wel.globeHere": "Near you",
+  "wel.pagerLbl": "pager",
   "person.noBio": "No bio yet",
   "person.chat": "💬 Chat",
   "person.waved": "✓ Waved",

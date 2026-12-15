@@ -8,6 +8,7 @@ import { createGlobe } from '../components/globe.js';
 import { PROMO_ART } from '../promo-art.js';
 import { startOrbit } from '../components/promo-orbit.js';
 import { flagOf, detectCountry, detectCountryByTz } from '../../utils/country.js';
+import { countryName } from '../../services/placeinfo.js';
 import { resolveGlobeTarget, buildTour } from '../../utils/globe-target.js';
 import { buildRegion, pinsFor, zoomable } from '../../utils/region-map.js';
 import { loadLand } from '../../utils/land-loader.js';
@@ -22,7 +23,7 @@ export function mount(root) {
   let globe = null;
   let stopOrbit = null;
   let slowTimer = 0;
-  let idleH = null; let unHome = null; let unMe = null;
+  let idleH = null; let unHome = null; let unMe = null; let unMq = null;
   const wrap = h('section', { class: 'page welcome' });
   // v5.2.2: 백엔드(Firebase)가 준비되기 전에도 체크·입력은 즉시 가능하고, 서버가 필요한 동작은 준비되는 순간 이어서 실행한다(예전엔 화면이 잠겨 탭이 무시됐다)
   const isEarly = () => store.get().early === true;
@@ -79,7 +80,12 @@ export function mount(root) {
         h('span', { class: 'neon-l2' }, ...t('wel.neon2').split('{img}').flatMap((part, i) => (i ? [h('img', { class: 'neon-word', src: 'assets/img/ppippi-word-120.webp', srcset: 'assets/img/ppippi-word-120.webp 1x, assets/img/ppippi-word-240.webp 2x', width: 61, height: 30, alt: '', decoding: 'async' }), part] : [part])).filter(Boolean))),
       h('figcaption', null, globeTitleEl, h('small', { text: t('wel.globeSub') })));
     // 열 래퍼(.wl): 모바일/태블릿에서는 display: contents 로 사라지고 grid-area 로 배치, PC 에서는 3열(소개 | 지구본 | 로그인)
-    wrap.append(h('div', { class: 'wl wl-a' }, heroBlock, features), panel, h('div', { class: 'wl wl-b' }, globeFig), promo);
+    // v6.9.0 PC 시안: 왼쪽 아래 삐삐 단말기(장식) · 하단 기능 바 5칸 · 오른쪽 아래 거리 사진 카드. 모바일·태블릿에서는 CSS 로 숨긴다(기존 카드 궤도 갤러리 유지)
+    const pager = h('div', { class: 'pager', 'aria-hidden': 'true' }, h('span', { class: 'pg-lcd', text: '7942-8282' }), h('span', { class: 'pg-lbl', text: t('wel.pagerLbl') }), h('i', { class: 'pg-dot' }));
+    const BAR = [['📍', 'grid'], ['💬', 'chat'], ['🎤', 'voice'], ['🎉', 'events'], ['🔒', 'safety']];
+    const featBar = h('ul', { class: 'fbar' }, BAR.map(([ic, id]) => h('li', null, h('b', { 'aria-hidden': 'true', text: ic }), h('strong', { text: t(`promo.${id}.t`) }), h('small', { text: t(`promo.${id}.d`) }))));
+    const pstreet = h('figure', { class: 'pstreet', 'aria-hidden': 'true' }, photo('assets/img/ppippi-street.webp', 1200, 655, ''), h('figcaption', null, h('strong', { text: t('promo.street.t') }), h('small', { text: t('promo.street.d') })));
+    wrap.append(h('div', { class: 'wl wl-a' }, heroBlock, features, pager), panel, h('div', { class: 'wl wl-b' }, globeFig), promo, featBar, pstreet);
     // v5.2.2: 무거운 3D(지구본 캔버스·카드 궤도)는 첫 화면이 그려지고 입력이 가능해진 뒤로 미룬다(저사양 폰에서 탭 반응 지연 방지)
     // v6.4.0: 방문자 위치/국가에 맞춰 지구본 시작 지점을 정한다 — 한국이면 기존 한반도 확대 연출, 그 밖의 나라는 그 나라 도시에서 시작해 세계 도시를 순회한다.
     // 위치는 홈이 그려진 뒤 늦게 잡힐 수 있어서, 처음에 위치 없이 시작했다면 위치가 감지되는 순간 한 번만 다시 맞춘다
@@ -91,7 +97,7 @@ export function mount(root) {
       let o = {};
       if (gt.mode === 'world') {
         // 한반도처럼 내 위치(또는 내 나라의 대표 도시)로 확대되어 핀이 꽂힌다. 해안선 데이터를 못 받거나 바다 한가운데면 도시 순회로 대체
-        const { lat, lon } = gt.stop; o = { mode: 'world', stops: buildTour(gt.stop), hereLabel: t('wel.globeHere') };
+        const { lat, lon } = gt.stop; o = { mode: 'world', stops: buildTour(gt.stop), hereLabel: t('wel.globeHere'), finalLabel: gt.stop.cc ? `${flagOf(gt.stop.cc)} ${countryName(gt.stop.cc, getLang())}`.trim() : t('wel.globeHere') };
         if (zoomable(lat, lon)) {
           const land = await loadLand();
           if (tok !== gTok || !wrap.isConnected) return; // 그 사이 다시 맞춰졌거나 화면을 떠남
@@ -100,12 +106,16 @@ export function mount(root) {
         }
       }
       if (tok !== gTok || !wrap.isConnected) return;
+      if (gt.mode !== 'world') o.finalLabel = `${flagOf('KR')} ${countryName('KR', getLang())}`.trim();
       globe?.destroy();
       globe = createGlobe(globeFig, o);
     };
     const startFx = () => {
       idleH = null; if (!wrap.isConnected) return;
-      stopOrbit = startOrbit(promo.firstChild, [...ringEl.children]); buildGlobe();
+      const pcMq = window.matchMedia?.('(min-width: 1400px) and (min-height: 740px)');
+      const orbitOn = () => { if (pcMq?.matches) { stopOrbit?.(); stopOrbit = null; } else if (!stopOrbit && wrap.isConnected) stopOrbit = startOrbit(promo.firstChild, [...ringEl.children]); };
+      orbitOn(); pcMq?.addEventListener?.('change', orbitOn); unMq = () => pcMq?.removeEventListener?.('change', orbitOn);
+      buildGlobe();
       if (gSrc !== 'gps') unMe = store.subscribe(['me'], () => { if (store.get().me && gSrc !== 'gps') { unMe?.(); unMe = null; buildGlobe(); } });
     };
     idleH = typeof requestIdleCallback === 'function' ? { id: requestIdleCallback(startFx, { timeout: 1500 }), idle: true } : { id: setTimeout(startFx, 400), idle: false };
@@ -308,5 +318,5 @@ export function mount(root) {
   root.append(wrap);
   if (isInviteVisit() && s.phase !== 'ready') { try { if (!sessionStorage.getItem('ppippi.invSeen')) { sessionStorage.setItem('ppippi.invSeen', '1'); setTimeout(() => toast(t('inv.welcome'), 'ok', 6000), 800); } } catch { /* 무시 */ } } // v6.1.0: 초대 링크로 온 사람에게 환영 안내
   const bgm = createBgm(s.phase === 'ready' && s.user && s.profile?.e ? { avatar: s.profile.e, uid: s.user.uid } : {}); root.append(bgm.el); // v6.0.11: 배경음악(음원이 있을 때만 버튼 표시)
-  return { unmount() { bgm.destroy(); clearTimeout(slowTimer); unHome?.(); unMe?.(); unMe = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
+  return { unmount() { bgm.destroy(); clearTimeout(slowTimer); unHome?.(); unMe?.(); unMe = null; unMq?.(); unMq = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
 }

@@ -63,13 +63,15 @@ function koreaData() {
   return KR_CACHE;
 }
 
-// 금빛 궤도 링(화면 기준 고정)
+// 네온 궤도 링 2개(화면 기준 고정): 분홍(A) · 파랑(B)
 const RING_R = 1.36, RING_TILT = 24 * D2R, RING_ROLL = -18 * D2R;
-const ringPoint = (a) => {
-  const x = Math.cos(a) * RING_R, z = Math.sin(a) * RING_R;
-  const y1 = -z * Math.sin(RING_TILT), z1 = z * Math.cos(RING_TILT);
-  return [x * Math.cos(RING_ROLL) - y1 * Math.sin(RING_ROLL), x * Math.sin(RING_ROLL) + y1 * Math.cos(RING_ROLL), z1];
+const RING2_R = 1.5, RING2_TILT = 20 * D2R, RING2_ROLL = 14 * D2R;
+const ringPointOf = (a, R0, tl, rl) => {
+  const x = Math.cos(a) * R0, z = Math.sin(a) * R0;
+  const y1 = -z * Math.sin(tl), z1 = z * Math.cos(tl);
+  return [x * Math.cos(rl) - y1 * Math.sin(rl), x * Math.sin(rl) + y1 * Math.cos(rl), z1];
 };
+const ringPoint = (a) => ringPointOf(a, RING_R, RING_TILT, RING_ROLL);
 
 /** 지구본을 container 에 그린다. 반환: { destroy } */
 // 세계 순회 모드 타임라인(초): 첫 바퀴는 7초 회전 후 첫 지점 도착, 이후 지점마다 2.2초 이동 + 2.4초 머무름
@@ -98,6 +100,7 @@ export function createGlobe(container, opts = {}) {
   const seoul = vec(sigLL[0], sigLL[1]); // 지구본 시기에 먼저 깜빡이는 점(한국은 서울, 지역은 내 위치)
   const PL = isKr ? PINS : zm ? zm.pins : PINS;
   const ring = Array.from({ length: 121 }, (_, i) => ringPoint((i / 120) * 6.2832));
+  const ring2 = Array.from({ length: 121 }, (_, i) => ringPointOf((i / 120) * 6.2832, RING2_R, RING2_TILT, RING2_ROLL));
   const order = PL.map((p, i) => ({ i, d: Math.hypot(p[0] - sigLL[0], (p[1] - sigLL[1]) * 0.81) })).sort((a, b) => a.d - b.d).map((o) => o.i); // 서울에서 바깥으로
   const rank = []; order.forEach((pi, r) => { rank[pi] = r; });
   const pins = PL.map(([la, lo, major, ko, en, dx], i) => ({ v: vec(la, lo), major: !!major, ko, en, dx: dx || 0, t0: T.PIN0 + rank[i] * (isKr ? 0.062 : 0.32), i }));
@@ -221,7 +224,9 @@ export function createGlobe(container, opts = {}) {
 
   function draw(now) {
     const time = (now - t0) / 1000;
-    const tq = reduce ? T.PIN0 + 6 : time % T.LOOP;
+    // v6.9.0: 내 나라(위치 기반) 연출은 한 바퀴(회전 → 확대 → 핀 → 축소) 뒤에 반복하지 않고, 지구본이 내 나라 쪽으로 멈춰 서서 크게 핀이 꽂힌 채 남는다
+    const finalT = koreaMode && !reduce ? Math.max(0, time - T.LOOP) : 0, inFinal = koreaMode && !reduce && time >= T.LOOP;
+    const tq = reduce ? T.PIN0 + 6 : inFinal ? T.OUT + T.ZOUT : time % T.LOOP;
     // ── 연출 상태 ──
     const rotU = clamp01(tq / T.ROT), rotE = 1 - (1 - rotU) * (1 - rotU);
     const zIn = ease3(clamp01((tq - T.ZS) / (T.ZE - T.ZS)));
@@ -229,9 +234,10 @@ export function createGlobe(container, opts = {}) {
     const zp = !koreaMode ? 0 : reduce ? 1 : zIn * (1 - zOut);
     const ws = koreaMode ? null : worldState(time);
     if (koreaMode) {
-      theta = ZO * D2R + (reduce ? 0 : 6.2832 * (1 - rotE)) + off;
+      theta = ZO * D2R + (reduce ? 0 : 6.2832 * (1 - rotE)) + off + (inFinal ? Math.sin(finalT * 0.45) * 0.16 * smooth(clamp01(finalT / 2)) : 0); // 최종 상태: ±9° 천천히 흔들리며 입체감 유지
       tilt = (14 + (ZL - 14 - PITCH / D2R) * smooth(clamp01(tq / T.ROT * 1.15))) * D2R;
       if (zOut > 0 || reduce) tilt = (ZL - PITCH / D2R) * D2R;
+      if (inFinal) tilt = ((ZL - PITCH / D2R) + (ZL * 0.9 - (ZL - PITCH / D2R)) * smooth(clamp01(finalT / 2.2))) * D2R; // 최종: 내 나라가 지구본 정면에 오도록 천천히 기울임
     } else { theta = ws.lon * D2R + off; tilt = ws.tilt * D2R; }
     c = Math.cos(theta); s = Math.sin(theta); ct = Math.cos(tilt); st = Math.sin(tilt);
     const kc = koreaMode ? rot(vec(ZL, ZO)) : [0, 0, -1];
@@ -255,7 +261,7 @@ export function createGlobe(container, opts = {}) {
 
     // 후광: 지구본 시기에는 구 주변, 확대 후에는 지도 바닥의 금빛 노을
     let g = ctx.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.75);
-    g.addColorStop(0, 'rgba(255,190,90,0.34)'); g.addColorStop(0.3, 'rgba(255,70,140,0.18)'); g.addColorStop(0.65, 'rgba(110,70,255,0.1)'); g.addColorStop(1, 'rgba(60,40,160,0)');
+    g.addColorStop(0, 'rgba(120,150,255,0.40)'); g.addColorStop(0.3, 'rgba(190,80,255,0.2)'); g.addColorStop(0.65, 'rgba(110,70,255,0.12)'); g.addColorStop(1, 'rgba(60,40,160,0)');
     ctx.globalAlpha = globeA; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.75, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
     if (mapA > 0) {
       const rr = Math.max(W, H) * 0.62;
@@ -264,16 +270,37 @@ export function createGlobe(container, opts = {}) {
       ctx.globalAlpha = mapA; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
     }
 
-    if (globeA > 0.01) { ctx.globalAlpha = globeA; strokePath(ring, visibleAt, 'rgba(255,214,140,0.5)', 1.3, true); ctx.globalAlpha = 1; }
+    if (globeA > 0.01) { // 뒤쪽 궤도(구 뒤로 지나가는 부분 포함 전체를 흐리게)
+      ctx.globalAlpha = globeA; ctx.lineCap = 'round';
+      strokePath(ring2, visibleAt, 'rgba(120,140,255,0.22)', 4, true); strokePath(ring2, visibleAt, 'rgba(150,170,255,0.5)', 1.2, true);
+      strokePath(ring, visibleAt, 'rgba(255,90,210,0.2)', 4.5, true); strokePath(ring, visibleAt, 'rgba(255,130,225,0.5)', 1.3, true);
+      ctx.globalAlpha = 1;
+    }
 
     // 구 본체(확대되면 화면을 덮는 지면이 된다)
     if (zoom < 3) {
-      g = ctx.createRadialGradient(ccx - Rz * 0.38, ccy - Rz * 0.42, Rz * 0.1, ccx, ccy, Rz * 1.02);
-      g.addColorStop(0, '#2b2468'); g.addColorStop(0.55, '#130e45'); g.addColorStop(1, '#060319');
+      // 바다: 왼쪽 위에서 비추는 빛 → 푸른 보라 그라데이션(입체감)
+      g = ctx.createRadialGradient(ccx - Rz * 0.42, ccy - Rz * 0.46, Rz * 0.05, ccx - Rz * 0.1, ccy - Rz * 0.1, Rz * 1.08);
+      g.addColorStop(0, '#4440d4'); g.addColorStop(0.3, '#251f9c'); g.addColorStop(0.62, '#0f0c4e'); g.addColorStop(1, '#040220');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ccx, ccy, Rz, 0, 6.2832); ctx.fill();
-      g = ctx.createRadialGradient(ccx, ccy, Rz * 0.78, ccx, ccy, Rz);
-      g.addColorStop(0, 'rgba(255,200,120,0)'); g.addColorStop(1, 'rgba(255,200,120,0.42)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ccx, ccy, Rz, 0, 6.2832); ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.arc(ccx, ccy, Rz, 0, 6.2832); ctx.clip();
+      // 어두운 쪽(오른쪽 아래) 그림자 — 낮/밤 경계가 부드럽게 번진다
+      g = ctx.createRadialGradient(ccx + Rz * 0.62, ccy + Rz * 0.5, Rz * 0.15, ccx + Rz * 0.62, ccy + Rz * 0.5, Rz * 1.35);
+      g.addColorStop(0, 'rgba(1,0,18,0.88)'); g.addColorStop(0.55, 'rgba(1,0,18,0.45)'); g.addColorStop(1, 'rgba(1,0,18,0)');
+      ctx.fillStyle = g; ctx.fillRect(ccx - Rz, ccy - Rz, Rz * 2, Rz * 2);
+      // 가장자리 대기(림 라이트): 푸른색 → 분홍
+      g = ctx.createRadialGradient(ccx, ccy, Rz * 0.74, ccx, ccy, Rz);
+      g.addColorStop(0, 'rgba(120,170,255,0)'); g.addColorStop(0.72, 'rgba(120,170,255,0.18)'); g.addColorStop(1, 'rgba(255,120,230,0.55)');
+      ctx.fillStyle = g; ctx.fillRect(ccx - Rz, ccy - Rz, Rz * 2, Rz * 2);
+      // 하이라이트(반짝이는 반사)
+      g = ctx.createRadialGradient(ccx - Rz * 0.48, ccy - Rz * 0.52, 0, ccx - Rz * 0.48, ccy - Rz * 0.52, Rz * 0.42);
+      g.addColorStop(0, 'rgba(235,240,255,0.26)'); g.addColorStop(1, 'rgba(235,240,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(ccx - Rz, ccy - Rz, Rz * 2, Rz * 2);
+      ctx.restore();
+      // 바깥 대기 글로우
+      g = ctx.createRadialGradient(ccx, ccy, Rz * 0.98, ccx, ccy, Rz * 1.13);
+      g.addColorStop(0, 'rgba(140,170,255,0.5)'); g.addColorStop(0.5, 'rgba(190,110,255,0.18)'); g.addColorStop(1, 'rgba(140,110,255,0)');
+      ctx.globalAlpha = globeA; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ccx, ccy, Rz * 1.13, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
     } else {
       g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#0d0a33'); g.addColorStop(0.55, '#150f48'); g.addColorStop(1, '#0a0624');
@@ -305,10 +332,10 @@ export function createGlobe(container, opts = {}) {
       for (const p0 of land) {
         const p = rot(p0);
         if (p[2] < -0.02) { if (globeA > 0.5) { ctx.fillStyle = `rgba(255,214,150,${0.07 * globeA})`; const [x, y] = scr(p); ctx.fillRect(x - 0.7, y - 0.7, 1.4, 1.4); } continue; }
-        const lit = Math.max(0, Math.min(1, 0.5 + 0.5 * (-0.45 * p[0] + 0.4 * p[1] + 0.8 * p[2])));
+        const lit = Math.max(0, Math.min(1, 0.5 + 0.62 * (-0.55 * p[0] + 0.45 * p[1] + 0.7 * p[2])));
         const r = Rz * 0.0072 * (0.55 + 0.7 * p[2]);
         const [x, y] = scr(p);
-        ctx.fillStyle = `rgba(${235 + 20 * lit | 0},${170 + 55 * lit | 0},${90 + 60 * lit | 0},${(0.32 + 0.68 * lit * (0.4 + 0.6 * p[2])) * globeA})`;
+        ctx.fillStyle = `rgba(${150 + 105 * lit | 0},${190 + 55 * lit | 0},${120 + 40 * lit | 0},${(0.3 + 0.7 * lit * (0.4 + 0.6 * p[2])) * globeA})`; // 밝은 쪽은 연한 금록, 어두운 쪽은 푸르게 가라앉음
         ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
       }
     }
@@ -349,8 +376,8 @@ export function createGlobe(container, opts = {}) {
       const reveal = reduce ? 99 : ZL - 2.9 + 6.0 * smooth(clamp01((tq - (T.ZE - 0.9)) / 2.0));
       for (let k = 0; k < kr.rings.length; k++) {
         topPath(kr.rings[k], lift);
-        const fa = (isKr ? 0.2 + 0.2 * pulse * (1 - mapA) : 0) + 0.42 * mapA;
-        ctx.fillStyle = `rgba(${210 + 30 * pulse | 0},${140 + 30 * pulse | 0},${70},${fa * facing})`; ctx.fill();
+        const fa = (isKr || inFinal ? 0.2 + 0.2 * pulse * (1 - mapA) : 0) + 0.42 * mapA;
+        ctx.fillStyle = inFinal ? `rgba(255,${100 + 30 * pulse | 0},190,${(0.34 + 0.2 * pulse) * facing * clamp01(finalT / 0.8)})` : `rgba(${210 + 30 * pulse | 0},${140 + 30 * pulse | 0},${70},${fa * facing})`; ctx.fill();
       }
       if (mapA > 0.05) {
         const dotPx = Math.max(1.3, Rz * 0.00036);
@@ -366,16 +393,16 @@ export function createGlobe(container, opts = {}) {
       }
       for (const rv of kr.rings) {
         topPath(rv, lift); ctx.lineJoin = 'round';
-        const sa = isKr ? 1 : mapA; if (sa < 0.01) continue;
-        ctx.lineWidth = 5; ctx.strokeStyle = `rgba(255,150,90,${0.16 * (0.4 + mapA) * sa})`; ctx.stroke();
-        ctx.lineWidth = 1.5; ctx.strokeStyle = `rgba(255,236,190,${(0.55 + 0.4 * mapA) * sa})`; ctx.stroke();
+        const sa = isKr ? 1 : inFinal ? clamp01(finalT / 0.8) : mapA; if (sa < 0.01) continue;
+        ctx.lineWidth = 5; ctx.strokeStyle = inFinal ? `rgba(255,110,200,${0.3 * sa})` : `rgba(255,150,90,${0.16 * (0.4 + mapA) * sa})`; ctx.stroke();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = inFinal ? `rgba(255,200,240,${0.95 * sa})` : `rgba(255,236,190,${(0.55 + 0.4 * mapA) * sa})`; ctx.stroke();
       }
       ctx.globalAlpha = 1;
     }
 
     // 지구본 시기의 서울 신호(핀이 꽂히기 전)
     const sp = rot(seoul);
-    if (koreaMode && sp[2] > 0.05 && globeA > 0.05) {
+    if (koreaMode && !inFinal && sp[2] > 0.05 && globeA > 0.05) {
       const [bx, by] = scr(sp), tip = scr(rot(seoul, 1.14)), pl = 0.5 + 0.5 * Math.sin(time * 3.4);
       ctx.globalAlpha = globeA * clamp01((sp[2] - 0.05) / 0.2);
       ctx.strokeStyle = 'rgba(255,240,215,0.85)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tip[0], tip[1]); ctx.stroke();
@@ -384,6 +411,43 @@ export function createGlobe(container, opts = {}) {
       ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(tip[0], tip[1], hr * (1.6 + pl), 0, 6.2832); ctx.fill();
       ctx.fillStyle = '#ff3d7f'; ctx.beginPath(); ctx.arc(tip[0], tip[1], hr, 0, 6.2832); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(tip[0] - hr * 0.3, tip[1] - hr * 0.35, hr * 0.25, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // v6.9.0 최종 상태: 내 나라 위에 큰 핀이 떨어져 꽂히고(낙하 → 통통), 구면 위로 파문이 퍼지며 이름표가 뜬다
+    if (inFinal && sp[2] > 0.08) {
+      const lt = finalT, fa = clamp01(lt / 0.4) * clamp01((sp[2] - 0.08) / 0.2);
+      let drop = 0; if (lt < 0.7) drop = R * 0.9 * (1 - (lt / 0.7) * (lt / 0.7)); else if (lt < 1.2) drop = R * 0.06 * Math.sin(Math.PI * ((lt - 0.7) / 0.5)) * (1 - (lt - 0.7) / 0.5);
+      const [bx, by] = scr(sp), tipP = scr(rot(seoul, 1.2)), hr = R * 0.052, stem = Math.hypot(tipP[0] - bx, tipP[1] - by);
+      const tx = bx + (tipP[0] - bx) * 0.5, ty = by - Math.max(stem, R * 0.16) - drop, blink = 0.5 + 0.5 * Math.sin(time * 3.4);
+      ctx.globalAlpha = fa;
+      if (lt > 0.7) for (let k = 0; k < 3; k++) { // 구면 위 파문 3겹
+        const ph = ((lt - 0.7) * 0.55 + k / 3) % 1, rho = 0.8 + 11 * ph;
+        ctx.lineWidth = 1.8; ctx.strokeStyle = `rgba(255,130,200,${(1 - ph) * 0.85})`; ctx.beginPath(); let pen = false;
+        for (let q = 0; q <= 48; q++) {
+          const ang = (q / 48) * 6.2832, pp = rot(vec(Math.max(-89, Math.min(89, sigLL[0] + rho * Math.cos(ang))), sigLL[1] + (rho * Math.sin(ang)) / Math.max(0.2, Math.cos(sigLL[0] * D2R))));
+          if (pp[2] < 0.02) { pen = false; continue; }
+          const [x, y] = scr(pp); if (pen) ctx.lineTo(x, y); else { ctx.moveTo(x, y); pen = true; }
+        }
+        ctx.stroke();
+      }
+      ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, R * 0.012); ctx.strokeStyle = 'rgba(255,245,230,0.95)'; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty + hr * 0.7); ctx.stroke();
+      let gg = ctx.createRadialGradient(tx, ty, hr * 0.3, tx, ty, hr * (2.2 + blink));
+      gg.addColorStop(0, `rgba(255,70,170,${0.45 + 0.35 * blink})`); gg.addColorStop(1, 'rgba(255,70,170,0)');
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(tx, ty, hr * (2.2 + blink), 0, 6.2832); ctx.fill();
+      gg = ctx.createRadialGradient(tx - hr * 0.35, ty - hr * 0.4, hr * 0.1, tx, ty, hr);
+      gg.addColorStop(0, '#fff0f8'); gg.addColorStop(0.4, '#ff4fb0'); gg.addColorStop(1, '#a0106a');
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(tx, ty, hr, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.arc(tx - hr * 0.32, ty - hr * 0.36, hr * 0.22, 0, 6.2832); ctx.fill();
+      const label = opts.finalLabel;
+      if (label && lt > 0.9) {
+        const fs = Math.max(13, R * 0.078); ctx.font = `800 ${fs}px system-ui, sans-serif`;
+        const w = ctx.measureText(label).width + fs * 1.4, h2 = fs * 1.7, lx = tx - w / 2, ly = ty - hr - h2 - 8;
+        ctx.globalAlpha = fa * clamp01((lt - 0.9) / 0.4);
+        ctx.fillStyle = 'rgba(30,10,60,0.88)'; ctx.strokeStyle = 'rgba(255,150,225,0.95)'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx, ly, w, h2, h2 / 2); else ctx.rect(lx, ly, w, h2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffe3f4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, lx + w / 2, ly + h2 / 2 + 0.5);
+      }
       ctx.globalAlpha = 1;
     }
 
@@ -444,14 +508,11 @@ export function createGlobe(container, opts = {}) {
     // 궤도 링의 앞쪽 절반 + 위성(지구본 시기)
     if (globeA > 0.02) {
       ctx.globalAlpha = globeA;
-      strokePath(ring, (p) => p[2] > 0, 'rgba(255,226,170,0.92)', 1.8, true);
-      const sa = time * 0.55, spt = ringPoint(sa);
-      if (visibleAt(spt)) {
-        const [x, y] = scrFix(spt);
-        const sg = ctx.createRadialGradient(x, y, 0, x, y, R * 0.09);
-        sg.addColorStop(0, 'rgba(255,245,210,1)'); sg.addColorStop(0.3, 'rgba(255,200,110,0.7)'); sg.addColorStop(1, 'rgba(255,170,60,0)');
-        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x, y, R * 0.09, 0, 6.2832); ctx.fill();
-      }
+      ctx.lineCap = 'round';
+      strokePath(ring, (p) => p[2] > 0, 'rgba(255,90,210,0.28)', 6, true); strokePath(ring, (p) => p[2] > 0, 'rgba(255,170,240,0.95)', 1.9, true);
+      strokePath(ring2, (p) => p[2] > 0, 'rgba(110,130,255,0.26)', 6, true); strokePath(ring2, (p) => p[2] > 0, 'rgba(170,190,255,0.9)', 1.6, true);
+      const sat = (pt, col) => { if (!visibleAt(pt)) return; const [x, y] = scrFix(pt), rr = R * 0.085; const sg = ctx.createRadialGradient(x, y, 0, x, y, rr); sg.addColorStop(0, 'rgba(255,255,255,1)'); sg.addColorStop(0.3, col); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x, y, rr, 0, 6.2832); ctx.fill(); };
+      sat(ringPoint(time * 0.55), 'rgba(255,120,220,0.8)'); sat(ringPointOf(-time * 0.4 + 2, RING2_R, RING2_TILT, RING2_ROLL), 'rgba(130,160,255,0.8)');
       ctx.globalAlpha = 1;
     }
   }
@@ -495,7 +556,7 @@ export function createGlobe(container, opts = {}) {
     /** 테스트/미리보기용: 연출 시각(초)으로 점프 */
     _seek(sec) { t0 = performance.now() - sec * 1000; draw(performance.now()); },
     /** 테스트용: 모드와 (세계 모드면) 해당 시각의 카메라 경도·꽂힌 핀 수 */
-    _info(sec) { if (koreaMode) return { mode: isKr ? 'korea' : 'zoom', pins: pins.length, center: [ZL, ZO] }; const w = worldState(sec ?? (performance.now() - t0) / 1000); return { mode: 'world', lon: w.lon, shown: w.arr.filter((a) => w.tq >= a).length, first: [stops[0].lat, stops[0].lon] }; },
+    _info(sec) { if (koreaMode) return { mode: isKr ? 'korea' : 'zoom', pins: pins.length, center: [ZL, ZO], final: (sec ?? (performance.now() - t0) / 1000) >= T.LOOP }; const w = worldState(sec ?? (performance.now() - t0) / 1000); return { mode: 'world', lon: w.lon, shown: w.arr.filter((a) => w.tq >= a).length, first: [stops[0].lat, stops[0].lon] }; },
   };
   container._globe = api; // 테스트용 접근
   return api;
