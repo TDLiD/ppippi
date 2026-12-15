@@ -261,19 +261,19 @@ export function createGlobe(container, opts = {}) {
 
     // 후광: 지구본 시기에는 구 주변, 확대 후에는 지도 바닥의 금빛 노을
     let g = ctx.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.75);
-    g.addColorStop(0, 'rgba(120,150,255,0.40)'); g.addColorStop(0.3, 'rgba(190,80,255,0.2)'); g.addColorStop(0.65, 'rgba(110,70,255,0.12)'); g.addColorStop(1, 'rgba(60,40,160,0)');
+    g.addColorStop(0, 'rgba(90,110,200,0.26)'); g.addColorStop(0.3, 'rgba(240,190,100,0.13)'); g.addColorStop(0.65, 'rgba(60,60,170,0.10)'); g.addColorStop(1, 'rgba(30,30,90,0)');
     ctx.globalAlpha = globeA; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.75, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
     if (mapA > 0) {
       const rr = Math.max(W, H) * 0.62;
       g = ctx.createRadialGradient(cx, cy * 1.02, rr * 0.1, cx, cy * 1.02, rr);
-      g.addColorStop(0, 'rgba(255,170,90,0.26)'); g.addColorStop(0.45, 'rgba(255,60,130,0.12)'); g.addColorStop(1, 'rgba(60,40,160,0)');
+      g.addColorStop(0, 'rgba(255,170,90,0.26)'); g.addColorStop(0.45, 'rgba(255,60,130,0.12)'); g.addColorStop(1, 'rgba(30,30,90,0)');
       ctx.globalAlpha = mapA; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
     }
 
     if (globeA > 0.01) { // 뒤쪽 궤도(구 뒤로 지나가는 부분 포함 전체를 흐리게)
       ctx.globalAlpha = globeA; ctx.lineCap = 'round';
-      strokePath(ring2, visibleAt, 'rgba(120,140,255,0.22)', 4, true); strokePath(ring2, visibleAt, 'rgba(150,170,255,0.5)', 1.2, true);
-      strokePath(ring, visibleAt, 'rgba(255,90,210,0.2)', 4.5, true); strokePath(ring, visibleAt, 'rgba(255,130,225,0.5)', 1.3, true);
+      strokePath(ring2, visibleAt, 'rgba(100,150,210,0.2)', 4, true); strokePath(ring2, visibleAt, 'rgba(130,180,230,0.5)', 1.2, true);
+      strokePath(ring, visibleAt, 'rgba(240,190,100,0.2)', 4.5, true); strokePath(ring, visibleAt, 'rgba(255,215,140,0.5)', 1.3, true);
       ctx.globalAlpha = 1;
     }
 
@@ -281,7 +281,7 @@ export function createGlobe(container, opts = {}) {
     if (zoom < 3) {
       // 바다: 왼쪽 위에서 비추는 빛 → 푸른 보라 그라데이션(입체감)
       g = ctx.createRadialGradient(ccx - Rz * 0.42, ccy - Rz * 0.46, Rz * 0.05, ccx - Rz * 0.1, ccy - Rz * 0.1, Rz * 1.08);
-      g.addColorStop(0, '#4440d4'); g.addColorStop(0.3, '#251f9c'); g.addColorStop(0.62, '#0f0c4e'); g.addColorStop(1, '#040220');
+      g.addColorStop(0, '#2a3070'); g.addColorStop(0.3, '#171b4a'); g.addColorStop(0.62, '#0a0c28'); g.addColorStop(1, '#030412');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ccx, ccy, Rz, 0, 6.2832); ctx.fill();
       ctx.save(); ctx.beginPath(); ctx.arc(ccx, ccy, Rz, 0, 6.2832); ctx.clip();
       // 어두운 쪽(오른쪽 아래) 그림자 — 낮/밤 경계가 부드럽게 번진다
@@ -290,7 +290,7 @@ export function createGlobe(container, opts = {}) {
       ctx.fillStyle = g; ctx.fillRect(ccx - Rz, ccy - Rz, Rz * 2, Rz * 2);
       // 가장자리 대기(림 라이트): 푸른색 → 분홍
       g = ctx.createRadialGradient(ccx, ccy, Rz * 0.74, ccx, ccy, Rz);
-      g.addColorStop(0, 'rgba(120,170,255,0)'); g.addColorStop(0.72, 'rgba(120,170,255,0.18)'); g.addColorStop(1, 'rgba(255,120,230,0.55)');
+      g.addColorStop(0, 'rgba(120,170,255,0)'); g.addColorStop(0.72, 'rgba(120,170,255,0.18)'); g.addColorStop(1, 'rgba(245,205,120,0.5)');
       ctx.fillStyle = g; ctx.fillRect(ccx - Rz, ccy - Rz, Rz * 2, Rz * 2);
       // 하이라이트(반짝이는 반사)
       g = ctx.createRadialGradient(ccx - Rz * 0.48, ccy - Rz * 0.52, 0, ccx - Rz * 0.48, ccy - Rz * 0.52, Rz * 0.42);
@@ -298,8 +298,8 @@ export function createGlobe(container, opts = {}) {
       ctx.fillStyle = g; ctx.fillRect(ccx - Rz, ccy - Rz, Rz * 2, Rz * 2);
       ctx.restore();
       // 바깥 대기 글로우
-      g = ctx.createRadialGradient(ccx, ccy, Rz * 0.98, ccx, ccy, Rz * 1.13);
-      g.addColorStop(0, 'rgba(140,170,255,0.5)'); g.addColorStop(0.5, 'rgba(190,110,255,0.18)'); g.addColorStop(1, 'rgba(140,110,255,0)');
+      g = ctx.createRadialGradient(ccx, ccy, Rz * 0.96, ccx, ccy, Rz * 1.13); // 안쪽(0)은 투명으로 시작해야 구 전체가 뿌옇게 덮이지 않는다
+      g.addColorStop(0, 'rgba(140,170,255,0)'); g.addColorStop(0.23, 'rgba(150,175,235,0.4)'); g.addColorStop(0.6, 'rgba(240,190,100,0.13)'); g.addColorStop(1, 'rgba(240,190,100,0)');
       ctx.globalAlpha = globeA; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ccx, ccy, Rz * 1.13, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
     } else {
       g = ctx.createLinearGradient(0, 0, 0, H);
@@ -377,7 +377,7 @@ export function createGlobe(container, opts = {}) {
       for (let k = 0; k < kr.rings.length; k++) {
         topPath(kr.rings[k], lift);
         const fa = (isKr || inFinal ? 0.2 + 0.2 * pulse * (1 - mapA) : 0) + 0.42 * mapA;
-        ctx.fillStyle = inFinal ? `rgba(255,${100 + 30 * pulse | 0},190,${(0.34 + 0.2 * pulse) * facing * clamp01(finalT / 0.8)})` : `rgba(${210 + 30 * pulse | 0},${140 + 30 * pulse | 0},${70},${fa * facing})`; ctx.fill();
+        ctx.fillStyle = inFinal ? `rgba(255,${170 + 30 * pulse | 0},80,${(0.34 + 0.2 * pulse) * facing * clamp01(finalT / 0.8)})` : `rgba(${210 + 30 * pulse | 0},${140 + 30 * pulse | 0},${70},${fa * facing})`; ctx.fill();
       }
       if (mapA > 0.05) {
         const dotPx = Math.max(1.3, Rz * 0.00036);
@@ -394,8 +394,8 @@ export function createGlobe(container, opts = {}) {
       for (const rv of kr.rings) {
         topPath(rv, lift); ctx.lineJoin = 'round';
         const sa = isKr ? 1 : inFinal ? clamp01(finalT / 0.8) : mapA; if (sa < 0.01) continue;
-        ctx.lineWidth = 5; ctx.strokeStyle = inFinal ? `rgba(255,110,200,${0.3 * sa})` : `rgba(255,150,90,${0.16 * (0.4 + mapA) * sa})`; ctx.stroke();
-        ctx.lineWidth = 1.5; ctx.strokeStyle = inFinal ? `rgba(255,200,240,${0.95 * sa})` : `rgba(255,236,190,${(0.55 + 0.4 * mapA) * sa})`; ctx.stroke();
+        ctx.lineWidth = 5; ctx.strokeStyle = inFinal ? `rgba(255,200,110,${0.3 * sa})` : `rgba(255,150,90,${0.16 * (0.4 + mapA) * sa})`; ctx.stroke();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = inFinal ? `rgba(255,226,160,${0.95 * sa})` : `rgba(255,236,190,${(0.55 + 0.4 * mapA) * sa})`; ctx.stroke();
       }
       ctx.globalAlpha = 1;
     }
@@ -423,7 +423,7 @@ export function createGlobe(container, opts = {}) {
       ctx.globalAlpha = fa;
       if (lt > 0.7) for (let k = 0; k < 3; k++) { // 구면 위 파문 3겹
         const ph = ((lt - 0.7) * 0.55 + k / 3) % 1, rho = 0.8 + 11 * ph;
-        ctx.lineWidth = 1.8; ctx.strokeStyle = `rgba(255,130,200,${(1 - ph) * 0.85})`; ctx.beginPath(); let pen = false;
+        ctx.lineWidth = 1.8; ctx.strokeStyle = `rgba(255,205,120,${(1 - ph) * 0.85})`; ctx.beginPath(); let pen = false;
         for (let q = 0; q <= 48; q++) {
           const ang = (q / 48) * 6.2832, pp = rot(vec(Math.max(-89, Math.min(89, sigLL[0] + rho * Math.cos(ang))), sigLL[1] + (rho * Math.sin(ang)) / Math.max(0.2, Math.cos(sigLL[0] * D2R))));
           if (pp[2] < 0.02) { pen = false; continue; }
@@ -433,10 +433,10 @@ export function createGlobe(container, opts = {}) {
       }
       ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, R * 0.012); ctx.strokeStyle = 'rgba(255,245,230,0.95)'; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty + hr * 0.7); ctx.stroke();
       let gg = ctx.createRadialGradient(tx, ty, hr * 0.3, tx, ty, hr * (2.2 + blink));
-      gg.addColorStop(0, `rgba(255,70,170,${0.45 + 0.35 * blink})`); gg.addColorStop(1, 'rgba(255,70,170,0)');
+      gg.addColorStop(0, `rgba(255,90,90,${0.45 + 0.35 * blink})`); gg.addColorStop(1, 'rgba(255,90,90,0)');
       ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(tx, ty, hr * (2.2 + blink), 0, 6.2832); ctx.fill();
       gg = ctx.createRadialGradient(tx - hr * 0.35, ty - hr * 0.4, hr * 0.1, tx, ty, hr);
-      gg.addColorStop(0, '#fff0f8'); gg.addColorStop(0.4, '#ff4fb0'); gg.addColorStop(1, '#a0106a');
+      gg.addColorStop(0, '#fff0e6'); gg.addColorStop(0.4, '#ff5a4f'); gg.addColorStop(1, '#a01a10');
       ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(tx, ty, hr, 0, 6.2832); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.arc(tx - hr * 0.32, ty - hr * 0.36, hr * 0.22, 0, 6.2832); ctx.fill();
       const label = opts.finalLabel;
@@ -444,9 +444,9 @@ export function createGlobe(container, opts = {}) {
         const fs = Math.max(13, R * 0.078); ctx.font = `800 ${fs}px system-ui, sans-serif`;
         const w = ctx.measureText(label).width + fs * 1.4, h2 = fs * 1.7, lx = tx - w / 2, ly = ty - hr - h2 - 8;
         ctx.globalAlpha = fa * clamp01((lt - 0.9) / 0.4);
-        ctx.fillStyle = 'rgba(30,10,60,0.88)'; ctx.strokeStyle = 'rgba(255,150,225,0.95)'; ctx.lineWidth = 1.4;
+        ctx.fillStyle = 'rgba(10,10,28,0.88)'; ctx.strokeStyle = 'rgba(245,205,120,0.95)'; ctx.lineWidth = 1.4;
         ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx, ly, w, h2, h2 / 2); else ctx.rect(lx, ly, w, h2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ffe3f4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, lx + w / 2, ly + h2 / 2 + 0.5);
+        ctx.fillStyle = '#ffe9b0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, lx + w / 2, ly + h2 / 2 + 0.5);
       }
       ctx.globalAlpha = 1;
     }
@@ -509,10 +509,10 @@ export function createGlobe(container, opts = {}) {
     if (globeA > 0.02) {
       ctx.globalAlpha = globeA;
       ctx.lineCap = 'round';
-      strokePath(ring, (p) => p[2] > 0, 'rgba(255,90,210,0.28)', 6, true); strokePath(ring, (p) => p[2] > 0, 'rgba(255,170,240,0.95)', 1.9, true);
-      strokePath(ring2, (p) => p[2] > 0, 'rgba(110,130,255,0.26)', 6, true); strokePath(ring2, (p) => p[2] > 0, 'rgba(170,190,255,0.9)', 1.6, true);
+      strokePath(ring, (p) => p[2] > 0, 'rgba(240,190,100,0.28)', 6, true); strokePath(ring, (p) => p[2] > 0, 'rgba(255,220,150,0.95)', 1.9, true);
+      strokePath(ring2, (p) => p[2] > 0, 'rgba(100,150,210,0.24)', 6, true); strokePath(ring2, (p) => p[2] > 0, 'rgba(150,200,240,0.9)', 1.6, true);
       const sat = (pt, col) => { if (!visibleAt(pt)) return; const [x, y] = scrFix(pt), rr = R * 0.085; const sg = ctx.createRadialGradient(x, y, 0, x, y, rr); sg.addColorStop(0, 'rgba(255,255,255,1)'); sg.addColorStop(0.3, col); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x, y, rr, 0, 6.2832); ctx.fill(); };
-      sat(ringPoint(time * 0.55), 'rgba(255,120,220,0.8)'); sat(ringPointOf(-time * 0.4 + 2, RING2_R, RING2_TILT, RING2_ROLL), 'rgba(130,160,255,0.8)');
+      sat(ringPoint(time * 0.55), 'rgba(255,215,140,0.9)'); sat(ringPointOf(-time * 0.4 + 2, RING2_R, RING2_TILT, RING2_ROLL), 'rgba(120,170,230,0.8)');
       ctx.globalAlpha = 1;
     }
   }
