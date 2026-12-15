@@ -66,6 +66,10 @@
 .tabbar a[aria-current='page']::before { content: ''; position: absolute; top: 0; width: 28px; height: 3px; border-radius: 0 0 3px 3px; background: var(--brand); }
 .tabbar .ti { font-size: 21px; line-height: 1; filter: grayscale(0.7); }
 .tabbar a[aria-current='page'] .ti { filter: none; }
+/* v6.9.6: 메뉴 아이콘을 3D 이미지로(이모지 대신). 비활성은 살짝 눌러 두고 활성은 선명하게 */
+.tabbar .ti { display: grid; place-items: center; }
+.tabbar .ti-img { display: block; width: 30px; height: 30px; object-fit: contain; filter: saturate(0.8) brightness(0.92); transition: filter .25s, transform .25s; }
+.tabbar a:hover .ti-img, .tabbar a[aria-current='page'] .ti-img { filter: none; }
 .badge {
   position: absolute; top: 6px; left: calc(50% + 6px);
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;

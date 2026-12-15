@@ -36,7 +36,7 @@ body::before {
 .tabbar a { transition: color 0.2s, background 0.25s var(--ease), transform 0.25s var(--ease); }
 .tabbar .ti { transition: transform 0.3s var(--ease), filter 0.3s; }
 .tabbar a[aria-current='page'] { color: var(--brand-strong); }
-.tabbar a[aria-current='page'] .ti { transform: translateY(-2px) scale(1.12); filter: drop-shadow(0 5px 6px rgb(255 61 127 / 45%)); }
+.tabbar a[aria-current='page'] .ti { transform: translateY(-2px) scale(1.08); filter: drop-shadow(0 5px 8px rgb(120 90 255 / 45%)); }
 .tabbar a[aria-current='page']::before { width: 34px; background: var(--grad); box-shadow: 0 2px 10px rgb(255 61 127 / 60%); }
 .badge { background: var(--grad); box-shadow: 0 3px 8px -2px rgb(255 61 127 / 60%); }
 @media (min-width: 700px) {

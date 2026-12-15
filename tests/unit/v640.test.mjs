@@ -37,7 +37,7 @@ test('도시 표: 모두 유효한 국가 코드와 좌표', () => {
   for (const [cc, c] of Object.entries(CITIES)) { assert.ok(ok.has(cc), cc); assert.ok(Math.abs(c[0]) <= 90 && Math.abs(c[1]) <= 180, cc); assert.ok(c[2] && c[3], cc); }
 });
 
-// ── v6.9.5: 지역 확대 지도 ──
+// ── v6.9.6: 지역 확대 지도 ──
 import { readFileSync } from 'node:fs';
 import { parseLand, clipRect, buildRegion, pinsFor, zoomable, CITY_DB } from '../../src/js/utils/region-map.js';
 const LAND = parseLand(readFileSync(new URL('../../assets/data/land-50m.txt', import.meta.url), 'utf8'));

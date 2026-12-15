@@ -281,3 +281,9 @@
 - 뉴스 캐시: GitHub Actions `refresh-news` (Secrets 두 개 필요) 또는 PC `functions/scripts/refresh-news.bat`
 - 규칙 테스트: `npm run test:rules-sim` 통과 · `npm run test:rules` **PC에서 미실행**
 - Cloud Functions: 코드 존재, 미배포(Spark)
+
+
+## 0-40. v6.9.6 — 메뉴 탭 아이콘을 3D 이미지로 교체
+- 첨부 이미지(6종)를 잘라 `assets/img/tab-{dashboard,map,nearby,events,inbox,profile}-{64,128}.webp` 생성(라벨 알약 제거, 가장자리 페이드).
+- `index.html` #tabbar의 이모지 `.ti` → `<img class="ti-img">`. 비활성은 살짝 눌린 색, 활성/hover는 원색.
+- CSS: layout.css `.ti-img`(30px), tokens.css 쉬운모드 38px, premium.css 활성 drop-shadow 보라 계열로.
