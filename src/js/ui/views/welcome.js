@@ -23,8 +23,10 @@ export function mount(root) {
   let globe = null;
   let stopOrbit = null;
   let slowTimer = 0;
+  let unPgAll = null;
   let idleH = null; let unHome = null; let unMe = null; let unMq = null;
   const wrap = h('section', { class: 'page welcome' });
+  if (s.phase === 'ready') wrap.classList.add('has-nav'); // 로그인 상태에선 왼쪽 메뉴(232px)가 본문 폭을 줄이므로 3단은 더 넓은 화면부터
   // v5.2.2: 백엔드(Firebase)가 준비되기 전에도 체크·입력은 즉시 가능하고, 서버가 필요한 동작은 준비되는 순간 이어서 실행한다(예전엔 화면이 잠겨 탭이 무시됐다)
   const isEarly = () => store.get().early === true;
   const ready = () => (!isEarly() ? Promise.resolve() : new Promise((res) => { const un = store.subscribe(['early'], () => { if (!isEarly()) { un(); res(); } }); }));
@@ -116,10 +118,20 @@ export function mount(root) {
 <path d="M110 214 Q112 206 124 206 H236 Q248 206 250 214 L256 240 H104 Z" fill="url(#pgClip)" stroke="#0b0b0d" stroke-width="1.2"/>
 <path d="M118 211 H242" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/>
 </svg>`;
+    // v6.10.1: 삐삐를 카드로 감싸 상태 칩 + (회원만) 실제 접속자·주변 인원 타일을 붙인다 — 시안의 왼쪽 열
+    const pgSub = h('small', { text: t('wel.pgSubOff') });
+    const pgChip = h('div', { class: 'pg-chip', role: 'status' }, h('i', { class: 'dot', 'aria-hidden': 'true' }), h('b', { text: t('wel.pgTitle') }), pgSub);
+    const stOn = h('b', { text: '–' }); const stNear = h('b', { text: '–' });
+    const pgStats = h('ul', { class: 'pg-stats', hidden: true },
+      h('li', null, h('span', { 'aria-hidden': 'true', text: '🟢' }), h('div', null, h('small', { text: t('wel.stOnline') }), stOn)),
+      h('li', null, h('span', { 'aria-hidden': 'true', text: '📍' }), h('div', null, h('small', { text: t('wel.stNear') }), stNear)));
+    const pgCard = h('div', { class: 'pg-card' }, h('div', { class: 'pg-frame' }, pager, pgChip), pgStats);
+    const paintPg = () => { const c = store.get(); const on = Boolean(c.me); pgSub.textContent = on ? t('wel.pgSubOn', { n: c.nearby.length }) : t('wel.pgSubOff'); stNear.textContent = on ? t('wel.stUnit', { n: c.nearby.length }) : '–'; };
+    paintPg(); const unPg = store.subscribe(['nearby', 'me'], paintPg); unPgAll = unPg;
     const BAR = [['📍', 'grid'], ['💬', 'chat'], ['🎤', 'voice'], ['🎉', 'events'], ['🔒', 'safety']];
     const featBar = h('ul', { class: 'fbar' }, BAR.map(([ic, id]) => h('li', null, h('b', { 'aria-hidden': 'true', text: ic }), h('strong', { text: t(`promo.${id}.t`) }), h('small', { text: t(`promo.${id}.d`) }))));
     const pstreet = h('figure', { class: 'pstreet', 'aria-hidden': 'true' }, photo('assets/img/ppippi-street.webp', 1200, 655, ''), h('figcaption', null, h('strong', { text: t('promo.street.t') }), h('small', { text: t('promo.street.d') })));
-    wrap.append(h('div', { class: 'wl wl-a' }, heroBlock, features, pager), panel, h('div', { class: 'wl wl-b' }, globeFig), promo, featBar, pstreet);
+    wrap.append(h('div', { class: 'wl wl-a' }, heroBlock, features, pgCard), panel, h('div', { class: 'wl wl-b' }, globeFig), promo, featBar, pstreet);
     // v5.2.2: 무거운 3D(지구본 캔버스·카드 궤도)는 첫 화면이 그려지고 입력이 가능해진 뒤로 미룬다(저사양 폰에서 탭 반응 지연 방지)
     // v6.4.0: 방문자 위치/국가에 맞춰 지구본 시작 지점을 정한다 — 한국이면 기존 한반도 확대 연출, 그 밖의 나라는 그 나라 도시에서 시작해 세계 도시를 순회한다.
     // 위치는 홈이 그려진 뒤 늦게 잡힐 수 있어서, 처음에 위치 없이 시작했다면 위치가 감지되는 순간 한 번만 다시 맞춘다
@@ -146,7 +158,7 @@ export function mount(root) {
     };
     const startFx = () => {
       idleH = null; if (!wrap.isConnected) return;
-      const pcMq = window.matchMedia?.('(min-width: 1400px) and (min-height: 740px)');
+      const pcMq = window.matchMedia?.(wrap.classList.contains('has-nav') ? '(min-width: 1400px)' : '(min-width: 1180px)');
       const orbitOn = () => { if (pcMq?.matches) { stopOrbit?.(); stopOrbit = null; } else if (!stopOrbit && wrap.isConnected) stopOrbit = startOrbit(promo.firstChild, [...ringEl.children]); };
       orbitOn(); pcMq?.addEventListener?.('change', orbitOn); unMq = () => pcMq?.removeEventListener?.('change', orbitOn);
       buildGlobe();
@@ -321,7 +333,7 @@ export function mount(root) {
       );
     } else if (s.phase === 'ready' && s.user && !s.user.anonymous) {
       // v5.9.4: 정식 회원이 로고를 눌러 연 메인 화면 — 로그인 패널 대신 '접속자 요약' + 5개 화면 바로가기. (게스트는 아래 else 로 로그인 패널을 그대로 본다)
-      panel.dataset.mode = 'member';
+      panel.dataset.mode = 'member'; pgStats.hidden = false;
       wrap.classList.add('is-member');
       const cnt = h('strong', { class: 'live-n', text: '…' });
       const near = h('span', { class: 'live-near muted small' });
@@ -333,6 +345,7 @@ export function mount(root) {
       actions.loadOnlineAll().then((all) => {
         if (!wrap.isConnected) return;
         cnt.textContent = t('wel.liveCount', { n: all.length });
+        pgStats.hidden = false; stOn.textContent = t('wel.stUnit', { n: all.length }); paintPg();
         const by = new Map(); for (const r of all) by.set(r.cc, (by.get(r.cc) || 0) + 1);
         chips.replaceChildren(...[...by].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([cc, n]) => h('span', { class: 'live-chip', text: `${flagOf(cc)} ${t(`cty.${cc}`)} ${n}` })));
         rows.replaceChildren(...all.slice(0, 5).map((r) => h('li', null, avatarEl(r.e, 'avatar sm', r.uid), h('span', { class: 'live-name', text: r.n }), h('span', { class: 'live-cc muted small', text: `${flagOf(r.cc)} ${t(`cty.${r.cc}`)}` }))));
@@ -352,5 +365,5 @@ export function mount(root) {
   root.append(wrap);
   if (isInviteVisit() && s.phase !== 'ready') { try { if (!sessionStorage.getItem('ppippi.invSeen')) { sessionStorage.setItem('ppippi.invSeen', '1'); setTimeout(() => toast(t('inv.welcome'), 'ok', 6000), 800); } } catch { /* 무시 */ } } // v6.1.0: 초대 링크로 온 사람에게 환영 안내
   const bgm = createBgm(s.phase === 'ready' && s.user && s.profile?.e ? { avatar: s.profile.e, uid: s.user.uid } : {}); root.append(bgm.el); // v6.0.11: 배경음악(음원이 있을 때만 버튼 표시)
-  return { unmount() { bgm.destroy(); clearTimeout(slowTimer); unHome?.(); unMe?.(); unMe = null; unMq?.(); unMq = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
+  return { unmount() { bgm.destroy(); try { unPgAll?.(); } catch { /* 무시 */ } clearTimeout(slowTimer); unHome?.(); unMe?.(); unMe = null; unMq?.(); unMq = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
 }

@@ -1,4 +1,4 @@
-"""v6.10.0: PC 메인 시안(삐삐 단말기·기능 바·거리 카드) + 입체 지구본 + 위치 기반 나라 최종 핀 (DEMO)."""
+"""v6.10.1: PC 메인 시안(삐삐 단말기·기능 바·거리 카드) + 입체 지구본 + 위치 기반 나라 최종 핀 (DEMO)."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):
@@ -12,7 +12,7 @@ vis=lambda p,sel: p.evaluate(f"(()=>{{const e=document.querySelector('{sel}');if
 with sync_playwright() as pw:
     for tz,exp,mode in [('Asia/Seoul',True,'korea'),('Asia/Jakarta',True,'zoom')]:
         b,p,errs=page(pw,1920,1080,tz)
-        check(f'PC {tz}: 삐삐 단말기·기능 바 5칸·거리 카드 표시', vis(p,'.pager') and vis(p,'.fbar') and vis(p,'.pstreet') and p.locator('.fbar li').count()==5)
+        check(f'PC {tz}: 삐삐 단말기·기능 카드 5장 표시(거리 사진 카드는 PC 시안에서 숨김)', vis(p,'.pager') and vis(p,'.fbar') and not vis(p,'.pstreet') and p.locator('.fbar li').count()==5)
         check(f'PC {tz}: 카드 궤도 갤러리는 숨김', not vis(p,'.promo'))
         info=p.evaluate("document.querySelector('.globe-fig')._globe._info(1)"); check(f'지구본 모드 {mode}', info['mode']==mode, str(info))
         p.evaluate("document.querySelector('.globe-fig')._globe._seek(3)"); check('초기에는 최종 상태 아님', p.evaluate("document.querySelector('.globe-fig')._globe._info(3)")['final']==False)

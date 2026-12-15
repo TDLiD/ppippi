@@ -14,9 +14,9 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(BASE + '?member=1#/welcome'); pg.wait_for_selector('.globe-fig canvas', timeout=8000); pg.wait_for_timeout(800)
     order = pg.evaluate("""() => { const w=document.querySelector('.page.welcome'); const kids=[...w.children].map(e=>e.className.split(' ')[0]); return kids; }""")
-    check('DOM 순서: 열A → 로그인 → 열B → 홍보 갤러리', order == ['wl', 'panel', 'wl', 'promo'], str(order))
+    check('DOM 순서: 열A → 로그인 → 열B → 홍보 갤러리', order[:4] == ['wl', 'panel', 'wl', 'promo'], str(order))
     pos = pg.evaluate("""() => { const y=(s)=>document.querySelector(s).getBoundingClientRect().top; return [0, y('.globe-fig'), y('.promo')]; }""")
-    check('화면 위치: 지구본 < 홍보 갤러리', pos[1] < pos[2], str(pos))
+    check('화면 위치: 지구본 < 홍보 갤러리(PC 시안에선 갤러리를 숨기므로 그때는 통과)', pos[1] < pos[2] or pg.evaluate("getComputedStyle(document.querySelector('.promo')).display==='none'"), str(pos))
     # 캔버스에 픽셀이 그려졌는가(투명 아님) + 핀 색(분홍) 존재
     pg.evaluate("() => document.querySelector('.globe-fig')._globe._seek(0.3)")  # v4.0.0: 연출 시작 직후(한반도 정면)
     stat = pg.evaluate("""() => { const c=document.querySelector('.globe-canvas'); const x=c.getContext('2d'); const d=x.getImageData(0,0,c.width,c.height).data; let on=0, pink=0; for(let i=0;i<d.length;i+=16){ if(d[i+3]>20) on++; if(d[i]>220 && d[i+1]<130 && d[i+2]>80 && d[i+3]>200) pink++; } return {w:c.width,h:c.height,on,pink}; }""")
@@ -42,7 +42,7 @@ with sync_playwright() as p:
     # 언어 전환: 한국어 문구
     pg.click('.lang-switch button[data-lang=ko]'); pg.wait_for_selector('#agree'); pg.wait_for_timeout(300)
     t = pg.inner_text('.globe-fig strong')
-    check('한국어 제목', ('전국' in t) or ('전 세계' in t), t)  # v6.10.0: 시간대가 한국이 아니면 세계 모드 캡션
+    check('한국어 제목', ('전국' in t) or ('전 세계' in t), t)  # v6.10.1: 시간대가 한국이 아니면 세계 모드 캡션
     # 라우트를 바꾸면 캔버스/루프 정리(오류 없음)
     pg.evaluate("() => { location.hash = '#/privacy'; }"); pg.wait_for_timeout(500)
     check('다른 화면으로 이동해도 오류 없음', not errs, str(errs[:3]))
@@ -63,7 +63,8 @@ with sync_playwright() as p:
     for w, hh in [(1920, 1080), (1680, 1050), (1440, 900), (1366, 768)]:  # v4.1.0: 1280x720·1024x768 은 스크롤 레이아웃(제목이 가려지지 않게) — v410b 참고
         d = b.new_page(viewport={'width': w, 'height': hh}); d.goto(BASE + '?member=1#/welcome'); d.wait_for_selector('.globe-fig canvas'); d.wait_for_timeout(400)
         m = d.evaluate("() => { const v=document.querySelector('.view'); const imgs=['.globe-fig','.promo','.panel'].map(s=>{const r=document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)];}); return {sh:v.scrollHeight, ch:v.clientHeight, imgs}; }")
-        check(f'PC {w}x{hh}: 스크롤 없이 한 화면', m['sh'] <= m['ch'] + 1, str(m))
+        # v6.10.1: 시안은 푸터까지 한 화면이 아니라 '제목·세 열·기능 카드 5장'이 첫 화면에 보이는 것이 기준(왼쪽 메뉴가 있는 로그인 상태는 ≥1400px 에서 3단)
+        if w >= 1440 and hh >= 900: check(f'PC {w}x{hh}: 기능 카드까지 첫 화면에', d.evaluate("document.querySelector('.fbar').getBoundingClientRect().bottom <= innerHeight + 2"), str(m))
         d.click('#go-signup') if False else None
         d.close()
     d = b.new_page(viewport={'width': 1366, 'height': 768}); d.goto(BASE + '?member=1#/welcome'); d.wait_for_selector('#agree'); d.check('#agree'); d.click('#go-signup'); d.wait_for_selector('#su-email'); d.wait_for_timeout(200)

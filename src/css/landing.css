@@ -29,71 +29,58 @@ body:has(.page.welcome)::before {
 }
 @keyframes dust { from { opacity: 0.35; transform: translateY(0); } to { opacity: 0.95; transform: translateY(-6px); } }
 
-/* ───────── 레이아웃: 모바일 1열 → 태블릿 2열 → PC 3열 + 하단 회전 갤러리(한 화면) ───────── */
+/* ───────── v6.10.1 레이아웃: 모바일 1열 → 태블릿 2열 → PC 3단(삐삐 카드 | 지구본 | 로그인·접속 카드) + 아래 기능 카드 5장 ─────────
+   PC(≥1180px)는 제목을 가운데 위에 두고 세 열을 한 줄로 놓는다. 본문 폭 기준으로 좌측 사이드바(232px)를 빼도 세 열이 눌리지 않는 최소폭이다. */
 .welcome .wl { display: contents; }
-.page.welcome { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'globe' 'pager' 'panel' 'feat' 'fbar' 'street' 'promo'; gap: 18px; align-content: start; }
+.page.welcome { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'globe' 'pgcard' 'panel' 'feat' 'fbar' 'street' 'promo'; gap: 18px; align-content: start; }
 .page.welcome .hero { grid-area: hero; padding: 6px 2px 0; }
-.page.welcome .globe-fig { grid-area: globe; justify-self: center; width: min(100%, 440px); margin-inline: auto; } /* 비율(aspect-ratio)이 있는 그리드 항목은 가로로 늘어나지 않고 왼쪽에 붙으므로, 모바일·태블릿에서 항상 가운데 오도록 폭과 정렬을 직접 지정 */
+.page.welcome .globe-fig { grid-area: globe; justify-self: center; width: min(100%, 440px); margin-inline: auto; } /* 비율(aspect-ratio)이 있는 그리드 항목은 가로로 늘어나지 않고 왼쪽에 붙으므로, 폭과 정렬을 직접 지정 */
 .page.welcome .panel { grid-area: panel; }
 .page.welcome .features { grid-area: feat; }
 .page.welcome .promo { grid-area: promo; }
+.page.welcome .pg-card { grid-area: pgcard; }
 @media (min-width: 640px) {
-  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(300px, 0.85fr); grid-template-areas: 'hero panel' 'globe panel' 'pager panel' 'feat panel' 'fbar fbar' 'street street' 'promo promo'; column-gap: 24px; row-gap: 18px; align-items: start; }
-  .page.welcome .features { display: flex; flex-direction: column; }
+  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(300px, 0.9fr); grid-template-areas: 'hero hero' 'globe globe' 'pgcard panel' 'feat feat' 'fbar fbar' 'street street' 'promo promo'; column-gap: 24px; row-gap: 18px; align-items: start; }
+  .page.welcome .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .page.welcome .hero { align-items: center; text-align: center; }
+  .page.welcome .hero .lead { max-width: 60ch; }
+  .welcome .hero .eyebrow, .welcome .hero .eras { align-self: center; justify-content: center; }
 }
-/* v6.0.10: 3단은 본문 폭이 충분한 ≥1400px 에서만(좌측 사이드바 232px 를 빼면 아이패드 가로 1024~1194 는 본문이 800~960px 라 3단이 눌렸음). 그 아래는 2단. */
+@media (min-width: 1180px) {
+  .page.welcome:not(.has-nav) { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) minmax(300px, 370px); grid-template-areas: 'hero hero hero' 'pgcard globe panel' 'fbar fbar fbar'; column-gap: 28px; row-gap: 18px; align-items: center; align-content: start;
+    max-width: 1560px; margin-inline: auto; padding: 14px 24px 28px; box-sizing: border-box; }
+  .page.welcome:not(.has-nav) .features, .page.welcome:not(.has-nav) .promo, .page.welcome:not(.has-nav) .pstreet, .page.welcome:not(.has-nav) .hero .eyebrow, .page.welcome:not(.has-nav) .hero .eras { display: none; }
+  .page.welcome:not(.has-nav) .hero h1 { font-size: clamp(34px, 3.3vw, 58px); }
+  .page.welcome:not(.has-nav) .hero .lead { font-size: clamp(15px, 1.25vw, 19px); max-width: 64ch; }
+  .page.welcome:not(.has-nav) .globe-fig { width: clamp(300px, calc(100vh - 400px), 620px); max-width: 100%; min-width: 0; }
+  .page.welcome:not(.has-nav) .globe-canvas { inset: 3.2vh 0 0; height: calc(100% - 3.2vh); }
+  .page.welcome:not(.has-nav) .neon { top: 0; }
+  .page.welcome:not(.has-nav) .panel { align-self: center; position: static; }
+  body:has(.page.welcome:not(.has-nav)) .bgm-wrap { top: 66px; bottom: auto; width: 300px; } /* 위 오른쪽 빈 자리(제목은 가운데) */
+  body:has(.page.welcome:not(.has-nav)) .bgm-eq { display: none; }
+}
 @media (min-width: 1400px) {
-  .page.welcome { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(330px, 390px); grid-template-areas: 'a b p' 'm m m'; grid-template-rows: auto auto; column-gap: 32px; row-gap: 14px; align-items: start; align-content: start;
-    max-width: 1480px; padding: 16px 28px 24px; box-sizing: border-box; }
-  .welcome .wl { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; }
-  .welcome .wl-a { grid-area: a; }
-  .welcome .wl-b { grid-area: b; }
-  .page.welcome .promo { grid-area: m; }
-  .page.welcome .panel { grid-area: p; align-self: start; position: static; }
-  .welcome .wl .hero { flex: none; padding: 0; align-items: flex-start; text-align: left; }
-  .welcome .wl .features { display: flex; flex-direction: column; flex: none; gap: 8px; }
-  /* 지구본은 정사각형으로 소개·로그인 카드와 같은 높이대에 두고, 네온 글귀는 그 위 자기 자리를 갖는다(상단바에 가리지 않음) */
-  .welcome .wl .globe-fig { flex: none; align-self: center; width: min(100%, 440px); min-width: 220px; aspect-ratio: 1 / 1; margin: 0; }
-  .welcome .wl-b { justify-content: center; }
-  .welcome .globe-canvas { inset: 3.2vh 0 0; height: calc(100% - 3.2vh); }
-  .neon { top: 0; }
+  .page.welcome.has-nav { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) minmax(300px, 370px); grid-template-areas: 'hero hero hero' 'pgcard globe panel' 'fbar fbar fbar'; column-gap: 28px; row-gap: 18px; align-items: center; align-content: start;
+    max-width: 1560px; margin-inline: auto; padding: 14px 24px 28px; box-sizing: border-box; }
+  .page.welcome.has-nav .features, .page.welcome.has-nav .promo, .page.welcome.has-nav .pstreet, .page.welcome.has-nav .hero .eyebrow, .page.welcome.has-nav .hero .eras { display: none; }
+  .page.welcome.has-nav .hero h1 { font-size: clamp(34px, 3.3vw, 58px); }
+  .page.welcome.has-nav .hero .lead { font-size: clamp(15px, 1.25vw, 19px); max-width: 64ch; }
+  .page.welcome.has-nav .globe-fig { width: clamp(300px, calc(100vh - 400px), 620px); max-width: 100%; min-width: 0; }
+  .page.welcome.has-nav .globe-canvas { inset: 3.2vh 0 0; height: calc(100% - 3.2vh); }
+  .page.welcome.has-nav .neon { top: 0; }
+  .page.welcome.has-nav .panel { align-self: center; position: static; }
+  body:has(.page.welcome.has-nav) .bgm-wrap { top: 66px; bottom: auto; width: 300px; } /* 위 오른쪽 빈 자리(제목은 가운데) */
+  body:has(.page.welcome.has-nav) .bgm-eq { display: none; }
 }
-/* v6.0.10: 아이패드 가로·작은 노트북(1000~1399): 왼쪽 소개+지구본 / 오른쪽 로그인·접속 카드, 특징 3개는 아래 한 줄 */
-@media (min-width: 1000px) and (max-width: 1399.98px) {
-  .page.welcome { grid-template-columns: minmax(0, 1.05fr) minmax(340px, 0.95fr); grid-template-areas: 'hero panel' 'globe panel' 'pager panel' 'feat feat' 'fbar fbar' 'street street' 'promo promo'; column-gap: 28px; padding-block: 16px 24px; }
-  .page.welcome .features { flex-direction: row; gap: 10px; }
-  .page.welcome .features > * { flex: 1 1 0; min-width: 0; }
-  .page.welcome .panel { align-self: start; }
+/* 음악 플레이어: 1600px 미만에서는 제목·카드와 겹치지 않게 작은 단추로 */
+@media (min-width: 1180px) and (max-width: 1599.98px) {
+  body:has(.page.welcome:not(.has-nav)) .bgm-wrap, body:has(.page.welcome.has-nav) .bgm-wrap { width: auto; }
+  body:has(.page.welcome:not(.has-nav)) .bgm-card, body:has(.page.welcome.has-nav) .bgm-card { width: fit-content; margin-left: auto; padding: 6px; gap: 0; border-radius: 16px; }
+  body:has(.page.welcome:not(.has-nav)) .bgm-meta, body:has(.page.welcome:not(.has-nav)) .bgm-min, body:has(.page.welcome.has-nav) .bgm-meta, body:has(.page.welcome.has-nav) .bgm-min { display: none; }
+  body:has(.page.welcome:not(.has-nav)) .bgm-art, body:has(.page.welcome.has-nav) .bgm-art { width: 48px; height: 48px; }
 }
-/* v4.1.0: 화면이 충분히 높을 때만 한 화면에 꽉 차게(낮은 노트북/가로 태블릿은 위에서부터 보이고 스크롤 — 제목이 상단바에 가려지지 않음) */
-@media (min-width: 1400px) and (min-height: 740px) {
-  .page.welcome { align-items: center; align-content: center; height: 100%; padding: 12px 28px 8px; overflow: hidden; }
-  .page.welcome .panel { align-self: center; max-height: 100%; overflow-y: auto; }
-  .welcome .wl .globe-fig { width: min(100%, calc(100vh - 170px - var(--ch))); }
-}
-@media (min-width: 1700px) and (min-height: 800px) { .page.welcome { max-width: 1700px; } }
-/* v6.6.0: PC 배치 B안 — 지구본이 화면 중앙 뒤 배경으로 가장 크게(남는 높이를 꽉 채움), 소개(왼쪽)·로그인(오른쪽)은 반투명 카드로 위에 얹고, 카드 궤도는 맨 아래.
-   ≥1400px 이면서 높이 ≥740px 일 때만(낮은 노트북은 위 3단 + 스크롤 그대로). 모바일·태블릿 배치는 건드리지 않는다. */
-@media (min-width: 1400px) and (min-height: 740px) {
-  body:has(.page.welcome), .page.welcome, .promo { --cw: clamp(130px, 10vw, 180px); --ch: min(calc(var(--cw) * 1.25), 24vh); }
-  .page.welcome { grid-template-columns: minmax(300px, 400px) minmax(0, 1fr) minmax(320px, 380px); grid-template-areas: 'a . p' 'm m m'; grid-template-rows: minmax(0, 1fr) auto; row-gap: 10px; align-items: start; align-content: stretch; }
-  .welcome .wl-b { position: absolute; z-index: 0; left: 0; right: 0; top: 6px; bottom: calc(var(--ch) + 40px); display: flex; align-items: center; justify-content: center; pointer-events: none; }
-  .welcome .wl .globe-fig { height: 100%; width: auto; max-width: none; min-width: 0; pointer-events: auto; }
-  .welcome .wl-a { position: relative; z-index: 2; align-self: start; max-height: 100%; overflow: hidden; gap: 10px; padding: 18px 18px 14px; border-radius: 22px; background: rgb(12 9 32 / 62%); border: 1px solid rgb(255 220 150 / 22%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-  .welcome .wl-a .hero h1 { font-size: clamp(28px, 3vw, 46px); }
-  .page.welcome .panel { position: relative; z-index: 2; align-self: start; max-height: 100%; }
-  .page.welcome .promo { position: relative; z-index: 2; align-self: end; }
-  /* 음악 플레이어는 카드 궤도 위(오른쪽 빈 곳)로 — 카드와 겹치지 않게 */
-  body:has(.page.welcome) .bgm-wrap { bottom: calc(var(--ch) + 24px); width: 300px; }
-  body:has(.page.welcome) .bgm-eq { display: none; }
-}
-/* 높이가 낮은 노트북(740~860px): 소개 카드를 줄여 궤도와 겹치지 않게 */
-@media (min-width: 1400px) and (min-height: 740px) and (max-height: 860px) {
-  .welcome .wl-a .features small { display: none; }
-  .welcome .wl-a .features li { padding: 7px 10px; }
-  .welcome .wl-a .lead { font-size: 13px; line-height: 1.45; }
-  .welcome .wl-a .eras { display: none; }
-}
+/* 아주 큰 모니터는 지구본을 조금 더 키운다 */
+@media (min-width: 1700px) and (min-height: 900px) { .page.welcome:not(.has-nav) .globe-fig, .page.welcome.has-nav .globe-fig { width: clamp(340px, calc(100vh - 420px), 680px); } }
 @media (max-height: 480px) and (orientation: landscape) { .welcome .promo { display: none; } }
 
 /* ───────── 소개 문구 ───────── */
@@ -202,7 +189,7 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
 .welcome .hub-tx { display: grid; gap: 1px; min-width: 0; }
 .welcome .hub-tx strong { font-size: 16px; }
 .welcome .hub-tx small { font-size: 12.5px; opacity: .75; }
-@media (max-width: 639.98px) { .page.welcome.is-member { grid-template-areas: 'panel' 'hero' 'globe' 'pager' 'feat' 'fbar' 'street' 'promo'; } } /* v5.9.3: 회원이면 바로가기를 맨 위에 */
+@media (max-width: 639.98px) { .page.welcome.is-member { grid-template-areas: 'panel' 'hero' 'globe' 'pgcard' 'feat' 'fbar' 'street' 'promo'; } } /* v5.9.3: 회원이면 바로가기를 맨 위에 */
 
 /* v5.9.4: 메인 화면(회원) — 접속자 요약 + 작은 바로가기 */
 .welcome .live-box { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: rgb(255 255 255 / 7%); border: 1px solid rgb(255 255 255 / 12%); }
@@ -219,7 +206,7 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
 .welcome .hub-mini .hub-card { flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 2px; text-align: center; }
 .welcome .hub-mini .hub-ic { font-size: 22px; }
 .welcome .hub-mini small { font-size: 11px; line-height: 1.2; word-break: keep-all; }
-@media (min-width: 1400px) { .welcome .live-rows li:nth-child(n+4) { display: none; } .welcome .live-n { font-size: 28px; } } /* PC(3단·높이 고정): 패널을 작게 */
+@media (min-width: 1180px) { .welcome .live-rows li:nth-child(n+4) { display: none; } .welcome .live-n { font-size: 28px; } } /* PC(3단·높이 고정): 패널을 작게 */
 @media (min-width: 640px) { .welcome .hub-mini { display: none; } } /* 태블릿 이상은 왼쪽 메뉴(레일/사이드바)가 이미 있어 바로가기 줄이 겹침 */
 
 /* v6.0.12: 배경음악 플레이어 카드(오른쪽 아래). 썸네일 = 재생/정지, 물결 이퀄라이저, 진행 바. 음원이 있을 때만 나타남 */
@@ -253,21 +240,44 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
 @media (max-width: 699px) { .app:has(> .tabbar:not([hidden])) .bgm-wrap { bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 10px); } } /* v6.3.2: 하단 탭바(휴대폰)가 보이면 그 위로 — 가려져 눌리지 않던 문제 */
 @media (max-width: 639px) { .bgm-wrap { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); } .bgm-t { font-size: 15px; } .bgm-art { width: 54px; height: 54px; } }
 
-/* ───────── v6.9.0 PC 메인 화면 시안(네온 보라 × 입체 지구본) ─────────
-   ≥1400px · 높이 ≥740px 에서만. 왼쪽 소개(카드 없이 큼직하게) + 삐삐 단말기 · 가운데 지구본 · 오른쪽 로그인/안내 · 아래 기능 바 5칸 + 거리 사진 카드.
-   모바일·태블릿·낮은 노트북은 기존 배치 그대로(아래 요소는 기본 숨김). */
-.welcome .pager, .welcome .fbar, .welcome .pstreet { display: none; }
-/* v6.9.4: 모바일·태블릿·낮은 노트북도 PC 와 같은 삐삐 · 기능 바 · 거리 사진 카드를 보여준다(호출 순서는 위 격자 영역) */
-@media (max-width: 1399.98px) {
-  .welcome .pager { display: block; grid-area: pager; justify-self: center; position: relative; z-index: 2; width: min(270px, 72vw); aspect-ratio: 360 / 252; margin: 4px 0 8px; transform: rotate(-5deg); pointer-events: none; filter: drop-shadow(0 16px 20px rgb(0 0 0 / 60%)) drop-shadow(0 0 18px rgb(240 201 107 / 14%)); }
-  .welcome .pager svg { display: block; width: 100%; height: 100%; overflow: visible; }
-  .welcome .pg-lcd { animation: lcd 3.6s steps(1) infinite; }
-  @keyframes lcd { 0%, 92% { opacity: 1; } 94%, 98% { opacity: 0.55; } }
-  .welcome .fbar { display: grid; grid-area: fbar; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); position: relative; z-index: 2; list-style: none; margin: 0; padding: 6px; border-radius: 24px; background: linear-gradient(180deg, rgb(22 23 46 / 93%), rgb(10 11 26 / 93%)); border: 2px solid rgb(240 201 107 / 45%); box-shadow: 0 0 30px rgb(240 201 107 / 14%); }
-  .welcome .fbar li { display: grid; justify-items: center; align-content: start; gap: 3px; padding: 14px 10px; text-align: center; border-bottom: 1px solid rgb(255 255 255 / 10%); }
-  .welcome .fbar b { font-size: 30px; line-height: 1.1; filter: drop-shadow(0 0 10px rgb(240 190 100 / 45%)); }
-  .welcome .fbar strong { font-size: 14px; font-weight: 800; color: #fff; line-height: 1.25; text-wrap: balance; }
-  .welcome .fbar small { font-size: 12px; color: #c4bfd6; line-height: 1.35; }
+/* ───────── v6.10.1 왼쪽 삐삐 카드 · 아래 기능 카드 5장 · 거리 사진 카드(모바일·태블릿) ───────── */
+.welcome .pg-card { display: grid; gap: 12px; position: relative; z-index: 2; width: min(100%, 340px); justify-self: center; min-width: 0; }
+.welcome .pg-frame { position: relative; padding: 22px 16px 78px; border-radius: 26px; background: linear-gradient(160deg, rgb(22 23 46 / 90%), rgb(12 13 30 / 90%)); border: 2px solid rgb(240 201 107 / 45%); box-shadow: 0 0 32px rgb(240 201 107 / 14%), inset 0 1px 0 rgb(255 255 255 / 8%); }
+.welcome .pager { display: block; position: relative; width: 100%; aspect-ratio: 360 / 252; transform: rotate(-4deg); pointer-events: none; filter: drop-shadow(0 16px 20px rgb(0 0 0 / 60%)) drop-shadow(0 0 18px rgb(240 201 107 / 14%)); }
+.welcome .pager svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.welcome .pg-lcd { animation: lcd 3.6s steps(1) infinite; }
+@keyframes lcd { 0%, 92% { opacity: 1; } 94%, 98% { opacity: 0.55; } }
+.welcome .pg-chip { position: absolute; left: 12px; right: 12px; bottom: 12px; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; padding: 9px 12px; border-radius: 16px; background: rgb(8 9 22 / 82%); border: 1px solid rgb(240 201 107 / 38%); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.welcome .pg-chip .dot { grid-row: span 2; width: 9px; height: 9px; border-radius: 50%; background: #3be07b; box-shadow: 0 0 10px #3be07b; animation: ping 2.4s infinite; }
+.welcome .pg-chip b { font-size: 14px; font-weight: 900; color: #fff; line-height: 1.25; }
+.welcome .pg-chip small { font-size: 12px; color: #c4bfd6; line-height: 1.3; }
+.welcome .pg-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.welcome .pg-stats[hidden] { display: none; }
+.welcome .pg-stats li { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 10px 12px; border-radius: 16px; background: linear-gradient(180deg, rgb(22 23 46 / 93%), rgb(10 11 26 / 93%)); border: 1px solid rgb(240 201 107 / 26%); }
+.welcome .pg-stats li > span { font-size: 18px; flex: none; }
+.welcome .pg-stats small { display: block; font-size: 11.5px; color: #c4bfd6; line-height: 1.2; }
+.welcome .pg-stats b { display: block; font-size: 17px; font-weight: 900; color: #fff; line-height: 1.25; white-space: nowrap; }
+/* 기능 카드 5장: 칸마다 따로 테두리를 두른 카드 */
+.welcome .fbar { display: grid; grid-area: fbar; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; position: relative; z-index: 2; list-style: none; margin: 0; padding: 0; }
+.welcome .fbar li { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 18px 12px; text-align: center; border-radius: 20px; background: linear-gradient(180deg, rgb(22 23 46 / 93%), rgb(10 11 26 / 93%)); border: 1px solid rgb(240 201 107 / 30%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%); transition: transform .15s ease, border-color .15s ease; }
+.welcome .fbar li:hover { transform: translateY(-2px); border-color: rgb(240 201 107 / 65%); }
+.welcome .fbar b { font-size: 32px; line-height: 1.1; filter: drop-shadow(0 0 10px rgb(240 190 100 / 45%)); }
+.welcome .fbar strong { font-size: 15px; font-weight: 800; color: #fff; line-height: 1.25; text-wrap: balance; }
+.welcome .fbar small { font-size: 12.5px; color: #c4bfd6; line-height: 1.35; }
+@media (max-width: 639px) { .welcome .fbar { grid-template-columns: 1fr 1fr; gap: 10px; } .welcome .fbar li:last-child { grid-column: 1 / -1; } .page.welcome .promo { display: none; } .welcome .pg-card { width: min(100%, 300px); } } /* 폰: 카드 갤러리 대신 하단 카드 */
+@media (min-width: 1180px) {
+  .page.welcome:not(.has-nav) .fbar { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+  .page.welcome:not(.has-nav) .fbar li { padding: 20px 14px; min-height: 124px; align-content: center; }
+  .page.welcome:not(.has-nav) .fbar strong { font-size: clamp(14px, 1.1vw, 17px); }
+  .page.welcome:not(.has-nav) .fbar small { font-size: clamp(12px, 0.85vw, 13.5px); }
+}
+@media (min-width: 1400px) {
+  .page.welcome.has-nav .fbar { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+  .page.welcome.has-nav .fbar li { padding: 20px 14px; min-height: 124px; align-content: center; }
+  .page.welcome.has-nav .fbar strong { font-size: clamp(14px, 1.1vw, 17px); }
+  .page.welcome.has-nav .fbar small { font-size: clamp(12px, 0.85vw, 13.5px); }
+}
+@media all {
   .welcome .pstreet { display: block; grid-area: street; position: relative; z-index: 2; margin: 0; height: clamp(150px, 42vw, 240px); border-radius: 22px; overflow: hidden; border: 2px solid rgb(240 201 107 / 45%); box-shadow: 0 0 28px rgb(240 201 107 / 14%); }
   .welcome .pstreet img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.92; }
   .welcome .pstreet::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(7 8 20 / 92%) 8%, rgb(7 8 20 / 0%) 80%); }
@@ -275,61 +285,28 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
   .welcome .pstreet strong { font-size: clamp(17px, 4.6vw, 24px); font-weight: 900; line-height: 1.25; color: #fff; }
   .welcome .pstreet small { font-size: 13px; color: #d9d4e8; }
 }
-@media (max-width: 639px) { .welcome .fbar { grid-template-columns: 1fr 1fr; } .welcome .fbar li:last-child { grid-column: 1 / -1; border-bottom: 0; } .page.welcome .promo { display: none; } } /* 폰: 카드 갤러리 대신 PC 와 같은 하단 구성 */
-@media (min-width: 1400px) and (min-height: 740px) {
-  body:has(.page.welcome)::before {
+/* PC 배경: 네온 보라 × 남색 */
+@media (min-width: 1180px) {
+  body:has(.page.welcome:not(.has-nav))::before {
     background:
       radial-gradient(60% 55% at 50% 40%, rgb(48 52 140 / 30%), transparent 72%),
       radial-gradient(40% 46% at 96% 6%, rgb(84 56 190 / 26%), transparent 70%),
       radial-gradient(44% 50% at 4% 92%, rgb(24 110 150 / 26%), transparent 70%);
   }
-  body:has(.page.welcome) { background: radial-gradient(1200px 700px at 50% 38%, #12142e 0%, #0b0c1f 50%, #05050e 100%); }
-  body:has(.page.welcome), .page.welcome { --fbar-h: clamp(112px, 16vh, 168px); }
-  .page.welcome { grid-template-columns: minmax(420px, 1.05fr) minmax(0, 1fr) minmax(330px, 400px);
-    grid-template-areas: 'a . p' 'a . f' 'a . .' 'b2 b2 s'; grid-template-rows: auto auto minmax(0, 1fr) var(--fbar-h); row-gap: 12px; column-gap: 28px; }
-  .welcome .wl-a { display: contents; } /* 소개·특징·삐삐를 각자 격자 칸으로 */
-  .welcome .wl-a .hero { grid-area: a; position: relative; z-index: 2; align-self: start; padding: 10px 0 0; gap: 14px; }
-  .welcome .wl-a .hero h1 { font-size: clamp(38px, 3.7vw, 62px); line-height: 1.1; letter-spacing: -0.045em;
-    background: linear-gradient(100deg, #fff 0%, #ffeec2 32%, #f5d58a 62%, #d9a441 100%); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 8px 26px rgb(240 190 100 / 28%)); }
-  .welcome .wl-a .lead { font-size: clamp(17px, 1.45vw, 24px); line-height: 1.55; color: #d9d4e8; max-width: 34ch; }
-  .welcome .wl-a .eyebrow { color: #f5d58a; background: rgb(240 201 107 / 12%); border-color: rgb(240 201 107 / 40%); }
-  .welcome .wl-a .eras li { font-size: 14px; padding: 6px 14px; }
-  .welcome .wl-a .features { grid-area: f; position: relative; z-index: 2; align-self: start; margin: 0; }
-  .welcome .wl-a .features small { display: block; }
-  .welcome .wl-a .features li { background: linear-gradient(160deg, rgb(22 23 46 / 84%), rgb(12 13 30 / 84%)); border: 1px solid rgb(240 201 107 / 34%); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-  .welcome .wl-a .features li:hover { border-color: rgb(240 201 107 / 70%); box-shadow: 0 16px 30px -18px rgb(240 201 107 / 30%); }
-  .page.welcome .panel { grid-area: p; }
-  .welcome .auth-panel { background: linear-gradient(160deg, rgb(22 23 46 / 90%), rgb(12 13 30 / 90%)); border: 1px solid rgb(240 201 107 / 42%); box-shadow: 0 0 34px rgb(240 201 107 / 14%); }
-  .welcome .auth-panel::before { background: linear-gradient(140deg, #f5d58a, #c99a3b 40%, rgb(80 110 200 / 50%) 70%, #ffe9b0); }
-  /* 삐삐 단말기(장식): 왼쪽 아래, 살짝 기울어져 */
-  .welcome .pager { display: block; grid-area: 3 / 1 / 4 / 2; align-self: end; justify-self: start; position: relative; z-index: 2; width: clamp(250px, 19.5vw, 340px); aspect-ratio: 360 / 252; margin: 0 0 6px 8px; transform: rotate(-6deg); pointer-events: none; filter: drop-shadow(0 20px 26px rgb(0 0 0 / 65%)) drop-shadow(0 0 22px rgb(240 201 107 / 14%)); }
-  .welcome .pager svg { display: block; width: 100%; height: 100%; overflow: visible; }
-  .welcome .pg-lcd { animation: lcd 3.6s steps(1) infinite; }
-  @keyframes lcd { 0%, 92% { opacity: 1; } 94%, 98% { opacity: 0.55; } }
-  /* 지구본: 화면 가운데 크게(기존 B안 위치 유지), 아래 기능 바 위까지 */
-  .welcome .wl-b { bottom: calc(var(--fbar-h) + 30px); }
-  .welcome .neon { top: 1%; }
-  /* 카드 궤도 갤러리는 PC 시안에선 숨기고 하단 바로 대체 */
-  .page.welcome .promo { display: none; }
-  .welcome .fbar { display: grid; grid-area: b2; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; position: relative; z-index: 2; list-style: none; margin: 0 0 6px; padding: 0 6px; min-height: 0; height: 100%;
-    border-radius: 28px; background: linear-gradient(180deg, rgb(22 23 46 / 93%), rgb(10 11 26 / 93%)); border: 2px solid rgb(240 201 107 / 45%); box-shadow: 0 0 36px rgb(240 201 107 / 14%); }
-  .welcome .fbar li { display: grid; justify-items: center; align-content: center; gap: 2px; padding: 6px 10px; min-height: 0; overflow: hidden; text-align: center; border-right: 1px solid rgb(255 255 255 / 13%); }
-  .welcome .fbar li:last-child { border-right: 0; }
-  .welcome .fbar b { font-size: clamp(26px, 3.4vh, 40px); line-height: 1.1; filter: drop-shadow(0 0 10px rgb(240 190 100 / 45%)); }
-  .welcome .fbar strong { font-size: clamp(13px, 1.05vw, 17px); font-weight: 800; color: #fff; line-height: 1.25; text-wrap: balance; }
-  .welcome .fbar small { font-size: clamp(11px, 0.82vw, 13px); color: #c4bfd6; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .welcome .pstreet { display: block; grid-area: s; position: relative; z-index: 2; margin: 0 0 6px; height: 100%; border-radius: 24px; overflow: hidden; border: 2px solid rgb(240 201 107 / 45%); box-shadow: 0 0 30px rgb(240 201 107 / 14%); }
-  .welcome .pstreet img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.92; }
-  .welcome .pstreet::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(7 8 20 / 92%) 8%, rgb(7 8 20 / 0%) 78%); }
-  .welcome .pstreet figcaption { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); z-index: 2; display: grid; gap: 4px; max-width: 56%; }
-  .welcome .pstreet strong { font-size: clamp(17px, 1.5vw, 25px); font-weight: 900; line-height: 1.25; color: #fff; }
-  .welcome .pstreet small { font-size: clamp(12px, 0.95vw, 15px); color: #d9d4e8; }
-  /* 음악 플레이어는 오른쪽 사진 카드 위로 */
-  body:has(.page.welcome) .bgm-wrap { bottom: calc(var(--fbar-h) + 34px); }
+  body:has(.page.welcome:not(.has-nav)) { background: radial-gradient(1200px 700px at 50% 38%, #12142e 0%, #0b0c1f 50%, #05050e 100%); }
+  .page.welcome:not(.has-nav) .auth-panel { background: linear-gradient(160deg, rgb(22 23 46 / 90%), rgb(12 13 30 / 90%)); border: 1px solid rgb(240 201 107 / 42%); box-shadow: 0 0 34px rgb(240 201 107 / 14%); }
+  .page.welcome:not(.has-nav) .auth-panel::before { background: linear-gradient(140deg, #f5d58a, #c99a3b 40%, rgb(80 110 200 / 50%) 70%, #ffe9b0); }
 }
-@media (min-width: 1400px) and (min-height: 740px) and (max-height: 900px) {
-  .welcome .wl-a .features, .welcome .wl-a .eras { display: none; } /* 낮은 화면: 안내 3칸은 하단 기능 바와 겹치므로 접는다(음악 플레이어 자리 확보) */
-  .welcome .pager { width: clamp(200px, 15vw, 260px); }
+@media (min-width: 1400px) {
+  body:has(.page.welcome.has-nav)::before {
+    background:
+      radial-gradient(60% 55% at 50% 40%, rgb(48 52 140 / 30%), transparent 72%),
+      radial-gradient(40% 46% at 96% 6%, rgb(84 56 190 / 26%), transparent 70%),
+      radial-gradient(44% 50% at 4% 92%, rgb(24 110 150 / 26%), transparent 70%);
+  }
+  body:has(.page.welcome.has-nav) { background: radial-gradient(1200px 700px at 50% 38%, #12142e 0%, #0b0c1f 50%, #05050e 100%); }
+  .page.welcome.has-nav .auth-panel { background: linear-gradient(160deg, rgb(22 23 46 / 90%), rgb(12 13 30 / 90%)); border: 1px solid rgb(240 201 107 / 42%); box-shadow: 0 0 34px rgb(240 201 107 / 14%); }
+  .page.welcome.has-nav .auth-panel::before { background: linear-gradient(140deg, #f5d58a, #c99a3b 40%, rgb(80 110 200 / 50%) 70%, #ffe9b0); }
 }
-@media (prefers-reduced-motion: reduce) { .welcome .pg-lcd, .welcome .pg-dot { animation: none !important; } }
-html.lite .welcome .pg-lcd, html.lite .welcome .pg-dot { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .welcome .pg-lcd, .welcome .pg-chip .dot { animation: none !important; } }
+html.lite .welcome .pg-lcd, html.lite .welcome .pg-chip .dot { animation: none !important; }
