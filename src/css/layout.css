@@ -65,12 +65,14 @@
 }
 .tabbar a[aria-current='page'] { color: var(--brand); }
 .tabbar a[aria-current='page']::before { content: ''; position: absolute; top: 0; width: 28px; height: 3px; border-radius: 0 0 3px 3px; background: var(--brand); }
-.tabbar .ti { font-size: 21px; line-height: 1; filter: grayscale(0.7); }
-.tabbar a[aria-current='page'] .ti { filter: none; }
+.tabbar .ti { font-size: 21px; line-height: 1; }
 /* v6.9.6: 메뉴 아이콘을 3D 이미지로(이모지 대신). 비활성은 살짝 눌러 두고 활성은 선명하게 */
 .tabbar .ti { display: grid; place-items: center; }
-.tabbar .ti-img { display: block; width: 30px; height: 30px; object-fit: contain; filter: saturate(0.8) brightness(0.92); transition: filter .25s, transform .25s; }
-.tabbar a:hover .ti-img, .tabbar a[aria-current='page'] .ti-img { filter: none; }
+.tabbar { --ti-size: 28px; }
+/* v6.9.8: iOS Safari 에서 부모·자식에 filter 가 겹치면 이미지가 사라지는 문제 → 부모(.ti)에는 filter 를 쓰지 않고 이미지에만 적용 */
+.tabbar a > span { flex: none; }
+.tabbar .ti-img { display: block; width: var(--ti-size); height: var(--ti-size); object-fit: contain; opacity: .8; flex: none; transition: opacity .25s, transform .25s; }
+.tabbar a:hover .ti-img, .tabbar a[aria-current='page'] .ti-img { opacity: 1; }
 .badge {
   position: absolute; top: 6px; left: calc(50% + 6px);
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
@@ -128,6 +130,7 @@
   .tabbar a[aria-current='page'] { background: var(--brand-soft); }
   .tabbar a[aria-current='page']::before { display: none; }
   .tabbar .ti { font-size: 20px; }
+  .tabbar { --ti-size: 32px; overflow-y: auto; }
   .badge { position: static; margin-left: auto; }
   .page { max-width: 1120px; margin: 0 auto; width: 100%; padding: 24px 28px 40px; gap: 16px; }
   .page-map { max-width: none; padding: 0; }
@@ -177,7 +180,9 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .tabbar[hidden] { display: none; }
   .is-fullscreen .tabbar { display: flex; }
   .is-fullscreen { grid-template-rows: calc(var(--top-h) + env(safe-area-inset-top)) minmax(0, 1fr); }
-  .tabbar a { padding: 10px 4px; border-radius: 12px; min-height: 64px; }
+  .tabbar { --ti-size: 36px; overflow-y: auto; overscroll-behavior: contain; }
+  .tabbar a { padding: 8px 4px; border-radius: 12px; min-height: 64px; flex: 0 0 auto; }
+  .tabbar a > span:last-child { max-width: 100%; text-overflow: clip; }
   .tabbar a[aria-current='page'] { background: var(--brand-soft); }
   .tabbar a[aria-current='page']::before { display: none; }
   .badge { top: 4px; left: calc(50% + 8px); }
@@ -190,16 +195,20 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .sheet-body { border-radius: 20px; }
 }
 
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 699px) { :root { --tab-h: 52px; } .tabbar { --ti-size: 20px; } .tabbar a { padding-top: 2px !important; padding-bottom: 2px !important; } }
 /* 휴대폰 가로 모드: 세로 공간이 부족하므로 상·하단 바를 줄인다 */
 @media (max-height: 480px) and (orientation: landscape) and (max-width: 999px) {
   :root { --top-h: 44px; --tab-h: 48px; }
   .welcome .hero-art, .features { display: none; }
-  .tabbar a { font-size: 11px; }
+  .tabbar a { font-size: 10px; }
   .tabbar .ti { font-size: 18px; }
+  .tabbar { --ti-size: 24px; gap: 2px; padding: 6px 4px; }
+  .tabbar a { min-height: 0 !important; padding: 4px 2px; gap: 1px; }
   .composer { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 }
 /* 아주 작은 폰(≤380px): 버전 표시는 유지하고 로고 글자를 숨긴다 */
 @media (max-width: 460px) {
+  .tabbar { --ti-size: 26px; }
   .brand-mark { height: 34px; }
   .brand-pager { height: 30px; }
   .brand { padding: 2px 8px; }

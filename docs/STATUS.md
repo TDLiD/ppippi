@@ -293,3 +293,10 @@
 - 첨부 이미지에서 삐삐기·삐삐 글자·Ppippi Labs를 각각 오려(밝기 기반 배경 제거) `assets/img/hd-{pager,word,labs}-*.webp` 생성.
 - 헤더 `a.brand`: pager + word(.brand-mark) + labs(.brand-labs, ≥760px만). 3D 로고는 어두운 바탕이 필요해 어두운 둥근 판 위에 배치(밝은 헤더에서도 보이도록).
 - 푸터 `.sf-brand`도 같은 구성. 기존 logo-kr-*/ppippi-labs-* 파일은 관리자 화면 등에서 쓰므로 남겨 둠.
+
+
+## 0-42. v6.9.8 — 모바일·태블릿 가로/세로 메뉴 탭 표시 수정
+- 원인 1(가로 휴대폰·태블릿 사이드바): 항목 min-height 64px×6이 세로 공간(약 346px)을 넘어 일부 아이콘·라벨이 잘림 → 사이드바 스크롤 허용 + 가로 휴대폰에서는 아이콘 24px·항목 compact.
+- 원인 2(하단 바 라벨): 라벨 span 이 overflow:hidden + flex 축소로 높이 0 → `.tabbar a > span { flex:none }`.
+- 원인 3(iOS Safari 추정, 실기기 미확인): 부모 .ti 와 자식 img 에 filter 가 겹쳐 비활성 아이콘이 사라지는 증상 → filter 는 이미지에만, 비활성은 opacity .8.
+- 아이콘 크기는 `--ti-size` 변수로 화면별 조절(폰 26 / 가로폰 24·20 / 태블릿 36 / PC 32).
