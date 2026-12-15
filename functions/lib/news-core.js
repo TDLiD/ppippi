@@ -99,11 +99,24 @@ function createNews({ db, fetchFn = globalThis.fetch, now = () => Date.now(), lo
       return { ok: true, n: list.length };
     } catch { return { ok: false, why: 'network' }; }
   }
-  async function refreshAll(opts) {
-    const v = (await db.ref('serverConfig/news/ccs').get()).val();
-    const ccs = (Array.isArray(v) ? v : Object.values(v || {})).filter((x) => /^[A-Z]{2}$/.test(x)); const list = ccs.length ? ccs.slice(0, 10) : ['ID'];
-    const out = {}; for (const cc of list) { out[cc] = await refresh(cc, opts); const lr = await refreshLocal(cc); out[cc].local = lr.ok ? lr.n : lr.why; } return out;
+  /** 위치 공유 중인 사용자가 있는 나라(최근 기준, 많은 순). 좌표·uid 는 쓰지 않고 국가코드 빈도만 센다 */
+  async function activeCountries(max = 12) {
+    try {
+      const snap = await db.ref('locations').orderByChild('t').limitToLast(500).get(); const n = {};
+      snap.forEach((c) => { const cc = c.val()?.cc; if (/^[A-Z]{2}$/.test(cc || '')) n[cc] = (n[cc] || 0) + 1; });
+      return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([cc]) => cc).slice(0, max);
+    } catch { return []; }
   }
-  return { refresh, refreshLocal, refreshAll, keys };
+  /** 대상 나라 = 관리자가 지정한 나라(없으면 ID) + 한국(KR) + 실제 사용자가 있는 나라. 최대 12개 */
+  async function targetCountries() {
+    const v = (await db.ref('serverConfig/news/ccs').get()).val();
+    const cfg = (Array.isArray(v) ? v : Object.values(v || {})).filter((x) => /^[A-Z]{2}$/.test(x)).slice(0, 10);
+    return [...new Set([...(cfg.length ? cfg : ['ID']), 'KR', ...(await activeCountries())])].slice(0, 12);
+  }
+  async function refreshAll(opts) {
+    const list = await targetCountries();
+    const out = {}; for (const cc of list) { out[cc] = cc === 'KR' ? { ok: true, skipped: true, n: 0 } : await refresh(cc, opts); /* 한국은 현지 뉴스(한국어 Google News)가 곧 한국 뉴스라 네이버 '해외 소식' 검색을 하지 않는다 */ const lr = await refreshLocal(cc); out[cc].local = lr.ok ? lr.n : lr.why; } return out;
+  }
+  return { refresh, refreshLocal, refreshAll, targetCountries, keys };
 }
 module.exports = { NEWS_V, createNews, parseNaver, parseRss, gnUrl, balanced, clean, countryKo, keywordsOf };

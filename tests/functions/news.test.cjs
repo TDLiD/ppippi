@@ -29,10 +29,13 @@ test('refresh: 키 없음/오류/빈 결과는 캐시를 건드리지 않고, �
   assert.equal((await db2.ref('newsCache/ID/list/0/t').get()).val(), 'old');
   assert.equal((await mk(db2, { ok: true, json: async () => ({}) }).refresh('xx')).why, 'bad-cc');
 });
-test('refreshAll: 기본 ID, serverConfig/news/ccs 로 지정', async () => {
-  const keys = { clientId: 'IDabcdefgh', clientSecret: 'SECret123' }; const ok = { ok: true, json: async () => ({ items }) };
-  assert.deepEqual(Object.keys(await mk(mkDb({ serverConfig: { naver: keys } }), ok).refreshAll()), ['ID']);
-  assert.deepEqual(Object.keys(await mk(mkDb({ serverConfig: { naver: keys, news: { ccs: ['VN', 'TH', 'x'] } } }), ok).refreshAll()), ['VN', 'TH']);
+test('refreshAll: 지정 나라(없으면 ID) + 한국 + 위치 공유 중인 나라를 자동 포함, 한국은 네이버 검색 제외', async () => {
+  const keys = { clientId: 'IDabcdefgh', clientSecret: 'SECret123' }; const ok = { ok: true, json: async () => ({ items }), text: async () => '' };
+  assert.deepEqual(Object.keys(await mk(mkDb({ serverConfig: { naver: keys } }), ok).refreshAll()), ['ID', 'KR']);
+  assert.deepEqual(Object.keys(await mk(mkDb({ serverConfig: { naver: keys, news: { ccs: ['VN', 'TH', 'x'] } } }), ok).refreshAll()), ['VN', 'TH', 'KR']);
+  const loc = { locations: { u1: { cc: 'JP', t: 3 }, u2: { cc: 'JP', t: 2 }, u3: { cc: 'ID', t: 1 }, u4: { cc: 'zz9', t: 4 } } };
+  const t = await mk(mkDb({ serverConfig: { naver: keys }, ...loc }), ok).targetCountries(); assert.deepEqual(t, ['ID', 'KR', 'JP']);
+  assert.equal((await mk(mkDb({ serverConfig: { naver: keys } }), ok).refreshAll()).KR.skipped, true);
 });
 test('set-naver-keys: 형식 검증·저장·출력에 비밀 미노출', async () => {
   const db = mkDb({}); const logs = [];

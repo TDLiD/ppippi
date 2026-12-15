@@ -2,6 +2,12 @@
 
 이 문서가 최신 기준입니다. 과거 버전 문서(V1~V4, ROADMAP 등)의 "미완료" 표기는 이 문서와 다르면 이 문서를 따릅니다.
 
+## 0-32. v6.7.1 — 현지 뉴스: 위치 기반 나라 자동 대상
+- `news-core.refreshAll`: 갱신 대상 = 관리자 지정 나라(없으면 ID) + **KR(항상)** + `locations` 의 cc 빈도 상위(최근 500건 중, 최대 12개). 좌표·uid 는 읽지 않고 국가코드만 센다.
+- 한국(KR)은 네이버 '해외 소식' 검색을 생략하고, 현지 뉴스(Google News 한국어 헤드라인 10건)만 갱신한다. 인니는 현지어(id) 10건. 나라마다 GN_LANG 언어로 가져온다.
+- 앱 화면 코드는 변경 없음(이미 내 위치 국가의 `newsCache/{cc}/loc` 를 먼저 표시). 새 나라는 다음 Action 실행(≤20분) 뒤부터 보인다.
+- 미검증: 실제 Firebase/Actions 동작(테스트는 모의 DB 기준).
+
 ## 0-31. v6.7.0 — 관리자(Admin) 대규모 개선
 - **정직한 숫자:** 브라우저 직접 모드는 Auth 목록을 못 읽어 DAU/WAU/MAU·게스트·가입 추이가 0 으로 보였다 → 서버 스냅샷(`stats/summary.srv`)이 없으면 '—' + 안내, 있으면 그 값과 집계 시각 표시. 브라우저 재집계가 서버 스냅샷의 Auth 값을 0 으로 덮지 않음.
 - **집계 스냅샷(Blaze 불필요):** `functions/scripts/snapshot-stats.js`(`npm run snapshot-stats`) + 워크플로 `docs/ops/snapshot-stats.yml` → **사용자가 `.github/workflows/snapshot-stats.yml` 로 복사**(1시간 간격, refresh-news 와 같은 Secrets).
