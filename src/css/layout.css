@@ -30,6 +30,9 @@
 .brand { display: flex; align-items: center; gap: 4px; font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
 .brand-mark { display: block; height: 44px; width: auto; max-height: calc(var(--top-h) - 4px); object-fit: contain; filter: drop-shadow(0 2px 8px rgb(255 61 127 / 40%)); } /* 투명 배경 로고(삐삐+안테나) */
 .brand-name { color: var(--brand); }
+.brand-labs { display: none; height: 34px; width: auto; margin-left: 4px; object-fit: contain; filter: drop-shadow(0 2px 6px rgb(0 0 0 / 40%)); } /* v6.9.5: 로고 오른쪽 Ppippi Labs 글자 로고(폭이 좁은 폰에서는 숨기고 푸터에만 표시) */
+@media (min-width: 760px) { .brand-labs { display: block; } }
+@media (min-width: 760px) and (max-width: 1100px) { .brand-labs { height: 22px; } }
 .version {
   font-size: 12px; font-weight: 700; color: var(--muted);
   background: var(--surface-2); border: 1px solid var(--line);

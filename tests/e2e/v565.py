@@ -1,4 +1,4 @@
-"""v5.6.12: 모든 화면 하단 푸터(회사 소개 + © ppippi-company. All rights reserved.) — 회원 앱 화면들과 관리자 센터"""
+"""v5.6.12: 모든 화면 하단 푸터(회사 소개 + © Ppippi Labs. All rights reserved.) — 회원 앱 화면들과 관리자 센터"""
 from playwright.sync_api import sync_playwright
 fails = []
 def chk(n, ok, d=''):
@@ -9,7 +9,7 @@ with sync_playwright() as pw:
         ctx = b.new_context(locale='ko-KR', timezone_id='Asia/Seoul', viewport=vp, permissions=['geolocation'], geolocation={'latitude': -6.2088, 'longitude': 106.8456}); p = ctx.new_page(); errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
         p.goto('http://localhost:5173/?member=1&demo=60')
         p.wait_for_selector('#agree')
-        chk(f'{name}: 시작 화면 푸터', p.locator('#view .site-footer').count() == 1 and 'ppippi-company' in p.inner_text('#view .site-footer') and 'All rights reserved.' in p.inner_text('#view .site-footer'))
+        chk(f'{name}: 시작 화면 푸터', p.locator('#view .site-footer').count() == 1 and 'Ppippi Labs' in p.inner_text('#view .site-footer') and 'All rights reserved.' in p.inner_text('#view .site-footer'))
         p.check('#agree'); p.click('text=게스트로 시작하기'); p.wait_for_selector('#pf-name'); p.fill('#pf-name', '테스터'); p.click('[data-gd=m]'); p.fill('#pf-bio', '안녕'); p.click(".chip:has-text('카페')"); p.click("button:has-text('시작')")
         p.wait_for_selector('.page-dash .dash-hero', timeout=8000)
         for path in ['#/dashboard', '#/nearby', '#/inbox', '#/profile', '#/reputation', '#/safety']:
@@ -25,7 +25,7 @@ with sync_playwright() as pw:
         chk(f'{name}: JS 오류 없음', not errs, errs[:2]); ctx.close()
     ctx = b.new_context(locale='ko-KR', timezone_id='Asia/Seoul', viewport={'width': 1280, 'height': 860}); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:5173/index.html?demo#/admin-login'); pg.wait_for_selector('.ax-login-card')
-    chk('admin: 로그인 화면 푸터', pg.locator('.ax-login .site-footer').count() == 1 and 'ppippi-company' in pg.inner_text('.ax-login .site-footer'))
+    chk('admin: 로그인 화면 푸터', pg.locator('.ax-login .site-footer').count() == 1 and 'Ppippi Labs' in pg.inner_text('.ax-login .site-footer'))
     pg.fill('input[name=username]', 'admin'); pg.fill('input[type=password]', 'demo-admin'); pg.keyboard.press('Enter'); pg.wait_for_timeout(1200)
     ins = pg.query_selector_all('input[autocomplete=new-password]')
     if ins:

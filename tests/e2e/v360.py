@@ -42,7 +42,7 @@ with sync_playwright() as p:
     # 언어 전환: 한국어 문구
     pg.click('.lang-switch button[data-lang=ko]'); pg.wait_for_selector('#agree'); pg.wait_for_timeout(300)
     t = pg.inner_text('.globe-fig strong')
-    check('한국어 제목', ('전국' in t) or ('전 세계' in t), t)  # v6.9.4: 시간대가 한국이 아니면 세계 모드 캡션
+    check('한국어 제목', ('전국' in t) or ('전 세계' in t), t)  # v6.9.5: 시간대가 한국이 아니면 세계 모드 캡션
     # 라우트를 바꾸면 캔버스/루프 정리(오류 없음)
     pg.evaluate("() => { location.hash = '#/privacy'; }"); pg.wait_for_timeout(500)
     check('다른 화면으로 이동해도 오류 없음', not errs, str(errs[:3]))

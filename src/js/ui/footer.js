@@ -11,7 +11,7 @@ export function siteFooter({ admin = false } = {}) {
       h('div', { class: 'sf-main' },
         h('div', { class: 'sf-brand' },
           h('img', { class: 'sf-logo', src: 'assets/img/logo-kr-48.webp', srcset: 'assets/img/logo-kr-48.webp 1x, assets/img/logo-kr-96.webp 2x', width: '81', height: '24', alt: '', decoding: 'async', loading: 'lazy' }),
-          h('strong', { class: 'sf-name', text: COMPANY.name })),
+          h('img', { class: 'sf-labs sf-name', src: 'assets/img/ppippi-labs-60.webp', srcset: 'assets/img/ppippi-labs-60.webp 1x, assets/img/ppippi-labs-90.webp 1.5x', width: '60', height: '15', alt: COMPANY.name, decoding: 'async', loading: 'lazy' })),
         h('p', { class: 'sf-about', text: t('footer.about', { name: COMPANY.name, service: COMPANY.service }) }),
         !admin && h('nav', { class: 'sf-links', 'aria-label': t('footer.links') }, h('a', { href: '#/safety', text: t('footer.safety') }), h('a', { href: '#/privacy', text: t('footer.privacy') }), h('a', { href: '#/terms', text: t('footer.terms') }), h('a', { href: '#/location-terms', text: t('footer.location') })),
         h('p', { class: 'sf-copy' }, h('span', { text: `© ${y} ${COMPANY.name}. All rights reserved.` }), h('span', { class: 'sf-ver', text: ` · v${VERSION}`, title: `v${VERSION} · build ${BUILD_DATE}` }))),
