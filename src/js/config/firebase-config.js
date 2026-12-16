@@ -14,7 +14,7 @@ export const firebaseConfig = {
 
 // App Check(Fraud Defense = reCAPTCHA Enterprise) 사이트 키. 공개용 값이며 비밀 키는 없다.
 // 빈 문자열이면 App Check 를 건너뛴다. 키는 Google Cloud 콘솔 → Fraud Defense → 키(도메인: tdlid.github.io).
-export const appCheckSiteKey = '6LdZIEguAAAAAEQ4OErcV51UIEhO0knTiThmumTR';
+export const appCheckSiteKey = '6LdZlEguAAAAAEQ4OErcV51UlEhO0knTiThmumTR';
 
 export function isFirebaseConfigured() {
   return Boolean(firebaseConfig.apiKey && firebaseConfig.databaseURL && firebaseConfig.projectId);
