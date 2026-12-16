@@ -322,6 +322,11 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-63. v6.13.1 — APK 배포 준비(매니페스트) · 가입 미완료 계정 정리 스크립트
+- `manifest.webmanifest`: `id`, `categories`, 마스커블 아이콘(192/512, 검은 배경에 70% 축소) 추가. `docs/ops/apk-build.md` 에 PWABuilder/Bubblewrap 절차.
+- `functions/scripts/erase-member.js`: Auth 에는 없고 `emailIdx` 만 남은 '고아 색인'을 미리보기 후 `--confirm index` 로 정리(테스트 포함).
+- 한계: 이 환경에는 Android SDK·외부 접속이 없어 APK 는 직접 빌드·설치 시험하지 못함. 사이트가 github.io 하위 경로라 주소 표시줄이 보일 수 있음.
+
 ## 0-62. v6.13.0 — 대화방 1차 개선(읽음·삭제·답장·복사·신고·글자크기·도배 방지)
 - **점검 결과(이미 있던 것)**: 번역(브라우저 내장 또는 Google 번역 링크, 키 없음), 대화방 알림 끄기(이 기기), 전송 실패 시 재시도, 새 계정 연락처 안내(`newbie.noContact`, `chat.img.newbie`).
 - **읽음 표시**: `reads/{chatId}/{uid}`(멤버만 읽기, 본인만 쓰기)와 내 목록용 `userChats/{uid}/{chatId}/r`. 1:1은 내 마지막 메시지에 '읽음', 그룹은 'N명 읽음'(누르면 읽은 사람·안 읽은 사람). 대화방 ⋯ 메뉴에서 '읽음 표시 보내기 끄기'(끄면 reads 는 쓰지 않고 내 안 읽음만 갱신).

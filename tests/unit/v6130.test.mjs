@@ -43,3 +43,10 @@ test('i18n: 5개 언어에 새 키가 모두 있다', () => {
   const keys = ['msg.menu', 'msg.reply', 'msg.copy', 'msg.delete', 'msg.deletedText', 'chat.slow', 'rcpt.read', 'rcpt.n', 'chat.fs', 'chat.hc.on', 'inbox.unread', 'rcpt.offDone'];
   for (const lg of ['ko', 'en', 'id', 'ja', 'zh']) { const s = read(`src/js/i18n/${lg}.js`); for (const k of keys) assert.ok(s.includes(`"${k}":`), `${lg} ${k}`); }
 });
+
+test('v6.13.1: 매니페스트에 마스커블 아이콘과 id (APK/설치용)', () => {
+  const m = JSON.parse(read('manifest.webmanifest'));
+  assert.equal(m.id, './');
+  const mk = m.icons.filter((i) => i.purpose === 'maskable'); assert.equal(mk.length, 2);
+  for (const i of mk) assert.ok(fs.existsSync(new URL(`../../${i.src}`, import.meta.url)), i.src);
+});
