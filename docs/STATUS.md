@@ -322,6 +322,12 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-53. v6.12.1 — App Check(Fraud Defense = reCAPTCHA Enterprise) 클라이언트 연결
+- `firebase-config.js` 에 공개용 `appCheckSiteKey`, `firebase.js` 의 `startAppCheck(app)`: CDN `firebase-app-check.js` 동적 로딩 + `ReCaptchaEnterpriseProvider` + 토큰 자동 갱신. 키가 비어 있거나 초기화가 실패해도 앱은 계속 동작(데모 모드는 이 코드를 타지 않음).
+- localhost 에서는 `FIREBASE_APPCHECK_DEBUG_TOKEN=true` → 콘솔에 나온 토큰을 Firebase 콘솔의 디버그 토큰에 등록(저장소 커밋 금지).
+- 이 버전만으로는 아무것도 막지 않는다. 콘솔에서 Realtime Database/Authentication 의 '적용(Enforce)'을 켜야 시행되며, 켜기 전에 모니터링 지표의 '확인된 요청' 비율을 본다.
+- 사이트 키는 캡처에서 옮겨 적은 값 → 첫 배포 때 콘솔 경고(잘못된 키)가 없는지 확인.
+
 ## 0-52. v6.12.0 — 회원가입 절차 개선(이메일 인증·오타 제안·비밀번호 완화·가입 완료 안내·약관 분리·아이디 안내·이어하기)
 
 1. **이메일 인증**: 가입 직후 `sendEmailVerification`(실패해도 가입 유지). 이메일 가입 후 인증 전 회원의 대시보드 맨 위에 안내 띠(`components/verify-banner.js`: [메일 다시 보내기](60초 대기) [인증했어요]). 기능 제한은 두지 않음(서버 규칙 변경 없음). `mapUser.emailVerified`, 백엔드 `resendVerification`/`refreshVerified`(데모는 localStorage `demo.verified`).

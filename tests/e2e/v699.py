@@ -1,4 +1,4 @@
-"""v6.12.0 E2E (데모 백엔드): 내 정보 > 계정 패널 — 로그인 ID·가입 이메일(마스킹/보기 전환)·비밀번호 변경(오류·성공·재로그인), 게스트는 이메일 없음 안내."""
+"""v6.12.1 E2E (데모 백엔드): 내 정보 > 계정 패널 — 로그인 ID·가입 이메일(마스킹/보기 전환)·비밀번호 변경(오류·성공·재로그인), 게스트는 이메일 없음 안내."""
 import os, sys
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get("PPIPPI_URL", "http://localhost:5173/")

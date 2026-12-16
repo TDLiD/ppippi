@@ -3,13 +3,27 @@
 
 import { emailHash } from '../../utils/emailhash.js';
 import { fetchNet, ipGroupHash } from '../../utils/netinfo.js';
-import { firebaseConfig } from '../../config/firebase-config.js';
+import { firebaseConfig, appCheckSiteKey } from '../../config/firebase-config.js';
 import { GEO, LIMITS, PUSH } from '../../config/constants.js';
 import { coverPrefixes, queryWithSplit } from '../../utils/geohash.js';
 import { pairId } from '../../utils/geo.js';
 import { load, save } from '../../utils/storage.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+
+/** v6.12.1: App Check(Fraud Defense). 실패해도 앱은 그대로 동작한다(적용 여부는 콘솔의 Enforce 설정이 정한다).
+ *  로컬(localhost)에서는 디버그 토큰을 쓴다: 첫 실행 때 콘솔에 출력되는 토큰을 Firebase 콘솔 → App Check → 앱 → 디버그 토큰 관리에 등록(저장소에 커밋 금지). */
+async function startAppCheck(app) {
+  if (!appCheckSiteKey) return;
+  try {
+    const host = typeof location !== 'undefined' ? location.hostname : '';
+    if (host === 'localhost' || host === '127.0.0.1') self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    const AC = await import(`${SDK}firebase-app-check.js`);
+    AC.initializeAppCheck(app, { provider: new AC.ReCaptchaEnterpriseProvider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+  } catch (e) {
+    console.warn('[ppippi] App Check 초기화 실패(무시하고 계속)', e);
+  }
+}
 
 export async function createFirebaseBackend() {
   const [appMod, A, D] = await Promise.all([
@@ -18,6 +32,7 @@ export async function createFirebaseBackend() {
     import(`${SDK}firebase-database.js`),
   ]);
   const app = appMod.initializeApp(firebaseConfig);
+  await startAppCheck(app);
   // v5.2.3: getAuth() 는 시작할 때 팝업/리다이렉트 리졸버를 같이 초기화해 gapi 스크립트·인증 iframe 을 받아 온다(로그인 상태 확인이 그만큼 늦어짐, 모바일에서 수 초).
   // initializeAuth + 지속성만 지정하고, 리졸버는 팝업 로그인을 실제로 할 때만 넘긴다.
   const auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence, A.browserSessionPersistence] });

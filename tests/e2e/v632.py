@@ -1,4 +1,4 @@
-"""v6.12.0: 휴대폰에서 음악 위젯이 하단 탭바에 가려지지 않는다 · 채팅 머리글 320px · 가로 모드."""
+"""v6.12.1: 휴대폰에서 음악 위젯이 하단 탭바에 가려지지 않는다 · 채팅 머리글 320px · 가로 모드."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):
