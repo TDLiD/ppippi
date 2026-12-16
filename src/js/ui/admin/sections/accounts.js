@@ -5,7 +5,7 @@ export function mount({ api, go }, el) {
   const st = { q: '', filter: 'all', rows: [], next: null };
   const body = h('div'); const more = h('div', { class: 'ax-row center' }); const sec = h('div');
   const qi = h('input', { class: 'ax-input', type: 'search', placeholder: T('mem.search'), 'aria-label': T('mem.search'), maxlength: 60, oninput: debounce(() => { st.q = qi.value.trim(); page(true); }, 350) });
-  el.append(h('div', { class: 'ax-pagehead' }, h('h2', { text: T('nav.accounts') })), h('div', { class: 'ax-toolbar' }, qi, sel([['all', T('mem.f.all')], ['guest', T('mem.f.guest')], ['unverified', T('mem.f.unverified')], ['suspended', T('mem.f.suspended')]], 'all', (v) => { st.filter = v; page(true); }, T('mem.filter'))), body, more, card(T('acc.security'), sec));
+  el.append(h('div', { class: 'ax-pagehead' }, h('h2', { text: T('nav.accounts') })), h('div', { class: 'ax-toolbar' }, qi, sel([['all', T('mem.f.all')], ['guest', T('mem.f.guest')], ['unverified', T('mem.f.unverified')], ['suspended', T('mem.f.suspended')]], 'all', (v) => { st.filter = v; page(true); }, T('mem.filter')), api.transport === 'browser' && btn(T('pc.purgeGuests'), () => import('../pc-dialog.js').then((m) => m.openPcDialog(m.pcSpec('purgeGuests'))))), body, more, card(T('acc.security'), sec));
   async function run(r, action, label, danger) {
     const ok = await confirmDialog({ title: label, body: r.n || r.uid, reason: true, danger }); if (!ok) return;
     try { const res = await api.call('accountAction', { uid: r.uid, action, reason: ok.reason }); if (res.resetLink) await secretDialog(T('mem.resetLink'), T('mem.secretNote'), res.resetLink); else toast(T('common.done'), 'ok'); page(true); loadSec(); } catch (e) { toast(errText(e), 'error'); }

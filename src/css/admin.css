@@ -143,3 +143,5 @@ textarea.ax-input{resize:vertical}select.ax-input{width:auto;min-width:0}
 
 /* v6.11.3: 회원 목록 계급 칸 */
 .ax-rank{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.ax-rank .rank-ico{flex:0 0 auto}.ax-rank .ax-who b{font-size:13px}
+
+.ax-modal:has(.ax-pc){backdrop-filter:blur(6px)}.ax-pc{width:min(640px,100%);backdrop-filter:blur(18px);background:color-mix(in srgb,var(--panel) 92%,#000)}.ax-pc-block{display:grid;gap:6px}.ax-code{margin:0;padding:10px 12px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;color:var(--tx);font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all;user-select:all}.ax-pc-warn{color:#ff8a8a;font-weight:600}

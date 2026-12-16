@@ -322,6 +322,12 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-56. v6.12.4 — 서버 필요 작업 → PC PowerShell 명령 안내 창
+- 브라우저 모드 관리자에서 서버(Admin SDK) 전용 작업(`createMember/deleteMember/accountAction/manageAdmin/sendNotification`)을 누르면, 옛 오류 문구 대신 **복사 가능한 명령 창**(`ui/admin/pc-dialog.js`, 순수 함수 `pc-spec.js`)을 연다. `browser-api.js call()` 이 SERVER_REQUIRED 를 잡아 창을 열고, `serverBtn(..., pc)` 는 pc 정보가 있으면 브라우저 모드에서도 활성(없으면 기존대로 비활성).
+- 회원 삭제 → `erase-member`(UID 채움), 계정 목록의 '게스트 정리(PC 명령)' → `purge-guests`, 그 밖(계정 정지·관리자 지정·알림·회원 생성) → 내 PC 관리자 서버(`npm run admin-server`, **functions 폴더**에서 실행) 안내.
+- `erase-member.js` 는 `TARGET_UID` 도 받는다(게스트는 이메일이 없음). 명령에 넣는 UID 는 `^[A-Za-z0-9_-]{6,40}$` 만 허용(명령 주입 방지).
+- 보안 영향 없음: 문자열만 보여 줄 뿐 실행·전송하지 않고, 규칙·권한·키 위치는 그대로. 실제 Firebase 브라우저 모드에서의 클릭 동작은 데모 단위로만 시험(실서비스 미시험).
+
 ## 0-55. v6.12.3 — 관리자 센터에도 App Check
 - 관리자 센터는 별도 Firebase 앱('ppippi-admin')을 쓰는데 App Check 가 없었음 → Authentication/RTDB '적용'을 켜면 관리자 로그인·DB 접근이 막힌다. `browser-api.js`(compat: `firebase-app-check-compat.js` + ReCaptchaEnterpriseProvider), `api.js`(modular)에 같은 키로 활성화(실패해도 계속).
 - 로그인 실패는 어떤 코드든 같은 문구로 보이므로(존재 여부 비노출) 원인 구분용으로 오류 코드만 콘솔에 남김(`[ppippi-admin] 로그인 오류 코드`).

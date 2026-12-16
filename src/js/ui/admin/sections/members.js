@@ -117,11 +117,11 @@ function detail({ api, go, role }, el, uid) {
         card(T('mod.title'), d.moderation && kv([[T('mod.state'), T(`mod.${d.moderation.state}`)], [T('mod.reason'), d.moderation.rs || '—'], [T('mod.by'), short(d.moderation.by, 10)], [T('mod.at'), fmtDate(d.moderation.t)], d.moderation.exp && [T('mod.expiry'), fmtDate(d.moderation.exp)]]), isAdm ? h('p', { class: 'ax-muted', text: T('mem.adminProtected') }) : modUi())),
       card(T('mem.history'), d.history.length ? table([{ label: T('audit.time'), render: (r) => fmtDate(r.t) }, { label: T('audit.by'), render: (r) => r.bn || short(r.by) }, { label: T('audit.action'), render: (r) => r.a }, { label: T('audit.reason'), render: (r) => r.rs || '—' }], d.history) : h('p', { class: 'ax-muted', text: T('common.empty') })),
       role === 'super' && !isAdm && card(T('mem.danger'), h('p', { class: 'ax-muted', text: T('mem.deleteNote') }), h('div', { class: 'ax-row wrap' },
-        a && serverBtn(api, a.disabled ? T('acc.enable') : T('acc.disable'), async () => { const ok = await confirmDialog({ title: a.disabled ? T('acc.enable') : T('acc.disable'), body: p.n, reason: true, danger: !a.disabled }); if (ok && await act(() => api.call('accountAction', { uid, action: a.disabled ? 'enable' : 'disable', reason: ok.reason }), T('common.done'))) load(); }),
+        a && serverBtn(api, a.disabled ? T('acc.enable') : T('acc.disable'), async () => { const ok = await confirmDialog({ title: a.disabled ? T('acc.enable') : T('acc.disable'), body: p.n, reason: true, danger: !a.disabled }); if (ok && await act(() => api.call('accountAction', { uid, action: a.disabled ? 'enable' : 'disable', reason: ok.reason }), T('common.done'))) load(); }, '', { action: 'accountAction', data: { uid } }),
         serverBtn(api, T('mem.delete'), async () => {
           const ok = await confirmDialog({ title: T('mem.delete'), body: T('mem.deleteConfirm', { n: p.n || uid }), danger: true, confirmText: p.n || uid, reason: true, okLabel: T('mem.delete') }); // 긴 UID 대신 닉네임을 입력해 확인 if (!ok) return;
           const r = await act(() => api.call('deleteMember', { uid, confirmUid: uid, reason: ok.reason }), T('mem.deleted')); if (r) go('members');
-        }, 'danger'))));
+        }, 'danger', { action: 'deleteMember', data: { uid } }))));
     const aslot = box.querySelector('.ax-att-slot'); if (aslot) attendPanel({ api, role, uid }, aslot); // 출석 체크인(표시·수정)
     const slot = box.querySelector('.ax-trust-slot'); if (slot) trustPanel({ api, role, uid, go }, slot); // 회원 포인트(표시·수정)
   }

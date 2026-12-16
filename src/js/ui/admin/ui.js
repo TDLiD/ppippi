@@ -65,7 +65,7 @@ export function table(cols, rows, { onRow, empty: emptyMsg, caption } = {}) {
 export const card = (title, ...kids) => h('section', { class: 'ax-card' }, title && h('h3', { text: title }), kids);
 export const btn = (text, onclick, cls = '') => h('button', { type: 'button', class: `ax-btn ${cls}`, onclick, text });
 // 서버(Admin SDK)가 있어야 하는 기능의 버튼: 브라우저 직접 모드에서는 눌러서 실패하게 두지 않고 비활성 + 이유(툴팁)를 보여 준다
-export const serverBtn = (api, text, onclick, cls = '') => (api?.transport === 'browser' ? h('button', { type: 'button', class: `ax-btn ${cls}`, disabled: true, title: T('adm.serverOnly'), 'aria-label': `${text} — ${T('adm.serverOnly')}`, text }) : btn(text, onclick, cls));
+export const serverBtn = (api, text, onclick, cls = '', pc = null) => (api?.transport === 'browser' && pc ? h('button', { type: 'button', class: `ax-btn ${cls}`, title: T('pc.hint'), text, onclick: async () => { const m = await import('./pc-dialog.js'); m.openPcDialog(m.pcSpec(pc.action, pc.data)); } }) : api?.transport === 'browser' ? h('button', { type: 'button', class: `ax-btn ${cls}`, disabled: true, title: T('adm.serverOnly'), 'aria-label': `${text} — ${T('adm.serverOnly')}`, text }) : btn(text, onclick, cls));
 
 // ───── 확인 대화상자(모든 파괴적 작업 공통) ─────
 //  opts: {title, body, danger, confirmText(사용자가 그대로 입력해야 함), reason(필수 사유 입력), okLabel}

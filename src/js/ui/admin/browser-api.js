@@ -89,6 +89,7 @@ export async function createBrowserApi({ firebaseConfig }) {
       const token = (await u.getIdTokenResult()).claims;
       try { return await core.call(action, { token, uid: u.uid }, data); }
       catch (e) {
+        if (e instanceof AdminError && e.message === 'SERVER_REQUIRED') import('./pc-dialog.js').then((m) => m.openPcDialog(m.pcSpec(action, data))).catch(() => {}); // v6.12.4: 오류 문구 대신 PC 명령 안내 창
         if (e instanceof AdminError) { if (['permission-denied', 'unauthenticated'].includes(e.code) && !/INSUFFICIENT_ROLE|NEEDS_ADMIN|CANNOT_|CONFIRM_/.test(e.message)) await auth.signOut().catch(() => {}); throw err(e.message, e.code); }
         if (/PERMISSION_DENIED/i.test(String(e?.code || e?.message))) throw err('RULES_DENIED', 'permission-denied'); // DB 규칙이 거절(역할 부족·규칙 미배포 등)
         throw err(e?.message || 'INTERNAL');

@@ -1,0 +1,62 @@
+{
+  "at": "2026-12-16T05:56:31.663Z",
+  "olderThanDays": 0,
+  "deleted": [
+    {
+      "uid": "5UurfQVVOwWhGg1ZarU8u6TUnqR2",
+      "paths": 22,
+      "authDeleted": true
+    },
+    {
+      "uid": "AccO9nN1AXaFlIbwObcUv2wO2zJ2",
+      "paths": 22,
+      "authDeleted": true
+    },
+    {
+      "uid": "EGKJ6rgojEQDQHyKdAvQSmrxvTe2",
+      "paths": 22,
+      "authDeleted": true
+    },
+    {
+      "uid": "GT1EmUySMHZjG96VjyTkYP6W79u2",
+      "paths": 22,
+      "authDeleted": true
+    },
+    {
+      "uid": "S6sQDiNQZlhaR5omLvzwTUWHwkC2",
+      "paths": 22,
+      "authDeleted": true
+    },
+    {
+      "uid": "TUw2Ij7AUZeyy80FMqlLxLLPYAl1",
+      "paths": 23,
+      "authDeleted": true
+    },
+    {
+      "uid": "gmKmZAASjmMbDJXt1MIWMWCHZS13",
+      "paths": 22,
+      "authDeleted": true
+    },
+    {
+      "uid": "jZYi95ihgAgvJ2cEp1Ub19KSfod2",
+      "paths": 22,
+      "authDeleted": true
+    },
+    {
+      "uid": "mHHsBfO0adgb8q478v4EsMDoI3B3",
+      "paths": 22,
+      "authDeleted": true
+    },
+    {
+      "uid": "r7uFwoSUbOOlmgFwZLuZ1OgMA1u2",
+      "paths": 22,
+      "authDeleted": true
+    },
+    {
+      "uid": "r8r1vZRHo4XYB7W6N6N3RNR0bOl2",
+      "paths": 22,
+      "authDeleted": true
+    }
+  ],
+  "failed": []
+}
