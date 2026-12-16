@@ -1123,6 +1123,8 @@ export const zh = {
   "pop.inviteTitle": "{name} 邀请你加入聊天",
   "pop.inviteSub": "群聊“{room}”",
   "grp.add": "添加聊天对象",
+  "grp.members": "参与者",
+  "grp.me": "我",
   "grp.hint": "所选的人会收到邀请，接受后一起聊天。当前聊天对象也会被邀请进入新的群聊房间。",
   "grp.invite": "发送邀请",
   "grp.noCand": "暂无可邀请的人。请先在发现页加载附近/按国家的用户。",

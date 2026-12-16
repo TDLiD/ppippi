@@ -482,6 +482,12 @@
 .pager-sheet .pg-input::placeholder { color: rgb(29 51 18 / 32%); }
 .pager-sheet .pg-mean-live { min-height: 1.4em; margin: 2px 0 8px; text-align: center; }
 .pager-sheet .pg-codes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; }
+/* v6.12.7: iPhone 에서 키보드가 올라오면 시트가 떨리고 코드 목록이 드래그되지 않던 문제 — 시트 높이를 화면에 맞추고 목록은 자체 스크롤 */
+.pager-sheet { max-height: 100dvh; }
+.pager-sheet .sheet-body { max-height: min(86dvh, 640px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.pager-sheet .pg-codes { max-height: 34dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 2px; }
+.pager-sheet .pg-input { touch-action: manipulation; -webkit-user-select: text; user-select: text; }
+.pager-sheet .sheet-body { animation: none; }
 .pager-btn { font-size: 18px; }
 /* v6.10.0 ⚡ 오늘의 번개 카드 */
 .dash-bolt[hidden] { display: none; }
@@ -573,3 +579,29 @@
 .verify-banner .vb-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .verify-banner .vb-note { margin: 6px 0 0; min-height: 1em; }
 dialog.signup-done .sheet-msg { line-height: 1.55; }
+
+/* v6.12.7: 말풍선 옆 프로필, 그룹 상단 참여자 */
+.chat-head .chat-titlebox { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.chat-head .chat-titlebox .chat-title { flex: none; }
+.member-stack { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; padding-left: 6px; }
+.member-stack .avatar.xs { width: 24px; height: 24px; font-size: 13px; margin-left: -6px; border: 2px solid var(--surface); box-sizing: border-box; }
+.member-stack .stack-more { margin-left: 4px; font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.msg.has-av { align-items: flex-start; }
+.msg.has-av .avatar.msg-av { width: 30px; height: 30px; font-size: 16px; margin-top: 2px; }
+.msg.has-av .time { align-self: flex-end; }
+
+/* v6.12.7: 대화방 날씨 배경(비·눈·구름·안개·천둥) — 말풍선 위에 얹되 터치는 통과, 아주 옅게 */
+.msgs-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.msgs-wrap > .msgs { flex: 1; }
+.wx-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.wx-p { position: absolute; left: var(--x); top: -12%; display: block; }
+.wx-rain .wx-p, .wx-storm .wx-p { width: 2px; height: calc(18px * var(--s)); border-radius: 2px; background: linear-gradient(to bottom, transparent, rgb(150 190 255 / 55%)); transform: rotate(12deg); animation: wx-rain calc(0.75s / var(--s)) linear var(--d) infinite; }
+@keyframes wx-rain { to { transform: translate(-14vh, 120vh) rotate(12deg); } }
+.wx-snow .wx-p { width: calc(6px * var(--s)); height: calc(6px * var(--s)); border-radius: 50%; background: rgb(255 255 255 / 80%); animation: wx-snow calc(7s / var(--s)) linear var(--d) infinite; }
+@keyframes wx-snow { 0% { transform: translate(0, 0); } 50% { transform: translate(18px, 55vh); } 100% { transform: translate(-10px, 115vh); } }
+.wx-cloud .wx-p, .wx-fog .wx-p { top: var(--y); left: -40%; width: calc(150px * var(--s)); height: calc(46px * var(--s)); border-radius: 60px; background: rgb(200 210 230 / 12%); filter: blur(10px); animation: wx-cloud calc(48s / var(--s)) linear var(--d) infinite; }
+.wx-fog .wx-p { background: rgb(220 225 235 / 18%); height: calc(90px * var(--s)); }
+@keyframes wx-cloud { to { transform: translateX(170vw); } }
+.wx-flash { position: absolute; inset: 0; background: rgb(255 255 255 / 0%); animation: wx-flash 7s linear infinite; }
+@keyframes wx-flash { 0%, 93%, 96%, 100% { background: rgb(255 255 255 / 0%); } 94%, 97% { background: rgb(255 255 255 / 16%); } }
+@media (prefers-reduced-motion: reduce) { .wx-layer { display: none; } }

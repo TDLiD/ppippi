@@ -1123,6 +1123,8 @@ export const en = {
   "pop.inviteTitle": "{name} invited you to a chat",
   "pop.inviteSub": "Group chat '{room}'",
   "grp.add": "Add people",
+  "grp.members": "People in this chat",
+  "grp.me": "Me",
   "grp.hint": "They'll get an invite and join once they accept. Your current chat partner is invited to the new group room too.",
   "grp.invite": "Send invites",
   "grp.noCand": "No one to invite yet. Load nearby / by-country people on the Discover tab first.",

@@ -76,8 +76,12 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
   fileIn.addEventListener('change', async () => {
     const f = fileIn.files?.[0];
     fileIn.value = '';
+    await usePhotoFile(f);
+  });
+  async function usePhotoFile(f, pasted = false) {
     if (!f) return;
-    const bad = checkPhotoFile(f);
+    let bad = checkPhotoFile(f);
+    if (pasted && bad === 'size' && f.size <= 8 * 1024 * 1024) bad = ''; // 붙여넣은 화면 캡처는 커도 된다(어차피 192px 로 줄여 저장, 원본은 서버로 안 보냄)
     if (bad) { toast(t(`ph.err.${bad}`, { kb: Math.round(PHOTO.MAX_BYTES / 1024) }), 'error'); return; }
     try {
       photoUri = await resizePhoto(f);
@@ -86,7 +90,15 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
       setAvatarPhotoUri(preview, photoUri);
       paintAvatar();
     } catch { toast(t('ph.err.decode'), 'error'); }
-  });
+  }
+  // v6.12.7: 이미지 복사(Ctrl/⌘+V) → 붙여넣기. 입력 칸에 글자를 붙여넣는 경우는 건드리지 않고, 클립보드에 이미지 파일이 있을 때만 사진으로 쓴다.
+  const onPaste = (e) => {
+    if (!preview.isConnected) { document.removeEventListener('paste', onPaste); return; }
+    const f = [...(e.clipboardData?.files || [])].find((x) => /^image\//.test(x.type));
+    if (!f) return;
+    e.preventDefault(); usePhotoFile(f, true);
+  };
+  document.addEventListener('paste', onPaste);
   // 사진 빼기 → 성별에 맞는 인물 아바타로 복귀
   rmBtn.addEventListener('click', () => { photoMode = false; photoUri = undefined; state.e = randomPortraitCode(state.gd || tab); paintAvatar(); });
 

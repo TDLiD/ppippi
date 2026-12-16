@@ -58,7 +58,7 @@ with sync_playwright() as pw:
     # 제재
     p.select_option('select[aria-label="제재 상태 선택"]','suspended'); p.click('button:text-is("적용")'); p.wait_for_selector('.ax-modal'); p.fill('.ax-modal textarea','abuse'); p.click('.ax-modal .ax-btn.danger'); p.wait_for_selector('.ax-toast.ok')
     p.wait_for_function("document.querySelector('.ax-main').innerText.includes('정지')"); check('정지 적용 표시', True)
-    # 삭제: 닉네임 재입력 필요(v6.12.6)
+    # 삭제: 닉네임 재입력 필요(v6.12.7)
     p.click('button:has-text("회원 완전 삭제")'); p.wait_for_selector('.ax-modal'); okb=p.locator('.ax-modal .ax-btn.danger')
     p.fill('.ax-modal textarea','cleanup'); check('확인 문구 미입력 시 삭제 불가', okb.is_disabled()); p.fill('.ax-modal input','ChangedName'); check('닉네임 입력 시 삭제 가능', not okb.is_disabled()); okb.click()
     p.wait_for_selector('.ax-table'); check('삭제 후 목록으로 이동', '#/admin/members' in p.url)

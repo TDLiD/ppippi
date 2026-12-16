@@ -1119,6 +1119,8 @@ export const id = {
   "pop.inviteTitle": "{name} mengundang Anda ke chat",
   "pop.inviteSub": "Chat grup '{room}'",
   "grp.add": "Tambah orang",
+  "grp.members": "Peserta obrolan",
+  "grp.me": "Saya",
   "grp.hint": "Mereka akan menerima undangan dan bergabung setelah menerima. Teman chat Anda saat ini juga diundang ke ruang grup baru.",
   "grp.invite": "Kirim undangan",
   "grp.noCand": "Belum ada yang bisa diundang. Muat dulu orang di sekitar / per negara di tab Jelajah.",

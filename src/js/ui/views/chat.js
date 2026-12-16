@@ -20,6 +20,8 @@ import { parseM } from '../../services/plan.js';
 import { INTEREST_BY_ID } from '../../config/constants.js';
 import { interestLabel } from '../../i18n/index.js';
 import { emoPanel, parseSticker, stickerEl } from '../emoticons.js';
+import { mountWeatherFx } from '../weather-fx.js';
+import { fetchWeather } from '../../services/placeinfo.js';
 import { parsePager, encodePager, pagerAlert } from '../../services/pager.js';
 import { pagerBubble, openPagerSheet } from '../components/pager-sheet.js';
 import { translateNative, webTranslateUrl, nativeSupported } from '../../services/translate.js';
@@ -92,6 +94,8 @@ export function mount(root, { id }) {
 
   const avatar = h('span', { class: 'avatar sm', 'aria-hidden': 'true' });
   const title = h('strong', { class: 'chat-title' });
+  const stack = h('div', { class: 'member-stack', role: 'list', 'aria-label': t('grp.members'), hidden: true }); // v6.12.7: 그룹 참여자 프로필
+  const titleBox = h('div', { class: 'chat-titlebox' }, title, stack);
   const addBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('grp.add'), title: t('grp.add'), dataset: { act: 'add-people' }, text: '👥＋' });
   const callBtn = h('button', { class: 'icon-btn', type: 'button', id: 'call-btn', 'aria-label': t('call.start'), title: t('call.start'), dataset: { act: 'call' }, text: '📞', onclick: () => actions.callStart(id) });
   const reportBtn = h('button', { class: 'icon-btn chat-safe-btn', type: 'button', id: 'chat-report', 'aria-label': t('common.report'), title: t('common.report'), text: '🚩', onclick: () => { const c = chatOf(); if (c && !c.g) openReportSheet(c.w, 'chat', { withContext: true }); } });
@@ -101,6 +105,7 @@ export function mount(root, { id }) {
   } });
   const moreBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.more'), text: '⋯' });
   const list = h('div', { class: 'msgs', role: 'log', 'aria-live': 'polite' });
+  const msgsWrap = h('div', { class: 'msgs-wrap' }, list);
   const input = h('input', { class: 'input', type: 'text', maxlength: LIMITS.MSG_MAX, placeholder: t('chat.ph'), autocomplete: 'off', 'aria-label': t('chat.msg') });
   const send = h('button', { class: 'btn btn-primary', type: 'submit', text: t('chat.send') });
   const meetBtn = h('button', { class: 'icon-btn meet-btn', type: 'button', 'aria-label': t('meet.btn'), title: t('meet.btn'), dataset: { act: 'meet' }, text: '📅' });
@@ -164,8 +169,8 @@ export function mount(root, { id }) {
     h('section', { class: 'chat' },
       h('header', { class: 'chat-head' },
         h('a', { class: 'icon-btn', href: '#/inbox', 'aria-label': t('common.back') , text: '←' }),
-        avatar, title, h('span', { class: 'spacer' }), callBtn, addBtn, reportBtn, blockBtn, moreBtn),
-      safeBanner, list, ice, notice, resBar, form, panel,
+        avatar, titleBox, h('span', { class: 'spacer' }), callBtn, addBtn, reportBtn, blockBtn, moreBtn),
+      safeBanner, msgsWrap, ice, notice, resBar, form, panel,
     ),
   );
 
@@ -177,7 +182,23 @@ export function mount(root, { id }) {
     reportBtn.hidden = blockBtn.hidden = !c || Boolean(c.g);
     safeBanner.hidden = !c || Boolean(c.g) || bannerSeen();
     send.disabled = !c;
+    if (c?.g) loadMembers(); else stack.hidden = true;
   };
+  // v6.12.7: 참여자 카드(이름·아바타) — 그룹 상단 표시와 말풍선 옆 프로필에 쓴다
+  const cards = {}; const avFill = new Set();
+  const memberAv = (uid, cls = 'avatar xs msg-av') => { const el = h('span', { class: cls, 'aria-hidden': 'true', dataset: { uid } }); const c0 = cards[uid]; if (c0) setAvatar(el, c0.e || '🙂', uid); else { setAvatar(el, '🙂'); avFill.add(el); } return el; };
+  const fillAvs = () => { for (const el of avFill) { const c0 = cards[el.dataset.uid]; if (c0) { setAvatar(el, c0.e || '🙂', el.dataset.uid); avFill.delete(el); } else if (!el.isConnected) avFill.delete(el); } };
+  let membersAt = 0; let loadingMembers = false;
+  async function loadMembers(force) {
+    if (loadingMembers || (!force && Date.now() - membersAt < 20000)) return;
+    loadingMembers = true;
+    try {
+      const ids = await actions.getMembers(id); const got = await actions.memberCards(ids);
+      Object.assign(cards, got); membersAt = Date.now();
+      stack.replaceChildren(...ids.slice(0, 12).map((u) => { const el = memberAv(u, 'avatar xs stack-av'); el.setAttribute('role', 'listitem'); el.title = u === meUid ? t('grp.me') : (cards[u]?.n || ''); return el; }), ...(ids.length > 12 ? [h('span', { class: 'stack-more', text: `+${ids.length - 12}` })] : []));
+      stack.hidden = !ids.length; fillAvs();
+    } catch { /* 참여자 표시는 부가 기능 */ } finally { loadingMembers = false; }
+  }
   paintHead();
   const unsubStore = store.subscribe(['chats'], paintHead);
   const paintRes = () => { const res = activeRes(store.get().trust?.res); const bad = !canMessage(res); resBar.hidden = !bad; if (bad) resBar.textContent = `⛔ ${restrictionText(res, t)}`; send.disabled = bad; };
@@ -200,7 +221,10 @@ export function mount(root, { id }) {
       }
       const dk = dayKey(m.t);
       if (dk !== lastDay) { lastDay = dk; frag.append(h('div', { class: 'date-sep', text: dayLabel(m.t) })); }
-      frag.append(h('div', { class: `msg ${m.u === meUid ? 'mine' : 'theirs'}${m.k === 'meet' ? ' meet' : ''}` },
+      const cg = chatOf(); if (cg?.g && m.u !== meUid && !cards[m.u]) loadMembers(true); // 새 참여자의 글이면 카드를 다시 읽는다
+      const theirAv = m.u === meUid ? null : cg?.g ? memberAv(m.u) : (() => { const el = h('span', { class: 'avatar xs msg-av', 'aria-hidden': 'true' }); setAvatar(el, cg?.e || '🙂', cg?.w); return el; })();
+      frag.append(h('div', { class: `msg ${m.u === meUid ? 'mine' : 'theirs'}${m.k === 'meet' ? ' meet' : ''}${theirAv ? ' has-av' : ''}` },
+        theirAv,
         chatOf()?.g && m.u !== meUid && m.un
           ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : rxBubble(m))
           : (m.k === 'meet' ? meetCard(m) : rxBubble(m)),
@@ -216,6 +240,7 @@ export function mount(root, { id }) {
     while (list.childElementCount > LIMITS.CHAT_DOM_MAX) list.firstElementChild.remove();
     if (nearBottom || lastMine) list.scrollTop = list.scrollHeight;
   });
+  const unWx = mountWeatherFx(msgsWrap, { getMe: () => store.get().me, fetchW: fetchWeather }); // v6.12.7: 내 위치 날씨 배경
   const unsubMsgs = actions.subscribeMessages(
     id,
     (m) => { if (seen.has(m.id)) return; seen.add(m.id); if (m.u !== meUid && parsePager(m.x) && Date.now() - (Number(m.t) || 0) < 20000) pagerAlert(); queue.push(m); flush(); }, // v6.10.0: 방금 온 삐삐는 진동·소리
@@ -375,6 +400,6 @@ export function mount(root, { id }) {
   input.addEventListener('focus', () => setTimeout(toBottom, 300));
 
   return {
-    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubRes(); unsubMsgs?.(); queue = []; seen.clear(); },
+    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubRes(); unsubMsgs?.(); unWx(); queue = []; seen.clear(); },
   };
 }

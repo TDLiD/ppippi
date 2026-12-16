@@ -25,7 +25,7 @@ test('관리자는 거부, 없는 이메일은 code 4', async () => {
   assert.ok(await c.auth.getUser('a1'));
   assert.equal((await run({ ...c, email: 'no@x.co' })).code, 4);
 });
-test('v6.12.6: 이메일 없는 게스트도 UID 로 미리보기·삭제', async () => {
+test('v6.12.7: 이메일 없는 게스트도 UID 로 미리보기·삭제', async () => {
   const c = { db: mkDb({ users: { g1: { n: 'guest' } } }), auth: mkAuth([{ uid: 'g1', customClaims: {} }]), log: () => {} };
   const p = await run({ ...c, uid: 'g1' }); assert.equal(p.preview, true); assert.ok((await c.db.ref('users/g1').get()).exists());
   const r = await run({ ...c, uid: 'g1', confirm: 'g1' }); assert.equal(r.authDeleted, true); assert.ok(!(await c.db.ref('users/g1').get()).exists());

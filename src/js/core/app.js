@@ -28,6 +28,7 @@ import { ensurePicks, markAct, loadState } from '../services/daily.js';
 const loadDailyCard = (me, uid) => loadState(me).picks.find((p) => p.uid === uid) || null;
 import { isNewAccount, newbieWaveLeft } from '../services/newaccount.js';
 import { hasContactInfo } from '../services/msgguard.js';
+const cardCache = new Map(); // uid → {n,e}|null (v6.12.7)
 import { NEWBIE, PHONE, COUNTRY_LIMITS, COUNTRY_ALL, SORTS, LANGUAGES, MAX_LANGS, STATUS_BY_ID, STATUS_DURATIONS, LIMITS, PRESETS, RADII_M, DEFAULT_RADIUS_M, SHARE_DURATIONS, FRIEND_LIMITS, REPORT, MEET, MAX_GROUP_INVITES, GEO, EVENTS, SAFETY } from '../config/constants.js';
 import { expiryFor } from '../utils/freshness.js';
 import { t } from '../i18n/index.js';
@@ -707,6 +708,12 @@ export async function startApp() {
     },
     // ───── v3.16.0 운영자 ─────
     getPhoto: (uid) => backend.getPhoto(uid),
+    /** v6.12.7: 대화방 참여자 카드(이름·아바타). 한 번 읽은 사람은 세션 동안 캐시 */
+    async memberCards(uids) {
+      const miss = [...new Set(uids)].filter((u) => u && !cardCache.has(u));
+      if (miss.length && backend?.getCards) { const got = await backend.getCards(miss).catch(() => ({})); miss.forEach((u) => cardCache.set(u, got[u] || null)); }
+      const out = {}; uids.forEach((u) => { const c = cardCache.get(u); if (c) out[u] = c; }); return out;
+    },
     publicSettings: () => (backend?.getPublicSettings ? backend.getPublicSettings() : Promise.resolve({})),
     setSort(v) { if (!SORTS.includes(v)) return; store.set({ sort: v }); save('prefs', { ...load('prefs', {}), sort: v }); },
     refreshNearby: () => engine.refreshNow(),
@@ -849,6 +856,7 @@ export async function startApp() {
       if (!p) { toast(t('meet.needWhere'), 'error'); return false; }
       if (!Number.isFinite(at) || at <= Date.now() || at > Date.now() + MEET.MAX_AHEAD_MS) { toast(t('meet.needWhen'), 'error'); return false; }
       const card = { at, place: p, note: String(note || '').trim().slice(0, MEET.NOTE_MAX) };
+      if (isNewAccount(s.profile) && hasContactInfo(`${p} ${card.note}`)) { toast(t('newbie.noContact'), 'error'); return false; } // 장소·메모는 본문이 아니라 카드 필드라 규칙이 못 거르므로 여기서 확인
       if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
         const r = (v) => Number(v.toFixed(MEET.COORD_DIGITS));
         card.la = r(loc.lat); card.lo = r(loc.lng);

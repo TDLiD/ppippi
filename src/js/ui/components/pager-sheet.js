@@ -25,10 +25,10 @@ export function openPagerSheet({ onSend }) {
     send.disabled = !d;
   };
   input.addEventListener('input', paint);
-  const chips = h('div', { class: 'pg-codes' }, PAGER_CODES.map((c) => h('button', { class: 'chip', type: 'button', dataset: { code: c.n }, onclick: () => { input.value = c.n; paint(); input.focus(); }, text: `${c.n} · ${t(c.k)}` })));
+  const chips = h('div', { class: 'pg-codes' }, PAGER_CODES.map((c) => h('button', { class: 'chip', type: 'button', dataset: { code: c.n }, onclick: () => { input.value = c.n; paint(); }, text: `${c.n} · ${t(c.k)}` })));
   const dlg = h('dialog', { class: 'sheet pager-sheet' },
     h('div', { class: 'sheet-body' },
-      h('h3', { class: 'sheet-title', text: `📟 ${t('pager.title')}` }),
+      h('h3', { class: 'sheet-title', tabindex: '-1', autofocus: '', text: `📟 ${t('pager.title')}` }), // showModal 이 첫 입력칸을 자동 포커스하면 iPhone 에서 키보드가 바로 올라와 시트가 흔들린다 → 제목에 포커스
       h('p', { class: 'sheet-msg', text: t('pager.sub') }),
       h('div', { class: 'pg-lcd' }, input),
       mean, chips,
@@ -37,6 +37,8 @@ export function openPagerSheet({ onSend }) {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send.click(); } });
   dlg.addEventListener('close', () => dlg.remove());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-  document.body.append(dlg); paint(); dlg.showModal(); input.focus();
+  document.body.append(dlg); paint(); dlg.showModal();
+  // v6.12.7: 터치 기기에서는 자동 포커스를 하지 않는다(키보드가 바로 올라오며 시트가 흔들리고 코드 목록이 가려짐). 숫자 칸을 누르면 그때 키보드가 열린다.
+  try { if (!matchMedia('(pointer: coarse)').matches && !('ontouchstart' in window)) input.focus({ preventScroll: true }); } catch { /* 무시 */ }
   return dlg;
 }

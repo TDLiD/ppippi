@@ -651,7 +651,9 @@ export async function createFirebaseBackend() {
     async sendMeetup(chatId, uid, card, peerUid, opts = {}) {
       const key = D.push(ref(`messages/${chatId}`)).key;
       const now = ts();
-      const text = `📅 ${new Date(card.at).toISOString().slice(0, 16).replace('T', ' ')} · ${card.place}`.slice(0, 120);
+      // v6.12.7: 본문(x)에 '2026-12-16 16:00' 처럼 숫자가 이어지면 가입 24시간 이내 계정은 규칙의 연락처 차단에 걸려 전송이 거부됐다(전화번호 패턴으로 오인). 날짜는 '/' 로 끊고 장소는 카드 필드(mp)에만 둔다.
+      const dt = new Date(card.at); const p2 = (n) => String(n).padStart(2, '0');
+      const text = `📅 ${p2(dt.getMonth() + 1)}/${p2(dt.getDate())} ${p2(dt.getHours())}:${p2(dt.getMinutes())}`;
       const preview = (opts.group && opts.name ? `${opts.name}: ${text}` : text).slice(0, 40);
       const m = { u: uid, x: text, t: now, k: 'meet', mt: card.at, mp: card.place };
       if (opts.group && opts.name) m.un = String(opts.name).slice(0, 20);
@@ -704,6 +706,15 @@ export async function createFirebaseBackend() {
     async getMembers(chatId) {
       const snap = await D.get(ref(`chats/${chatId}/members`));
       return snap.exists() ? Object.keys(snap.val()) : [];
+    },
+    /** v6.12.7: 대화방 참여자의 표시용 카드(이름·아바타 코드)만 읽는다. 최대 20명. 실패한 사람은 건너뛴다 */
+    async getCards(uids) {
+      const out = {};
+      await Promise.all([...new Set(uids)].slice(0, 20).map(async (u) => {
+        if (!/^[A-Za-z0-9_-]{6,40}$/.test(String(u))) return;
+        try { const [n, e] = await Promise.all([D.get(ref(`users/${u}/n`)), D.get(ref(`users/${u}/e`))]); out[u] = { n: String(n.val() || '').slice(0, 20), e: String(e.val() || '').slice(0, 40) }; } catch { /* 권한·네트워크 — 건너뜀 */ }
+      }));
+      return out;
     },
     async leaveGroup(uid, chatId) {
       await D.update(root, { [`chats/${chatId}/members/${uid}`]: null, [`userChats/${uid}/${chatId}`]: null });

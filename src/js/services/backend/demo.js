@@ -458,6 +458,7 @@ export function createDemoBackend({ count = 24 } = {}) {
     },
     async declineInvite(uid, gid) { const i = invitesIn.findIndex((x) => x.gid === gid); if (i >= 0) invitesIn.splice(i, 1); emitInvites(); },
     async getMembers(chatId) { return [...(groupMembers.get(chatId) ?? [])]; },
+    async getCards(uids) { const out = {}; [...new Set(uids)].forEach((u, i) => { out[u] = { n: u === 'demo-me' ? '나' : `친구${i}`, e: ['m01', 'f01', 'm02', 'f02'][i % 4] }; }); return out; },
     async leaveGroup(uid, chatId) { groupMembers.get(chatId)?.delete(uid); chats.delete(chatId); emitChats(); },
     /** 테스트/데모 전용: 다른 사람이 나를 그룹 대화에 초대한 상황을 흉내 낸다 */
     injectInvite(inv) { invitesIn.push({ t: Date.now(), ...inv }); emitInvites(); },

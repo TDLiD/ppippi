@@ -1123,6 +1123,8 @@ export const ko = {
   "pop.inviteTitle": "{name}님이 대화에 초대했어요",
   "pop.inviteSub": "'{room}' 그룹 대화",
   "grp.add": "대화상대 추가",
+  "grp.members": "참여 중인 사람",
+  "grp.me": "나",
   "grp.hint": "고른 사람에게 초대가 가고, 수락하면 함께 대화해요. 지금 대화 상대도 새 그룹방에 초대돼요.",
   "grp.invite": "초대 보내기",
   "grp.noCand": "초대할 수 있는 사람이 없어요. 발견 탭에서 주변/국가별 접속자를 먼저 불러와 주세요.",
