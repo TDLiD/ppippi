@@ -322,6 +322,11 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-55. v6.12.3 — 관리자 센터에도 App Check
+- 관리자 센터는 별도 Firebase 앱('ppippi-admin')을 쓰는데 App Check 가 없었음 → Authentication/RTDB '적용'을 켜면 관리자 로그인·DB 접근이 막힌다. `browser-api.js`(compat: `firebase-app-check-compat.js` + ReCaptchaEnterpriseProvider), `api.js`(modular)에 같은 키로 활성화(실패해도 계속).
+- 로그인 실패는 어떤 코드든 같은 문구로 보이므로(존재 여부 비노출) 원인 구분용으로 오류 코드만 콘솔에 남김(`[ppippi-admin] 로그인 오류 코드`).
+- 실제 Firebase 로 시험하지 못함(샌드박스 외부 차단). compat SDK 10.14.1 에 `firebase.appCheck.ReCaptchaEnterpriseProvider` 가 있는지는 배포 후 콘솔에서 확인.
+
 ## 0-54. v6.12.2 — App Check 사이트 키 교정
 - 실서비스에서 reCAPTCHA `clr` 400 / `appCheck/recaptcha-error` → 캡처에서 옮겨 적은 키의 소문자 l 두 곳을 대문자 I 로 잘못 적은 것이 원인. 콘솔의 복사 버튼으로 복사한 값으로 교체(`firebase-config.js`).
 - 교훈: 키·토큰은 캡처에서 옮기지 말고 복사/붙여넣기로 받는다. 적용(Enforce)은 토큰 발급 200 과 모니터링 확인 뒤에만 켠다.

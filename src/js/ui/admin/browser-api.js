@@ -3,6 +3,7 @@
 //       ③ 권한은 ID 토큰의 admin/role 클레임 + 서버 명단(adminRoster) + DB 규칙(firebase/database.rules.json)이 강제한다.
 // 한계(솔직하게): Admin SDK 가 없으므로 Auth 계정 조작(정지/삭제/생성/관리자 지정/푸시 발송)은 실행하지 않고 'SERVER_REQUIRED' 로 거절한다.
 import { sha256hex } from './sha256.js';
+import { appCheckSiteKey } from '../../config/firebase-config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const loadScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('SDK_LOAD')); document.head.append(s); });
@@ -33,6 +34,14 @@ const authStub = {
 export async function createBrowserApi({ firebaseConfig }) {
   await loadScript(`${SDK}firebase-app-compat.js`); await Promise.all([loadScript(`${SDK}firebase-auth-compat.js`), loadScript(`${SDK}firebase-database-compat.js`)]);
   const fb = globalThis.firebase; const app = fb.initializeApp(firebaseConfig, 'ppippi-admin');
+  // v6.12.3: 일반 앱과 같은 App Check(Fraud Defense). 이 연결에도 없으면 '적용'을 켠 뒤 관리자 로그인이 막힌다. 실패해도 계속 진행.
+  if (appCheckSiteKey) {
+    try {
+      if (['localhost', '127.0.0.1'].includes(location.hostname)) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+      await loadScript(`${SDK}firebase-app-check-compat.js`);
+      app.appCheck().activate(new fb.appCheck.ReCaptchaEnterpriseProvider(appCheckSiteKey), true);
+    } catch (e) { console.warn('[ppippi-admin] App Check 초기화 실패(계속 진행)', e); }
+  }
   const auth = app.auth(); const db = app.database();
   await auth.setPersistence(fb.auth.Auth.Persistence.SESSION); // 탭을 닫으면 관리자 세션 종료
   const { createCore, AdminError, passwordProblem } = await loadCore();
@@ -49,6 +58,7 @@ export async function createBrowserApi({ firebaseConfig }) {
   setInterval(async () => { if (auth.currentUser) { try { await auth.currentUser.getIdToken(true); await publish(auth.currentUser); } catch { await auth.signOut(); } } }, 5 * 60 * 1000); // 권한 회수 반영
   const authErr = (e) => {
     const c = String(e?.code || '');
+    console.warn('[ppippi-admin] 로그인 오류 코드:', c); // 화면에는 항상 같은 문구를 보이지만, 원인 구분용으로 코드만 콘솔에 남긴다(비밀번호는 기록하지 않음)
     if (/too-many-requests/.test(c)) return err('LOCKED', 'resource-exhausted');
     if (/network/.test(c)) return err('NETWORK', 'unavailable');
     if (/user-disabled|invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c)) return err('BAD_CREDENTIALS', 'unauthenticated');

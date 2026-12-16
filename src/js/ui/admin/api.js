@@ -1,6 +1,6 @@
 // 관리자 전용 백엔드 클라이언트. 일반 회원 앱과 별개의 Firebase 앱 인스턴스('ppippi-admin', 세션 저장소)를 쓴다.
 // 비밀번호 확인·권한 판정·모든 쓰기는 서버(Cloud Functions)가 한다. 이 파일에는 어떤 비밀값도 없다.
-import { firebaseConfig, isFirebaseConfigured, adminApiBase, adminMode } from '../../config/firebase-config.js';
+import { firebaseConfig, isFirebaseConfigured, adminApiBase, adminMode, appCheckSiteKey } from '../../config/firebase-config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const REGION = 'asia-southeast1';
@@ -13,6 +13,13 @@ export async function createApi() {
   if (adminMode === 'browser') { const { createBrowserApi } = await import('./browser-api.js'); return createBrowserApi({ firebaseConfig }); } // 서버 없이 로그인만으로
   const [appMod, A, F] = await Promise.all([import(`${SDK}firebase-app.js`), import(`${SDK}firebase-auth.js`), adminApiBase ? null : import(`${SDK}firebase-functions.js`)]);
   const app = appMod.initializeApp(firebaseConfig, 'ppippi-admin');
+  if (appCheckSiteKey) { // v6.12.3: 일반 앱과 같은 App Check. 실패해도 계속 진행
+    try {
+      if (['localhost', '127.0.0.1'].includes(location.hostname)) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+      const AC = await import(`${SDK}firebase-app-check.js`);
+      AC.initializeAppCheck(app, { provider: new AC.ReCaptchaEnterpriseProvider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+    } catch (e) { console.warn('[ppippi-admin] App Check 초기화 실패(계속 진행)', e); }
+  }
   const auth = A.getAuth(app); const fns = F ? F.getFunctions(app, REGION) : null;
   await A.setPersistence(auth, A.browserSessionPersistence); // 탭을 닫으면 관리자 세션 종료
   // adminApiBase 가 있으면 '내 PC 관리자 서버'(HTTP), 없으면 Cloud Functions(callable). 두 경우 모두 권한 판정은 서버가 한다.

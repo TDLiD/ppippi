@@ -22,7 +22,7 @@
     try { // v5.5.0: 재방문(로그인 기록 있음)이면 첫 화면 모듈을 main.js 와 병렬로 미리 받는다 + 저사양/느린 망이면 'lite'(블러·상시 애니메이션 경감)
       if (localStorage.getItem('ppippi.authHint') === '"in"') { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = 'src/js/ui/views/dashboard.js'; document.head.appendChild(l); }
       const c = navigator.connection || {}; const lowMem = navigator.deviceMemory && navigator.deviceMemory <= 3; const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); const lowCpu = !ios && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4; /* v5.5.0: iOS 사파리는 최신 아이폰도 코어 수를 4 로 알려 줘 '저사양'으로 오판 → 지구본 정지. iOS 는 코어 수 판정에서 제외 */
-      // v6.12.2: 'lite'(애니메이션·블러 끔)는 저사양 기기나 사용자가 켠 데이터 절약일 때만. 망 속도(2g/3g 추정)는 순간 값이라 20코어 PC 도 3g 로 잡혀 화면이 멈추는 일이 있었다 → 'slownet' 으로 분리(미리 받기만 줄임)
+      // v6.12.0: 'lite'(애니메이션·블러 끔)는 저사양 기기나 사용자가 켠 데이터 절약일 때만. 망 속도(2g/3g 추정)는 순간 값이라 20코어 PC 도 3g 로 잡혀 화면이 멈추는 일이 있었다 → 'slownet' 으로 분리(미리 받기만 줄임)
       if (lowMem || lowCpu || c.saveData) document.documentElement.classList.add('lite');
       if (/(^|-)(2g|3g)$/.test(c.effectiveType || '')) document.documentElement.classList.add('slownet');
     } catch (e) { /* 무시 */ }
@@ -32,15 +32,15 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="src/css/tokens.css?v=6.12.2">
-  <link rel="stylesheet" href="src/css/layout.css?v=6.12.2">
-  <link rel="stylesheet" href="src/css/components.css?v=6.12.2">
-  <link rel="stylesheet" href="src/css/premium.css?v=6.12.2">
-  <link rel="stylesheet" href="src/css/tabs.css?v=6.12.2">
-  <link rel="stylesheet" href="src/css/landing.css?v=6.12.2">
-  <link rel="stylesheet" href="src/css/dashboard.css?v=6.12.2">
-  <link rel="stylesheet" href="src/css/trust.css?v=6.12.2">
-  <link rel="stylesheet" href="src/css/footer.css?v=6.12.2">
+  <link rel="stylesheet" href="src/css/tokens.css?v=6.12.3">
+  <link rel="stylesheet" href="src/css/layout.css?v=6.12.3">
+  <link rel="stylesheet" href="src/css/components.css?v=6.12.3">
+  <link rel="stylesheet" href="src/css/premium.css?v=6.12.3">
+  <link rel="stylesheet" href="src/css/tabs.css?v=6.12.3">
+  <link rel="stylesheet" href="src/css/landing.css?v=6.12.3">
+  <link rel="stylesheet" href="src/css/dashboard.css?v=6.12.3">
+  <link rel="stylesheet" href="src/css/trust.css?v=6.12.3">
+  <link rel="stylesheet" href="src/css/footer.css?v=6.12.3">
   <!-- v5.9.1: 스타일시트를 모듈 사전 로딩보다 먼저 선언 — 첫 화면을 막는 건 CSS 뿐이라 먼저 요청되게 한다 -->
   <!-- preload:start (scripts/gen-preload.mjs 가 생성 — 직접 수정 금지) -->
   <link rel="modulepreload" href="src/js/utils/storage.js">
@@ -122,7 +122,7 @@
         <img class="brand-labs" decoding="async" src="assets/img/hd-labs-28.webp" srcset="assets/img/hd-labs-28.webp 1x, assets/img/hd-labs-56.webp 2x, assets/img/hd-labs-84.webp 3x" width="124" height="26" alt="Ppippi Labs">
       </a>
       <span id="mode-pill" class="pill pill-demo" hidden>DEMO</span>
-  <!-- v6.12.2: 지구본 지역 확대 · v6.4.1: lite 판정 완화 · v6.4.0: 지구본 세계 순회 · v6.3.4: 관리자 프로필 GIF · v6.3.3: 관리자 로고 이미지 · v6.3.2: 모바일 음악 위젯·채팅 머리글·터치 크기 반응형 · v6.3.1: 위치 실패 이유 표시 · v6.3.0: 국가 검색 선택·뉴스 자동 갱신(현지 RSS)·접속자 깜빡임 방지·위치 버튼 재시도 · v6.2.0: 메인 페이지 반응형(아이패드 가로 2단) · v6.0.9: 아바타 12종 추가 · v6.0.8: 언어 변경 시 메인 페이지 유지 · v6.0.7: 채팅 이모티콘 패널(키보드와 겹침 해결) · v6.0.6: 모임 목록 쿼리 규칙(목록이 비던 버그) · v6.0.5: 규칙 chats 그룹 생성 평가 오류 방지 · v6.0.4: 모임 대화방 쓰기 2단계(거부 경로 로그) · v6.0.3: 접속자 필터 제외(지도·대시보드) · v6.0.2: 접속자 즉시 표시·위치 게시 상태·모임 대화방 대체 생성 · v6.0.1: 지도·로그인 속도, 모임 만들기 오류 · v6.0.0: 스와이프 카드·모임 좌석·신뢰 배지·온보딩·CSS 통합 · v5.9.9: 공통 관심사 강조·태그 3+N·다국어 오버플로우·첫 행동 강조 · v5.9.8: 이미 대화방 있는 상대의 인사 수락 오류 수정 · v5.9.7: 수락 팝업 중복 방지·Windows 국기 폰트 · v5.9.6: 메인 접속자 요약 아바타·국가명 · v5.9.5: 배포 직후 옛 모듈 섞임 방지(SW 재확인) · v5.9.4: 모임 탭·메인 접속자 요약 · v5.9.3: 로고→메인 페이지·회원 바로가기 · v5.9.2: 근처 조회 접두 범위 복구·재연결 즉시 재게시 · v5.9.1: 로딩 성능(공통/화면별 선로딩 분리·ko 사전 지연·정적 첫 화면)·반응형 보강 · v5.9.0: 위치·접속자 조회 범위 제한·사진 승인 게이트·신규 계정 메시지 서버 차단·정원 재계산 · v5.8.3: 뉴스 목록 최신 기사 시각도 검사 · v5.8.2: 서버 뉴스 캐시 신선도(3시간) · v5.7.0: 반경 자동 확장·정책 문서 3종·신규 계정 제한·채팅 안전 배너 · v5.8.1: 격자 상한 분할 조회·위치/인사 규칙 시뮬레이터 테스트 -->
+  <!-- v6.12.3: 지구본 지역 확대 · v6.4.1: lite 판정 완화 · v6.4.0: 지구본 세계 순회 · v6.3.4: 관리자 프로필 GIF · v6.3.3: 관리자 로고 이미지 · v6.3.2: 모바일 음악 위젯·채팅 머리글·터치 크기 반응형 · v6.3.1: 위치 실패 이유 표시 · v6.3.0: 국가 검색 선택·뉴스 자동 갱신(현지 RSS)·접속자 깜빡임 방지·위치 버튼 재시도 · v6.2.0: 메인 페이지 반응형(아이패드 가로 2단) · v6.0.9: 아바타 12종 추가 · v6.0.8: 언어 변경 시 메인 페이지 유지 · v6.0.7: 채팅 이모티콘 패널(키보드와 겹침 해결) · v6.0.6: 모임 목록 쿼리 규칙(목록이 비던 버그) · v6.0.5: 규칙 chats 그룹 생성 평가 오류 방지 · v6.0.4: 모임 대화방 쓰기 2단계(거부 경로 로그) · v6.0.3: 접속자 필터 제외(지도·대시보드) · v6.0.2: 접속자 즉시 표시·위치 게시 상태·모임 대화방 대체 생성 · v6.0.1: 지도·로그인 속도, 모임 만들기 오류 · v6.0.0: 스와이프 카드·모임 좌석·신뢰 배지·온보딩·CSS 통합 · v5.9.9: 공통 관심사 강조·태그 3+N·다국어 오버플로우·첫 행동 강조 · v5.9.8: 이미 대화방 있는 상대의 인사 수락 오류 수정 · v5.9.7: 수락 팝업 중복 방지·Windows 국기 폰트 · v5.9.6: 메인 접속자 요약 아바타·국가명 · v5.9.5: 배포 직후 옛 모듈 섞임 방지(SW 재확인) · v5.9.4: 모임 탭·메인 접속자 요약 · v5.9.3: 로고→메인 페이지·회원 바로가기 · v5.9.2: 근처 조회 접두 범위 복구·재연결 즉시 재게시 · v5.9.1: 로딩 성능(공통/화면별 선로딩 분리·ko 사전 지연·정적 첫 화면)·반응형 보강 · v5.9.0: 위치·접속자 조회 범위 제한·사진 승인 게이트·신규 계정 메시지 서버 차단·정원 재계산 · v5.8.3: 뉴스 목록 최신 기사 시각도 검사 · v5.8.2: 서버 뉴스 캐시 신선도(3시간) · v5.7.0: 반경 자동 확장·정책 문서 3종·신규 계정 제한·채팅 안전 배너 · v5.8.1: 격자 상한 분할 조회·위치/인사 규칙 시뮬레이터 테스트 -->
       <!-- v5.6.12: 버전 표시는 하단 푸터로 옮기고, 이 자리에는 요일별 '친구' 글귀(ko/en/id/ja/zh)가 들어간다(main.js → ui/quote.js) -->
       <p id="app-quote" class="top-quote" aria-label="오늘의 한마디"></p>
       <span class="spacer"></span>
@@ -151,6 +151,6 @@
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <noscript><p style="padding:24px">ppippi needs JavaScript. · ppippi 는 JavaScript 가 필요해요. · ppippi memerlukan JavaScript.</p></noscript>
-  <script type="module" src="src/js/main.js?v=6.12.2"></script>
+  <script type="module" src="src/js/main.js?v=6.12.3"></script>
 </body>
 </html>
