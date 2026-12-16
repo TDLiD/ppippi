@@ -1,4 +1,4 @@
-"""v6.11.3 E2E: 모바일·태블릿 상단바 아래 오른쪽 겹침 버튼(로그아웃 아이콘 + 언어) / PC 그대로 + 관리자 회원 목록의 계급 칸(DEMO)."""
+"""v6.11.3 E2E: 모바일·태블릿 상단바 한 줄 유지(로그아웃 아이콘·포인트 칩 단축) / PC 그대로 + 관리자 회원 목록의 계급 칸(DEMO)."""
 import os
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get("PPIPPI_URL", "http://localhost:5173/")
@@ -21,16 +21,13 @@ with sync_playwright() as pw:
         check(f"{W} 가로 넘침 없음", i['sw'] <= i['vw'] + 1, f"{i['sw']}/{i['vw']}")
         for k in ('me', 'tr', 'lo', 'lg'):
             check(f"{W} {k} 화면 안", i[k] and i[k]['l'] >= 0 and i[k]['r'] <= i['vw'] + 0.5, str(i[k] and (round(i[k]['l']), round(i[k]['r']))))
-        check(f"{W} 겹침 없음(칩·포인트·로그아웃·언어)", not any(inter(i[a], i[c2]) for a, c2 in [('me', 'tr'), ('me', 'lo'), ('me', 'lg'), ('tr', 'lo'), ('tr', 'lg'), ('lo', 'lg'), ('brand', 'me')]))
+        check(f"{W} 겹침 없음(칩·포인트·로그아웃·언어)", not any(inter(i[a], i[c2]) for a, c2 in [('me', 'tr'), ('me', 'lo'), ('me', 'lg'), ('tr', 'lo'), ('tr', 'lg'), ('lo', 'lg'), ('brand', 'me'), ('brand', 'tr')]))
         if mode in ('m', 't'):
-            check(f"{W} 로그아웃·언어는 상단바 바로 아래에 겹쳐 뜸", i['lo']['t'] >= i['top']['b'] and i['lo']['t'] - i['top']['b'] < 12 and i['lg']['t'] >= i['lo']['b'] - 1, f"lo.t={i['lo']['t']:.0f} top.b={i['top']['b']:.0f}")
-            check(f"{W} 로그아웃 위·언어 아래 세로 배치, 오른쪽 정렬", i['lo']['b'] <= i['lg']['t'] and abs(i['lo']['r'] - i['lg']['r']) < 2 and i['lg']['r'] > i['vw'] - 20)
-            check(f"{W} 로그아웃은 아이콘만(글자 숨김)·접근성 이름 유지", i['txt'] == 0 and len(i['lbl']) > 0, i['lbl'])
-            check(f"{W} 상단바 높이 불변(기존 52/44px 한 줄)", i['top']['b'] - i['top']['t'] <= 53, f"{i['top']['b']-i['top']['t']:.0f}")
-            v = p.evaluate("document.querySelector('#view').getBoundingClientRect().top")
-            check(f"{W} 본문은 밀리지 않고 상단바 바로 아래에서 시작(버튼이 위에 겹침)", abs(v - i['top']['b']) < 1.5 and i['lg']['b'] > v, f"{v:.0f}/{i['top']['b']:.0f}")
-            top_el = p.evaluate("(()=>{const r=document.querySelector('#logout-btn').getBoundingClientRect();const e=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);return !!e.closest('#logout-btn')})()")
-            check(f"{W} 로그아웃 버튼이 본문 위에서 클릭 가능(가려지지 않음)", top_el)
+            check(f"{W} 한 줄 유지(상단바 높이 52 이하)·본문 밀림 없음", i['top']['b'] - i['top']['t'] <= 53 and p.evaluate("Math.abs(document.querySelector('#view').getBoundingClientRect().top-document.querySelector('.topbar').getBoundingClientRect().bottom)<1.5"))
+            check(f"{W} 로그아웃·언어가 상단바 한 줄 안에 있음", i['lo']['b'] <= i['top']['b'] and i['lg']['b'] <= i['top']['b'] and i['lo']['l'] > i['tr']['r'] - 1 and i['lg']['l'] > i['lo']['r'] - 1)
+            check(f"{W} 로그아웃은 아이콘만·접근성 이름 유지", i['txt'] == 0 and len(i['lbl']) > 0, i['lbl'])
+            lv = p.evaluate("(document.querySelector('#trust-chip .tc-lv')||{}).offsetWidth||0")
+            check(f"{W} 포인트 칩 단축('Normal' 숨김, ★·⚠ 만)", lv == 0 and i['tr']['r'] - i['tr']['l'] <= 82, f"{i['tr']['r']-i['tr']['l']:.0f}px")
         else:
             check(f"{W} PC: 한 줄(상단바 높이 56)", abs(i['top']['b'] - i['top']['t'] - 56) < 1.5, str(i['top']['b']))
             check(f"{W} PC: 로그아웃 글자 보임·같은 줄", i['txt'] > 0 and abs((i['lo']['t'] + i['lo']['b']) / 2 - (i['me']['t'] + i['me']['b']) / 2) < 6)
@@ -45,7 +42,7 @@ with sync_playwright() as pw:
         c = b.new_context(viewport={"width": W, "height": 800}, locale="ko-KR", timezone_id="Asia/Seoul"); p = c.new_page()
         p.goto(BASE + "?demo=1#/welcome"); p.wait_for_timeout(1000)
         i = p.evaluate(JS)
-        check(f"{W} 로그아웃 전: 언어 버튼 화면 안·상단바 아래 겹침", i['lg'] and i['lg']['r'] <= i['vw'] and i['lg']['t'] >= i['top']['b'] and i['sw'] <= i['vw'] + 1)
+        check(f"{W} 로그아웃 전: 언어 버튼 화면 안·상단바 안", i['lg'] and i['lg']['r'] <= i['vw'] and i['lg']['b'] <= i['top']['b'] and i['sw'] <= i['vw'] + 1)
         c.close()
     # 관리자 회원 목록의 계급 칸
     c = b.new_context(viewport={"width": 1280, "height": 900}, locale="ko-KR", timezone_id="Asia/Seoul"); p = c.new_page(); errs = []; p.on("pageerror", lambda e: errs.append(str(e)))
