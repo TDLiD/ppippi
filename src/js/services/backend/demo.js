@@ -556,6 +556,11 @@ export function createDemoBackend({ count = 24 } = {}) {
     async report(rec) { reportsLog.push({ ...rec, t: Date.now() }); }, // 신고는 기록만 — 점수·경고에 영향 없음(서버 동작과 동일)
     async getRecentMessages(chatId, peerUid, n = 5) { return (messages.get(chatId) ?? []).filter((m) => m.u === peerUid).slice(-n).map((m) => ({ x: m.x, t: m.t })); },
     async leaveChat(uid, chatId) { const c = chats.get(chatId); if (c) { c.h = Date.now(); emitChats(); } },
+    async sendImage(chatId, uid, uri, peerUid, opts = {}) {
+      const m = { id: `m${++seq}`, u: uid, x: '📷', t: Date.now(), k: 'img', im: uri };
+      if (opts.group && opts.name) m.un = opts.name;
+      pushMessage(chatId, m);
+    },
     async sendMeetup(chatId, uid, card, peerUid, opts = {}) {
       const text = `📅 ${new Date(card.at).toISOString().slice(0, 16).replace('T', ' ')} · ${card.place}`;
       const m = { id: `m${++seq}`, u: uid, x: text, t: Date.now(), k: 'meet', mt: card.at, mp: card.place };

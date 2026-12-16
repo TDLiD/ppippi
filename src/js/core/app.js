@@ -28,6 +28,7 @@ import { ensurePicks, markAct, loadState } from '../services/daily.js';
 const loadDailyCard = (me, uid) => loadState(me).picks.find((p) => p.uid === uid) || null;
 import { isNewAccount, newbieWaveLeft } from '../services/newaccount.js';
 import { hasContactInfo } from '../services/msgguard.js';
+import { resizeChatImage } from '../utils/image.js';
 const cardCache = new Map(); // uid → {n,e}|null (v6.12.7)
 import { NEWBIE, PHONE, COUNTRY_LIMITS, COUNTRY_ALL, SORTS, LANGUAGES, MAX_LANGS, STATUS_BY_ID, STATUS_DURATIONS, LIMITS, PRESETS, RADII_M, DEFAULT_RADIUS_M, SHARE_DURATIONS, FRIEND_LIMITS, REPORT, MEET, MAX_GROUP_INVITES, GEO, EVENTS, SAFETY } from '../config/constants.js';
 import { expiryFor } from '../utils/freshness.js';
@@ -779,6 +780,16 @@ export async function startApp() {
       const res = activeRes(s.trust?.res); // 안내용 사전 확인 — 실제 차단은 DB 규칙(서버)이 한다. 화면을 조작해도 전송은 서버에서 거부된다.
       if (!canMessage(res)) { toast(restrictionText(res, t), 'error'); return false; }
       return Boolean(await safe(() => backend.sendMessage(chatId, s.user.uid, clean, chat.w, { group: Boolean(chat.g), name: s.profile?.n }).then(() => true), t('err.send')));
+    },
+
+    /** v6.12.8: 채팅 이미지 보내기(복사·붙여넣기/사진 선택). 가입 24시간 이내 계정은 보낼 수 없다(규칙도 막음). 480px JPEG 로 줄여 EXIF 제거 */
+    async sendImage(chatId, file) {
+      if (actions.guestGate('chat')) return false;
+      const s = store.get(); const chat = s.chats.find((c) => c.id === chatId); if (!chat) return false;
+      if (isNewAccount(s.profile)) { toast(t('chat.img.newbie'), 'error'); return false; }
+      const res = activeRes(s.trust?.res); if (!canMessage(res)) { toast(restrictionText(res, t), 'error'); return false; }
+      let uri; try { uri = await resizeChatImage(file); } catch { toast(t('chat.img.bad'), 'error'); return false; }
+      return Boolean(await safe(() => backend.sendImage(chatId, s.user.uid, uri, chat.w, { group: Boolean(chat.g), name: s.profile?.n }).then(() => true), t('err.send')));
     },
 
     /** 차단: 친구·위치 공유·친구요청·인사·채팅방 표시를 한 번에 정리(서버에서 원자적으로 처리) */

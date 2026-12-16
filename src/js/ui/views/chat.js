@@ -19,7 +19,8 @@ import { segments, stars, maskEnabled } from '../../services/profanity.js';
 import { parseM } from '../../services/plan.js';
 import { INTEREST_BY_ID } from '../../config/constants.js';
 import { interestLabel } from '../../i18n/index.js';
-import { emoPanel, parseSticker, stickerEl } from '../emoticons.js';
+import { emoPanel, parseSticker, stickerEl, stickerToken, caption as stickerCaption } from '../emoticons.js';
+import { suggest } from '../../services/quicksuggest.js';
 import { mountWeatherFx } from '../weather-fx.js';
 import { fetchWeather } from '../../services/placeinfo.js';
 import { parsePager, encodePager, pagerAlert } from '../../services/pager.js';
@@ -68,6 +69,18 @@ function withTranslate(bubble, text, hint) {
   });
   bubble.append(btn, out);
   return bubble;
+}
+
+/** v6.12.8: 사진 말풍선(누르면 크게 보기) */
+function imgBubble(m) {
+  const img = h('img', { class: 'chat-img', src: m.im, alt: t('chat.img.alt'), loading: 'lazy', draggable: 'false' });
+  const b = h('div', { class: 'bubble img-bubble', dataset: { kind: 'img' }, role: 'button', tabindex: '0', 'aria-label': t('chat.img.alt') }, img);
+  const open = () => {
+    const dlg = h('dialog', { class: 'img-zoom' }, h('img', { src: m.im, alt: t('chat.img.alt') }), h('button', { class: 'btn btn-soft btn-sm', type: 'button', text: t('common.close'), onclick: () => dlg.close() }));
+    dlg.addEventListener('close', () => dlg.remove()); dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); document.body.append(dlg); dlg.showModal();
+  };
+  b.addEventListener('click', open); b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  return b;
 }
 
 /** 만남 제안 카드(시간·장소·메모·지도 링크). 지도 링크는 좌표/장소명만 인코딩해 만든 https 주소 */
@@ -129,6 +142,23 @@ export function mount(root, { id }) {
   });
   const pagerBtn = h('button', { class: 'icon-btn pager-btn', type: 'button', id: 'pager-btn', 'aria-label': t('pager.btn'), title: t('pager.btn'), dataset: { act: 'pager' }, text: '📟' });
   const form = h('form', { class: 'composer' }, meetBtn, emoBtn, pagerBtn, input, send);
+  // v6.12.8: 자주 쓰는 말(안녕·밥·날씨·보고싶어 …)을 치면 어울리는 스티커·이모지를 입력창 위에 띄운다. 스티커는 누르면 바로 전송, 이모지는 입력창 글 뒤에 붙인다.
+  const sugg = h('div', { class: 'sugg-bar', role: 'group', 'aria-label': t('sugg.label'), hidden: true });
+  let suggT = 0;
+  const paintSugg = () => {
+    const found = suggest(input.value.slice(-80), 3);
+    if (!found.length) { sugg.hidden = true; sugg.replaceChildren(); return; }
+    const stickers = found.filter((x) => x.st >= 0);
+    const emojis = [...new Set(found.map((x) => x.emoji))];
+    sugg.replaceChildren(
+      ...stickers.map((x) => h('button', { class: 'sugg-chip sugg-st', type: 'button', dataset: { st: String(x.st) }, 'aria-label': `${t('sugg.send')} ${stickerCaption(x.st)}`,
+        onclick: async () => { if (actions.guestGate('chat')) return; sugg.hidden = true; await deliver(stickerToken(x.st)); } }, stickerEl(x.st))),
+      ...emojis.map((e) => h('button', { class: 'sugg-chip sugg-em', type: 'button', dataset: { em: e }, 'aria-label': `${t('sugg.add')} ${e}`, text: e,
+        onclick: () => { insertText(e); input.focus(); paintSugg(); } })));
+    sugg.hidden = false;
+  };
+  input.addEventListener('input', () => { clearTimeout(suggT); suggT = setTimeout(paintSugg, 120); });
+  form.addEventListener('submit', () => { clearTimeout(suggT); sugg.hidden = true; });
   const toBottomSoon = () => requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
   function setPanel(on) {
     if (panel.hidden === !on) return;
@@ -170,7 +200,7 @@ export function mount(root, { id }) {
       h('header', { class: 'chat-head' },
         h('a', { class: 'icon-btn', href: '#/inbox', 'aria-label': t('common.back') , text: '←' }),
         avatar, titleBox, h('span', { class: 'spacer' }), callBtn, addBtn, reportBtn, blockBtn, moreBtn),
-      safeBanner, msgsWrap, ice, notice, resBar, form, panel,
+      safeBanner, msgsWrap, ice, notice, resBar, sugg, form, panel,
     ),
   );
 
@@ -226,10 +256,10 @@ export function mount(root, { id }) {
       frag.append(h('div', { class: `msg ${m.u === meUid ? 'mine' : 'theirs'}${m.k === 'meet' ? ' meet' : ''}${theirAv ? ' has-av' : ''}` },
         theirAv,
         chatOf()?.g && m.u !== meUid && m.un
-          ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : rxBubble(m))
-          : (m.k === 'meet' ? meetCard(m) : rxBubble(m)),
+          ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : m.k === 'img' ? imgBubble(m) : rxBubble(m))
+          : (m.k === 'meet' ? meetCard(m) : m.k === 'img' ? imgBubble(m) : rxBubble(m)),
         h('span', { class: 'time', text: formatClock(m.t) })));
-      const risk = m.u !== meUid && m.k !== 'meet' ? scan(m.x) : '';
+      const risk = m.u !== meUid && m.k !== 'meet' && m.k !== 'img' ? scan(m.x) : '';
       if (risk) frag.append(h('div', { class: 'msg-warn', role: 'note', dataset: { risk } },
         h('span', { text: `⚠️ ${t(`mg.in.${risk}`)}` }),
         !chatOf()?.g && h('button', { type: 'button', class: 'btn btn-soft btn-sm', dataset: { act: 'mg-report' }, text: t('common.report'), onclick: () => actions.report(chatOf().w, risk === 'abuse' ? 'harass' : 'scam', 'chat') })));
@@ -361,6 +391,33 @@ export function mount(root, { id }) {
     document.body.append(dlg);
     dlg.showModal();
   }
+  // v6.12.8: 사진 보내기 — 복사(캡처)한 이미지를 입력창/대화창에서 붙여넣기(Ctrl/⌘+V) 하거나 메뉴에서 사진을 고른다. 보내기 전에 미리보기로 한 번 확인한다.
+  async function confirmSendImage(file) {
+    if (!file || !/^image\//.test(file.type || '')) return;
+    if (!chatOf()) return;
+    const url = URL.createObjectURL(file);
+    const dlg = h('dialog', { class: 'sheet img-confirm' }, h('div', { class: 'sheet-body' },
+      h('h3', { class: 'sheet-title', text: `📷 ${t('chat.img.title')}` }),
+      h('img', { class: 'img-preview', src: url, alt: '' }),
+      h('p', { class: 'muted small', text: t('chat.img.note') }),
+      h('div', { class: 'sheet-actions' },
+        h('button', { class: 'btn btn-primary btn-block', type: 'button', dataset: { act: 'img-send' }, text: t('chat.img.send'), onclick: async (e) => { const btn = e.currentTarget; btn.disabled = true; const ok = await actions.sendImage(id, file); if (ok) dlg.close(); else btn.disabled = false; } }),
+        h('button', { class: 'btn btn-plain btn-block', type: 'button', text: t('common.cancel'), onclick: () => dlg.close() }))));
+    dlg.addEventListener('close', () => { URL.revokeObjectURL(url); dlg.remove(); });
+    document.body.append(dlg); dlg.showModal();
+  }
+  const imgFileIn = h('input', { type: 'file', accept: 'image/*', hidden: true, dataset: { f: 'chat-img' } });
+  imgFileIn.addEventListener('change', () => { const f = imgFileIn.files?.[0]; imgFileIn.value = ''; confirmSendImage(f); });
+  root.append(imgFileIn);
+  const onPasteImg = (e) => {
+    if (!list.isConnected) { document.removeEventListener('paste', onPasteImg); return; }
+    if (document.querySelector('dialog[open]')) return; // 다른 창이 열려 있으면 무시
+    const f = [...(e.clipboardData?.files || [])].find((x) => /^image\//.test(x.type));
+    if (!f) return; // 글자 붙여넣기는 그대로 둔다
+    e.preventDefault(); confirmSendImage(f);
+  };
+  document.addEventListener('paste', onPasteImg);
+  const pickImage = () => imgFileIn.click();
   meetBtn.addEventListener('click', openMeetSheet);
 
   moreBtn.addEventListener('click', () => {
@@ -370,12 +427,14 @@ export function mount(root, { id }) {
       title: `${avatarText(c.e)} ${c.n}`.trim(),
       actions: c.g ? [
         { label: isMutedChat() ? `🔔 ${t('chat.unmute')}` : `🔕 ${t('chat.mute')}`, run: toggleMuteChat },
+        { label: `🖼 ${t('chat.img.pick')}`, run: pickImage },
         { label: `📅 ${t('meet.btn')}`, run: openMeetSheet },
         { label: `👥＋ ${t('grp.add')}`, run: openAddSheet },
         { label: t('grp.leave'), danger: true, run: async () => {
           if (await confirmSheet({ title: t('grp.leaveTitle', { name: c.n }), message: t('grp.leaveMsg'), confirmLabel: t('grp.leave'), danger: true })) { if (await actions.leaveChat(id)) location.hash = '#/inbox'; }
         } },
       ] : [
+        { label: `🖼 ${t('chat.img.pick')}`, run: pickImage },
         { label: `📅 ${t('meet.btn')}`, run: openMeetSheet },
         { label: `👥＋ ${t('grp.add')}`, run: openAddSheet },
         { label: t('chat.leave'), run: async () => {
@@ -400,6 +459,6 @@ export function mount(root, { id }) {
   input.addEventListener('focus', () => setTimeout(toBottom, 300));
 
   return {
-    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubRes(); unsubMsgs?.(); unWx(); queue = []; seen.clear(); },
+    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubRes(); unsubMsgs?.(); unWx(); document.removeEventListener('paste', onPasteImg); queue = []; seen.clear(); },
   };
 }

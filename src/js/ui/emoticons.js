@@ -13,6 +13,7 @@ export const TEXT_EMOTICONS = [
 ];
 
 // [emoji, ko, en] — 번호 = 배열 인덱스+1 (순서를 바꾸면 기존 메시지의 그림이 달라지므로 끝에만 추가할 것)
+export const ST_EMOJI = (i) => ST[i]?.[0] || '';
 const ST = [
   ['👋', '안녕!', 'Hi!'], ['😊', '반가워요', 'Nice to meet you'], ['😄', '하하하', 'Haha'], ['🥰', '좋아요', 'Love it'], ['😍', '최고!', 'Awesome'],
   ['👍', '좋아', 'Good'], ['👏', '짝짝짝', 'Bravo'], ['🙏', '감사해요', 'Thanks'], ['🙇', '죄송해요', 'Sorry'], ['😢', '엉엉', 'Sad'],
@@ -32,7 +33,7 @@ const pad = (n) => String(n).padStart(2, '0');
 
 export const stickerToken = (i) => `[[st:${pad(i + 1)}]]`;
 export const parseSticker = (text) => { const m = TOKEN.exec(String(text || '').trim()); const i = m ? Number(m[1]) - 1 : -1; return i >= 0 && i < ST.length ? i : -1; };
-const caption = (i) => (getLang() === 'ko' ? ST[i][1] : ST[i][2]);
+export const caption = (i) => (getLang() === 'ko' ? ST[i][1] : ST[i][2]);
 
 /** 스티커 그림 요소(색 배경 + 큰 이모지 + 한 줄 문구) */
 export function stickerEl(i) {

@@ -160,6 +160,8 @@ export const PHONE = {
 
 // ───── v3.3.2: 성별 · 사진 아바타 ─────
 export const GENDERS = ['m', 'f']; // 필수 선택. 저장값은 'm'|'f' (Rules 의 ^[mf]$ 와 동일)
+/** v6.12.8: 채팅 이미지 — 긴 변 480px JPEG, base64 6만 자 이하(RTDB 메시지에 직접 담음). 규칙 상한은 7만 자 */
+export const CHAT_IMG = { MAX_PX: 480, MAX_CHARS: 60000, RULE_MAX: 70000, MAX_INPUT_BYTES: 12 * 1024 * 1024 };
 export const PHOTO = {
   MAX_BYTES: 500 * 1024, // 업로드 원본 최대 크기(500KB). 이보다 크면 거절
   TYPES: ['image/jpeg', 'image/png', 'image/webp'],

@@ -605,3 +605,19 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
 .wx-flash { position: absolute; inset: 0; background: rgb(255 255 255 / 0%); animation: wx-flash 7s linear infinite; }
 @keyframes wx-flash { 0%, 93%, 96%, 100% { background: rgb(255 255 255 / 0%); } 94%, 97% { background: rgb(255 255 255 / 16%); } }
 @media (prefers-reduced-motion: reduce) { .wx-layer { display: none; } }
+
+/* v6.12.8: 채팅 사진 */
+.bubble.img-bubble, .msg.mine .bubble.img-bubble { padding: 4px; background: var(--surface); border: 1px solid var(--line); cursor: zoom-in; }
+.chat-img { display: block; max-width: min(240px, 62vw); max-height: 300px; border-radius: 12px; object-fit: contain; }
+.img-zoom { border: 0; padding: 12px; background: transparent; max-width: 100vw; max-height: 100dvh; display: grid; gap: 10px; justify-items: center; }
+.img-zoom::backdrop { background: rgb(0 0 0 / 80%); }
+.img-zoom img { max-width: 94vw; max-height: 80dvh; border-radius: 12px; }
+.img-confirm .img-preview { width: 100%; max-height: 42dvh; object-fit: contain; border-radius: 12px; background: var(--brand-soft); }
+
+/* v6.12.8: 자주 쓰는 말 → 이모티콘 제안 줄(입력창 바로 위, 가로 스크롤) */
+.sugg-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; border-top: 1px solid var(--line); background: var(--surface); }
+.sugg-chip { flex: none; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 2px; cursor: pointer; font: inherit; }
+.sugg-chip:active { transform: scale(.96); }
+.sugg-st .sticker { transform: scale(.62); transform-origin: center; margin: -18px -22px; pointer-events: none; }
+.sugg-st { width: 78px; height: 78px; overflow: hidden; display: grid; place-items: center; }
+.sugg-em { min-width: 44px; min-height: 44px; font-size: 26px; line-height: 1; }

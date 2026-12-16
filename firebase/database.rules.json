@@ -217,7 +217,10 @@
             ".validate": "newData.isNumber() && newData.val() <= now + 60000"
           },
           "k": {
-            ".validate": "newData.val() === 'meet'"
+            ".validate": "newData.val() === 'meet' || newData.val() === 'img'"
+          },
+          "im": {
+            ".validate": "newData.parent().child('k').val() === 'img' && newData.isString() && newData.val().length <= 70000 && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/=]+$/) && !(root.child('users').child(auth.uid).child('c').exists() && root.child('users').child(auth.uid).child('c').val() > now - 86400000)"
           },
           "mt": {
             ".validate": "newData.isNumber() && newData.val() > 0"

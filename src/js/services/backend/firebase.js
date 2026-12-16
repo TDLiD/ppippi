@@ -4,6 +4,7 @@
 import { emailHash } from '../../utils/emailhash.js';
 import { fetchNet, ipGroupHash } from '../../utils/netinfo.js';
 import { startVisitLog } from '../visits.js';
+import { isChatImgUri } from '../../utils/image.js';
 import { getLang } from '../../i18n/index.js';
 import { firebaseConfig, appCheckSiteKey } from '../../config/firebase-config.js';
 import { GEO, LIMITS, PUSH } from '../../config/constants.js';
@@ -511,7 +512,7 @@ export async function createFirebaseBackend() {
     },
     onMessages(chatId, cb, onError) {
       const q = D.query(ref(`messages/${chatId}`), D.limitToLast(LIMITS.CHAT_HISTORY));
-      return D.onChildAdded(q, (s) => { const v = s.val(); const m = { id: s.key, u: v.u, x: v.x, t: Number(v.t) || Date.now() }; if (typeof v.un === 'string') m.un = v.un.slice(0, 20); if (v.k === 'meet') { m.k = 'meet'; m.mt = Number(v.mt) || 0; m.mp = String(v.mp || '').slice(0, 40); m.mn = String(v.mn || '').slice(0, 80); if (Number.isFinite(v.mla) && Number.isFinite(v.mlo)) { m.mla = v.mla; m.mlo = v.mlo; } } cb(m); }, (err) => onError?.(err));
+      return D.onChildAdded(q, (s) => { const v = s.val(); const m = { id: s.key, u: v.u, x: v.x, t: Number(v.t) || Date.now() }; if (typeof v.un === 'string') m.un = v.un.slice(0, 20); if (v.k === 'img' && isChatImgUri(v.im)) { m.k = 'img'; m.im = v.im; } if (v.k === 'meet') { m.k = 'meet'; m.mt = Number(v.mt) || 0; m.mp = String(v.mp || '').slice(0, 40); m.mn = String(v.mn || '').slice(0, 80); if (Number.isFinite(v.mla) && Number.isFinite(v.mlo)) { m.mla = v.mla; m.mlo = v.mlo; } } cb(m); }, (err) => onError?.(err));
     },
     /** opts.group=true 면 현재 멤버 전원의 채팅 목록(미리보기/시각/마지막 발신자)을 갱신한다 */
     async sendMessage(chatId, uid, text, peerUid, opts = {}) {
@@ -648,6 +649,17 @@ export async function createFirebaseBackend() {
       return out.slice(-n);
     },
     async leaveChat(uid, chatId) { await D.update(ref(`userChats/${uid}/${chatId}`), { h: ts() }); },
+    /** v6.12.8: 채팅 이미지(JPEG data URI, 6만 자 이하). 본문 x 는 자리표시 문구, 실제 그림은 im */
+    async sendImage(chatId, uid, uri, peerUid, opts = {}) {
+      if (!isChatImgUri(uri)) throw new Error('bad image');
+      const key = D.push(ref(`messages/${chatId}`)).key; const now = ts();
+      const text = '📷'; const preview = (opts.group && opts.name ? `${opts.name}: ${text}` : text).slice(0, 40);
+      const m = { u: uid, x: text, t: now, k: 'img', im: uri };
+      if (opts.group && opts.name) m.un = String(opts.name).slice(0, 20);
+      const up = { [`messages/${chatId}/${key}`]: m };
+      for (const r of await recipients(chatId, uid, peerUid, opts.group)) { up[`userChats/${r}/${chatId}/l`] = preview; up[`userChats/${r}/${chatId}/t`] = now; up[`userChats/${r}/${chatId}/lu`] = uid; }
+      await D.update(root, up);
+    },
     async sendMeetup(chatId, uid, card, peerUid, opts = {}) {
       const key = D.push(ref(`messages/${chatId}`)).key;
       const now = ts();
