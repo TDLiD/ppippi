@@ -505,14 +505,41 @@ export async function createFirebaseBackend() {
       const q = D.query(ref(`userChats/${uid}`), D.orderByChild('t'), D.limitToLast(50));
       return D.onValue(q, (snap) => {
         const arr = [];
-        snap.forEach((c) => { const v = c.val(); arr.push({ id: c.key, w: v.w, n: v.n, e: v.e, l: v.l || '', t: Number(v.t) || 0, h: Number(v.h) || 0, g: v.g === true, lu: typeof v.lu === 'string' ? v.lu : '' }); });
+        snap.forEach((c) => { const v = c.val(); arr.push({ id: c.key, w: v.w, n: v.n, e: v.e, l: v.l || '', t: Number(v.t) || 0, h: Number(v.h) || 0, g: v.g === true, lu: typeof v.lu === 'string' ? v.lu : '', r: Number(v.r) || 0 }); });
         arr.sort((x, y) => y.t - x.t);
         cb(arr);
       });
     },
     onMessages(chatId, cb, onError) {
       const q = D.query(ref(`messages/${chatId}`), D.limitToLast(LIMITS.CHAT_HISTORY));
-      return D.onChildAdded(q, (s) => { const v = s.val(); const m = { id: s.key, u: v.u, x: v.x, t: Number(v.t) || Date.now() }; if (typeof v.un === 'string') m.un = v.un.slice(0, 20); if (v.k === 'img' && isChatImgUri(v.im)) { m.k = 'img'; m.im = v.im; } if (v.k === 'meet') { m.k = 'meet'; m.mt = Number(v.mt) || 0; m.mp = String(v.mp || '').slice(0, 40); m.mn = String(v.mn || '').slice(0, 80); if (Number.isFinite(v.mla) && Number.isFinite(v.mlo)) { m.mla = v.mla; m.mlo = v.mlo; } } cb(m); }, (err) => onError?.(err));
+      const parse = (s) => {
+        const v = s.val(); const m = { id: s.key, u: v.u, x: v.x, t: Number(v.t) || Date.now() };
+        if (typeof v.un === 'string') m.un = v.un.slice(0, 20);
+        if (v.d === true) { m.d = true; return m; } // v6.13.0: 삭제된 메시지는 내용을 싣지 않는다
+        if (typeof v.rp === 'string' && typeof v.rq === 'string') { m.rp = v.rp.slice(0, 30); m.rq = v.rq.slice(0, 60); }
+        if (v.k === 'img' && isChatImgUri(v.im)) { m.k = 'img'; m.im = v.im; }
+        if (v.k === 'meet') { m.k = 'meet'; m.mt = Number(v.mt) || 0; m.mp = String(v.mp || '').slice(0, 40); m.mn = String(v.mn || '').slice(0, 80); if (Number.isFinite(v.mla) && Number.isFinite(v.mlo)) { m.mla = v.mla; m.mlo = v.mlo; } }
+        return m;
+      };
+      const u1 = D.onChildAdded(q, (s) => cb(parse(s)), (err) => onError?.(err));
+      const u2 = D.onChildChanged(q, (s) => { const m = parse(s); if (m.d) cb({ ...m, upd: true }); }, () => {}); // 삭제 표시만 반영
+      return () => { u1(); u2(); };
+    },
+    /** v6.13.0: 읽음 표시 — 내 목록의 안 읽음 계산용(userChats/r)과 상대에게 보이는 읽음 시각(reads). quiet=true 면 reads 는 쓰지 않는다(읽음 표시 끄기) */
+    async markRead(chatId, uid, { quiet = false } = {}) {
+      const now = ts(); const up = { [`userChats/${uid}/${chatId}/r`]: now };
+      if (!quiet) up[`reads/${chatId}/${uid}`] = now;
+      await D.update(root, up);
+    },
+    onReads(chatId, cb) {
+      return D.onValue(ref(`reads/${chatId}`), (snap) => { const o = {}; snap.forEach((c) => { const n = Number(c.val()); if (n) o[c.key] = n; }); cb(o); }, () => cb({}));
+    },
+    /** v6.13.0: 내가 보낸 메시지 삭제(표시만 — 원문은 신고 검토용으로 남고 화면에서만 가려진다. 사진은 용량 절약을 위해 지운다) */
+    async deleteMessage(chatId, uid, mid, { img = false, last = false, peerUid, group = false } = {}) {
+      const up = { [`messages/${chatId}/${mid}/d`]: true };
+      if (img) up[`messages/${chatId}/${mid}/im`] = null;
+      if (last) for (const m of await recipients(chatId, uid, peerUid, group)) up[`userChats/${m}/${chatId}/l`] = '🗑';
+      await D.update(root, up);
     },
     /** opts.group=true 면 현재 멤버 전원의 채팅 목록(미리보기/시각/마지막 발신자)을 갱신한다 */
     async sendMessage(chatId, uid, text, peerUid, opts = {}) {
@@ -521,6 +548,7 @@ export async function createFirebaseBackend() {
       const preview = (opts.group && opts.name ? `${opts.name}: ${text}` : text).slice(0, 40);
       const msg = { u: uid, x: text, t: now };
       if (opts.group && opts.name) msg.un = String(opts.name).slice(0, 20);
+      if (opts.reply?.id && opts.reply?.q) { msg.rp = String(opts.reply.id).slice(0, 30); msg.rq = String(opts.reply.q).slice(0, 60); }
       const up = { [`messages/${chatId}/${key}`]: msg };
       for (const m of await recipients(chatId, uid, peerUid, opts.group)) {
         up[`userChats/${m}/${chatId}/l`] = preview; up[`userChats/${m}/${chatId}/t`] = now; up[`userChats/${m}/${chatId}/lu`] = uid;

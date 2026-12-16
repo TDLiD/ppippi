@@ -55,6 +55,7 @@ export function createDemoBackend({ count = 24 } = {}) {
   const chatCbs = new Set();
   const blockCbs = new Set();
   const msgCbs = new Map(); // chatId → Set<cb>
+  const readsMap = new Map(); const readCbs = new Map(); // v6.13.0
 
   let user = null;
   let demoPhone = '';
@@ -419,11 +420,29 @@ export function createDemoBackend({ count = 24 } = {}) {
       (messages.get(chatId) ?? []).forEach(cb);
       return () => set.delete(cb);
     },
+    // ───── v6.13.0: 읽음·삭제 ─────
+    async markRead(chatId, uid, { quiet = false } = {}) {
+      const c = chats.get(chatId); if (c) { c.r = Date.now(); emitChats(); }
+      if (!quiet) { const o = readsMap.get(chatId) ?? {}; o[uid] = Date.now(); readsMap.set(chatId, o); readCbs.get(chatId)?.forEach((f) => f({ ...o })); }
+    },
+    onReads(chatId, cb) {
+      const set = readCbs.get(chatId) ?? new Set(); set.add(cb); readCbs.set(chatId, set);
+      cb({ ...(readsMap.get(chatId) ?? {}) });
+      return () => set.delete(cb);
+    },
+    async deleteMessage(chatId, uid, mid, { last = false } = {}) {
+      const m = (messages.get(chatId) ?? []).find((x) => x.id === mid && x.u === uid); if (!m) return;
+      m.d = true; delete m.im; // 원문은 그대로 두고 표시만 가린다(서버와 동일)
+      msgCbs.get(chatId)?.forEach((f) => f({ id: m.id, u: m.u, x: '', t: m.t, d: true, upd: true }));
+      if (last) { const c = chats.get(chatId); if (c) { c.l = '🗑'; emitChats(); } }
+    },
     async sendMessage(chatId, uid, text, peerUid, opts = {}) {
       { const r = tr.node.res; if (r && ['muted', 'suspended', 'banned'].includes(r.s) && (!r.until || r.until > Date.now())) throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' }); } // 규칙 흉내
       const m = { id: `m${++seq}`, u: uid, x: text, t: Date.now() };
       if (opts.group && opts.name) m.un = opts.name;
+      if (opts.reply?.id && opts.reply?.q) { m.rp = String(opts.reply.id); m.rq = String(opts.reply.q).slice(0, 60); }
       pushMessage(chatId, m);
+      if (!opts.group) setTimeout(() => { const o = readsMap.get(chatId) ?? {}; o[peerUid] = Date.now(); readsMap.set(chatId, o); readCbs.get(chatId)?.forEach((f) => f({ ...o })); }, 1000); // 데모: 상대가 곧 읽음
       if (opts.group) {
         const fk = [...(groupMembers.get(chatId) ?? [])].find((x) => x.startsWith('demo-'));
         if (fk) setTimeout(() => pushMessage(chatId, { id: `m${++seq}`, u: fk, x: pick(REPLIES), t: Date.now(), un: (fakes?.find((f) => f.uid === fk) ?? ccFakes?.find((f) => f.uid === fk))?.n ?? 'demo' }), 1200);

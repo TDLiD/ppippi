@@ -242,6 +242,15 @@
           },
           "$other": {
             ".validate": false
+          },
+          "d": {
+            ".validate": "newData.val() === true"
+          },
+          "rp": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "rq": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60 && (!(root.child('users').child(auth.uid).child('c').exists() && root.child('users').child(auth.uid).child('c').val() > now - 86400000) || !newData.val().toLowerCase().matches(/^[\\s\\S]*(https?:\\/\\/|www\\.|\\.(com|net|org|xyz|link)|[a-z0-9._+-]+@[a-z0-9-]+\\.[a-z0-9.]+|[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9][ ().-]?[0-9]|wa\\.me|t\\.me\\/|카카오톡|카톡|오픈채팅|텔레그램|telegram|whatsapp|왓츠앱|wechat|instagram|인스타)[\\s\\S]*$/))"
           }
         }
       }
@@ -281,6 +290,9 @@
           },
           "$other": {
             ".validate": false
+          },
+          "r": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
           }
         }
       },
@@ -955,16 +967,36 @@
         "$vid": {
           ".validate": "$vid.matches(/^[a-z0-9]{12,32}$/) && newData.hasChildren(['f', 't', 'cc', 'au'])",
           ".write": "(newData.exists() && (!data.exists() || data.child('f').val() === newData.child('f').val())) || (!newData.exists() && auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists())",
-          "f": { ".validate": "newData.isNumber() && newData.val() > now - 172800000 && newData.val() <= now + 600000" },
-          "t": { ".validate": "newData.isNumber() && newData.val() <= now + 1000 && newData.val() >= now - 600000" },
-          "cc": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)" },
-          "rg": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "pg": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_-]{1,16}$/)" },
-          "lg": { ".validate": "newData.isString() && newData.val().matches(/^[a-z]{2,3}$/)" },
-          "dv": { ".validate": "newData.isString() && newData.val().matches(/^[mtd]$/)" },
-          "au": { ".validate": "newData.isString() && newData.val().matches(/^[ngm]$/)" },
-          "n": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
-          "$other": { ".validate": false }
+          "f": {
+            ".validate": "newData.isNumber() && newData.val() > now - 172800000 && newData.val() <= now + 600000"
+          },
+          "t": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 1000 && newData.val() >= now - 600000"
+          },
+          "cc": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)"
+          },
+          "rg": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "pg": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_-]{1,16}$/)"
+          },
+          "lg": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z]{2,3}$/)"
+          },
+          "dv": {
+            ".validate": "newData.isString() && newData.val().matches(/^[mtd]$/)"
+          },
+          "au": {
+            ".validate": "newData.isString() && newData.val().matches(/^[ngm]$/)"
+          },
+          "n": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },
@@ -1483,9 +1515,15 @@
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || (auth.token.admin === true && auth.token.mustChange !== true))",
         ".write": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')",
-        "pa": {".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -100000 && newData.val() <= 100000"},
-        "lv": {".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 8"},
-        "$other": {".validate": false}
+        "pa": {
+          ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -100000 && newData.val() <= 100000"
+        },
+        "lv": {
+          ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 8"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "attend": {
@@ -1494,6 +1532,15 @@
         "$day": {
           ".write": "(auth != null && auth.uid === $uid && !data.exists() && newData.exists()) || (auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super'))",
           ".validate": "$day.matches(/^20[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/) && newData.isNumber() && (newData.val() === now || (auth.token.admin === true && auth.token.mustChange !== true))"
+        }
+      }
+    },
+    "reads": {
+      "$chatId": {
+        ".read": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true",
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
         }
       }
     }

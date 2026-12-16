@@ -194,13 +194,14 @@ export function mount(root, { id }) {
     h('p', { class: 'small', text: t('chat.safeBanner') }),
     h('button', { class: 'btn btn-soft btn-sm', type: 'button', id: 'chat-safe-ok', text: t('chat.safeOk'), onclick: () => { try { localStorage.setItem(seenKey, '1'); } catch { /* 무시 */ } safeBanner.hidden = true; } }));
   const notice = h('p', { class: 'chat-notice', text: t('chat.notice') });
+  const replyBar = h('div', { class: 'reply-bar', hidden: true }); let replyTo = null; // v6.13.0: 답장 대상 {id,q}
 
   root.append(
     h('section', { class: 'chat' },
       h('header', { class: 'chat-head' },
         h('a', { class: 'icon-btn', href: '#/inbox', 'aria-label': t('common.back') , text: '←' }),
         avatar, titleBox, h('span', { class: 'spacer' }), callBtn, addBtn, reportBtn, blockBtn, moreBtn),
-      safeBanner, msgsWrap, ice, notice, resBar, sugg, form, panel,
+      safeBanner, msgsWrap, ice, notice, resBar, replyBar, sugg, form, panel,
     ),
   );
 
@@ -234,6 +235,107 @@ export function mount(root, { id }) {
   const paintRes = () => { const res = activeRes(store.get().trust?.res); const bad = !canMessage(res); resBar.hidden = !bad; if (bad) resBar.textContent = `⛔ ${restrictionText(res, t)}`; send.disabled = bad; };
   const unsubRes = store.subscribe(['trust'], paintRes); paintRes();
 
+  // ── v6.13.0: 말풍선 메뉴(답장·복사·삭제·신고) · 읽음 표시 · 글자 크기/고대비 ──
+  const snippetOf = (m) => {
+    if (m.d) return '';
+    if (m.k === 'img') return `🖼 ${t('chat.img.alt')}`;
+    if (m.k === 'meet') return `📅 ${t('meet.card')}`;
+    if (parsePager(m.x)) return `📟 ${t('pager.btn')}`;
+    const si = parseSticker(m.x); if (si >= 0) return stickerCaption(si) || '🙂';
+    return String(m.x || '');
+  };
+  const whoOf = (m) => (m.u === meUid ? t('grp.me') : (m.un || cards[m.u]?.n || chatOf()?.n || ''));
+  const replyQuote = (m) => `${whoOf(m)}: ${snippetOf(m)}`.replace(/\s+/g, ' ').slice(0, 60);
+  function setReply(r) {
+    replyTo = r; replyBar.hidden = !r; replyBar.replaceChildren();
+    if (!r) return;
+    replyBar.append(h('span', { class: 'rb-q', text: `↩ ${r.q}` }), h('button', { type: 'button', class: 'rb-x', 'aria-label': t('common.cancel'), text: '✕', onclick: () => setReply(null) }));
+    input.focus();
+  }
+  function jumpTo(mid) {
+    const el = mid ? list.querySelector(`.msg[data-mid="${CSS.escape(mid)}"]`) : null;
+    if (!el) { toast(t('msg.gone'), 'info'); return; }
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400);
+  }
+  async function copyText(x) {
+    try { await navigator.clipboard.writeText(x); } catch { const ta = document.createElement('textarea'); ta.value = x; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch { /* 무시 */ } ta.remove(); }
+    toast(t('msg.copied'), 'ok');
+  }
+  let menuAt = 0;
+  function openMsgMenu(m) {
+    if (m.d || Date.now() - menuAt < 800) return; menuAt = Date.now();
+    const c = chatOf(); const mine = m.u === meUid; const acts = [{ label: `↩ ${t('msg.reply')}`, run: () => setReply({ id: m.id, q: replyQuote(m) }) }];
+    if (!m.k && parseSticker(m.x) < 0 && !parsePager(m.x)) acts.push({ label: `📋 ${t('msg.copy')}`, run: () => copyText(m.x) });
+    if (mine) acts.push({ label: `🗑 ${t('msg.delete')}`, danger: true, run: async () => { if (await confirmSheet({ title: t('msg.delTitle'), message: t('msg.delMsg'), confirmLabel: t('msg.delete'), danger: true })) actions.deleteMessage(id, m); } });
+    else acts.push({ label: `🚩 ${t('common.report')}`, run: () => openReportSheet(c?.g ? m.u : c?.w, 'chat', { withContext: !c?.g }) });
+    openSheet({ title: t('msg.menu'), message: snippetOf(m).slice(0, 60), actions: acts });
+  }
+  function attachLongPress(el, m) {
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); openMsgMenu(m); });
+    let tm = 0; let sx = 0; let sy = 0; const cancel = () => { clearTimeout(tm); tm = 0; };
+    el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') return; sx = e.clientX; sy = e.clientY; tm = setTimeout(() => { tm = 0; navigator.vibrate?.(8); openMsgMenu(m); }, 500); });
+    el.addEventListener('pointermove', (e) => { if (tm && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel(); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, cancel);
+  }
+  function buildMsg(m, theirAv) {
+    const mine = m.u === meUid; const cg = chatOf();
+    const bub = m.d ? h('div', { class: 'bubble deleted', text: `🚫 ${t('msg.deletedText')}` }) : (m.k === 'meet' ? meetCard(m) : m.k === 'img' ? imgBubble(m) : rxBubble(m));
+    if (m.rq && !m.d && bub.classList?.contains('bubble')) bub.prepend(h('button', { type: 'button', class: 'quote', dataset: { act: 'quote' }, onclick: () => jumpTo(m.rp), text: m.rq }));
+    const body = cg?.g && !mine && m.un ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), bub) : bub;
+    const el = h('div', { class: `msg ${mine ? 'mine' : 'theirs'}${m.k === 'meet' ? ' meet' : ''}${theirAv ? ' has-av' : ''}${m.d ? ' is-del' : ''}`, dataset: { mid: m.id, t: String(m.t), u: m.u } },
+      theirAv, body, h('span', { class: 'time', text: formatClock(m.t) }),
+      mine && !m.d ? h('button', { type: 'button', class: 'rcpt', hidden: true, onclick: showReaders }) : null,
+      m.d ? null : h('button', { type: 'button', class: 'msg-more', 'aria-label': t('msg.menu'), title: t('msg.menu'), dataset: { act: 'msg-more' }, text: '⋮', onclick: () => openMsgMenu(m) }));
+    if (!m.d) attachLongPress(el, m);
+    el._m = m;
+    return el;
+  }
+  function applyDeleted(m) {
+    const el = list.querySelector(`.msg[data-mid="${CSS.escape(m.id)}"]`); if (!el) return;
+    const theirAv = el.querySelector(':scope > .msg-av');
+    el.replaceWith(buildMsg({ ...el._m, d: true, k: undefined, im: undefined, rq: undefined, rp: undefined }, theirAv));
+    paintRcpts();
+  }
+  let reads = {};
+  function paintRcpts() {
+    const c = chatOf(); if (!c) return;
+    const btns = [...list.querySelectorAll('.msg.mine[data-mid] .rcpt')];
+    for (const b of btns) { b.hidden = true; b.textContent = ''; }
+    const last = btns[btns.length - 1]; if (!last) return;
+    const tt = Number(last.closest('.msg').dataset.t);
+    const n = c.g ? Object.entries(reads).filter(([u, v]) => u !== meUid && v >= tt).length : (reads[c.w] >= tt ? 1 : 0);
+    if (!n) return;
+    last.hidden = false; last.textContent = c.g ? t('rcpt.n', { n }) : t('rcpt.read'); last.disabled = !c.g;
+  }
+  async function showReaders() {
+    const c = chatOf(); if (!c?.g) return;
+    const btns = [...list.querySelectorAll('.msg.mine[data-mid] .rcpt')]; const last = btns[btns.length - 1]; if (!last) return;
+    const tt = Number(last.closest('.msg').dataset.t);
+    const ids = await actions.getMembers(id); await loadMembers(true);
+    const read = []; const unread = [];
+    for (const u of ids) { if (u === meUid) continue; (reads[u] >= tt ? read : unread).push(cards[u]?.n || '…'); }
+    openSheet({ title: t('rcpt.title'), message: `✓ ${t('rcpt.read')}: ${read.join(', ') || '-'}\n${t('rcpt.unread')}: ${unread.join(', ') || '-'}`, actions: [] });
+  }
+  let markAt = 0; let markTm = 0;
+  function markSoon() {
+    if (document.hidden) return; clearTimeout(markTm);
+    markTm = setTimeout(() => { markAt = Date.now(); actions.markRead(id); }, Math.max(0, markAt + 2500 - Date.now()));
+  }
+  const onVis = () => { if (!document.hidden) markSoon(); };
+  document.addEventListener('visibilitychange', onVis);
+  const FS = [1, 1.15, 1.3, 1.5];
+  const prefsNow = () => load('prefs', {});
+  function applyView() {
+    const el = root.querySelector('.chat'); if (!el) return; const p = prefsNow();
+    el.style.setProperty('--chat-fs', String(FS[Math.min(3, Math.max(0, Number(p.chatFs) || 0))])); el.classList.toggle('hc', p.chatHc === true);
+  }
+  const setPref = (k, v) => save('prefs', { ...prefsNow(), [k]: v });
+  const viewItems = () => [
+    { label: `🔠 ${t('chat.fs')} (${(Number(prefsNow().chatFs) || 0) + 1}/4)`, run: () => { const lv = ((Number(prefsNow().chatFs) || 0) + 1) % 4; setPref('chatFs', lv); applyView(); toast(t('chat.fs.set', { n: lv + 1 }), 'ok'); toBottomSoon(); } },
+    { label: `◐ ${prefsNow().chatHc ? t('chat.hc.off') : t('chat.hc.on')}`, run: () => { setPref('chatHc', !prefsNow().chatHc); applyView(); } },
+    { label: `👁 ${prefsNow().noReadRcpt ? t('rcpt.sendOn') : t('rcpt.sendOff')}`, run: () => { const off = !prefsNow().noReadRcpt; setPref('noReadRcpt', off); toast(t(off ? 'rcpt.offDone' : 'rcpt.onDone'), 'ok'); } },
+  ];
+
   // ── 메시지 수신: 한 프레임에 모아서 DOM 에 추가 ──
   const seen = new Set();
   const pending = []; // 낙관적으로 먼저 그린 내 메시지 [{el, text}] — 서버 에코가 오면 교체
@@ -245,6 +347,7 @@ export function mount(root, { id }) {
     const lastMine = queue[queue.length - 1].u === meUid;
     const frag = document.createDocumentFragment();
     for (const m of queue) {
+      if (m.upd) { applyDeleted(m); continue; } // v6.13.0: 삭제 반영
       if (m.u === meUid) { // 내 메시지 에코 → 대기 중이던 말풍선 제거(중복 방지)
         const k = pending.findIndex((p) => p.text === m.x && !p.failed);
         if (k >= 0) pending.splice(k, 1)[0].el.remove();
@@ -253,20 +356,17 @@ export function mount(root, { id }) {
       if (dk !== lastDay) { lastDay = dk; frag.append(h('div', { class: 'date-sep', text: dayLabel(m.t) })); }
       const cg = chatOf(); if (cg?.g && m.u !== meUid && !cards[m.u]) loadMembers(true); // 새 참여자의 글이면 카드를 다시 읽는다
       const theirAv = m.u === meUid ? null : cg?.g ? memberAv(m.u) : (() => { const el = h('span', { class: 'avatar xs msg-av', 'aria-hidden': 'true' }); setAvatar(el, cg?.e || '🙂', cg?.w); return el; })();
-      frag.append(h('div', { class: `msg ${m.u === meUid ? 'mine' : 'theirs'}${m.k === 'meet' ? ' meet' : ''}${theirAv ? ' has-av' : ''}` },
-        theirAv,
-        chatOf()?.g && m.u !== meUid && m.un
-          ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), m.k === 'meet' ? meetCard(m) : m.k === 'img' ? imgBubble(m) : rxBubble(m))
-          : (m.k === 'meet' ? meetCard(m) : m.k === 'img' ? imgBubble(m) : rxBubble(m)),
-        h('span', { class: 'time', text: formatClock(m.t) })));
+      frag.append(buildMsg(m, theirAv));
       const risk = m.u !== meUid && m.k !== 'meet' && m.k !== 'img' ? scan(m.x) : '';
       if (risk) frag.append(h('div', { class: 'msg-warn', role: 'note', dataset: { risk } },
         h('span', { text: `⚠️ ${t(`mg.in.${risk}`)}` }),
         !chatOf()?.g && h('button', { type: 'button', class: 'btn btn-soft btn-sm', dataset: { act: 'mg-report' }, text: t('common.report'), onclick: () => actions.report(chatOf().w, risk === 'abuse' ? 'harass' : 'scam', 'chat') })));
     }
     ice.hidden = true;
+    const incoming = queue.some((m) => !m.upd && m.u !== meUid);
     queue = [];
     list.append(frag);
+    paintRcpts(); if (incoming) markSoon();
     while (list.childElementCount > LIMITS.CHAT_DOM_MAX) list.firstElementChild.remove();
     if (nearBottom || lastMine) list.scrollTop = list.scrollHeight;
   });
@@ -274,7 +374,7 @@ export function mount(root, { id }) {
   const toggleWx = () => { const on = wxAllowed(); setWxPref(on ? 'off' : 'on'); unWx(); unWx = mountWeatherFx(msgsWrap, { getMe: () => store.get().me, fetchW: fetchWeather }); toast(t(on ? 'wx.offDone' : 'wx.onDone'), 'ok'); }; // v6.12.7: 내 위치 날씨 배경
   const unsubMsgs = actions.subscribeMessages(
     id,
-    (m) => { if (seen.has(m.id)) return; seen.add(m.id); if (m.u !== meUid && parsePager(m.x) && Date.now() - (Number(m.t) || 0) < 20000) pagerAlert(); queue.push(m); flush(); }, // v6.10.0: 방금 온 삐삐는 진동·소리
+    (m) => { if (m.upd) { queue.push(m); flush(); return; } if (seen.has(m.id)) return; seen.add(m.id); if (m.u !== meUid && parsePager(m.x) && Date.now() - (Number(m.t) || 0) < 20000) pagerAlert(); queue.push(m); flush(); }, // v6.10.0: 방금 온 삐삐는 진동·소리
     () => { notice.textContent = t('chat.cannotOpen'); send.disabled = true; },
   );
 
@@ -285,12 +385,15 @@ export function mount(root, { id }) {
       list.append(el);
       list.scrollTop = list.scrollHeight;
       ice.hidden = true;
-      entry = { el, text, state, failed: false };
+      let reply = replyTo ? { ...replyTo } : undefined;
+      if (reply && isNewAccount(store.get().profile) && hasContactInfo(reply.q)) reply = undefined; // 가입 24시간 이내: 인용문에 연락처가 있으면 인용 생략
+      entry = { el, text, state, failed: false, reply };
+      setReply(null);
       pending.push(entry);
     } else {
       entry.failed = false; entry.el.className = 'msg mine pending'; entry.state.replaceChildren(t('chat.sending'));
     }
-    const ok = await actions.sendMessage(id, text);
+    const ok = await actions.sendMessage(id, text, entry.reply);
     if (ok) { // 성공: 서버 에코가 말풍선을 대체한다(정제된 텍스트가 달라 매칭 안 되면 4초 뒤 정리)
       setTimeout(() => { const k = pending.indexOf(entry); if (k >= 0 && !entry.failed) { pending.splice(k, 1); entry.el.remove(); } }, 4000);
       return;
@@ -429,7 +532,7 @@ export function mount(root, { id }) {
       actions: c.g ? [
         { label: isMutedChat() ? `🔔 ${t('chat.unmute')}` : `🔕 ${t('chat.mute')}`, run: toggleMuteChat },
         { label: `🖼 ${t('chat.img.pick')}`, run: pickImage },
-        { label: `🌦 ${wxAllowed() ? t('wx.off') : t('wx.on')}`, run: toggleWx },
+        { label: `🌦 ${wxAllowed() ? t('wx.off') : t('wx.on')}`, run: toggleWx }, ...viewItems(),
         { label: `📅 ${t('meet.btn')}`, run: openMeetSheet },
         { label: `👥＋ ${t('grp.add')}`, run: openAddSheet },
         { label: t('grp.leave'), danger: true, run: async () => {
@@ -437,7 +540,7 @@ export function mount(root, { id }) {
         } },
       ] : [
         { label: `🖼 ${t('chat.img.pick')}`, run: pickImage },
-        { label: `🌦 ${wxAllowed() ? t('wx.off') : t('wx.on')}`, run: toggleWx },
+        { label: `🌦 ${wxAllowed() ? t('wx.off') : t('wx.on')}`, run: toggleWx }, ...viewItems(),
         { label: `📅 ${t('meet.btn')}`, run: openMeetSheet },
         { label: `👥＋ ${t('grp.add')}`, run: openAddSheet },
         { label: t('chat.leave'), run: async () => {
@@ -460,8 +563,11 @@ export function mount(root, { id }) {
   const toBottom = () => requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
   vv?.addEventListener('resize', toBottom);
   input.addEventListener('focus', () => setTimeout(toBottom, 300));
+  applyView();
+  const unReads = actions.subscribeReads(id, (o) => { reads = o || {}; paintRcpts(); });
+  markSoon();
 
   return {
-    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubRes(); unsubMsgs?.(); unWx(); document.removeEventListener('paste', onPasteImg); queue = []; seen.clear(); },
+    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubRes(); unsubMsgs?.(); unWx(); document.removeEventListener('paste', onPasteImg); document.removeEventListener('visibilitychange', onVis); clearTimeout(markTm); if (typeof unReads === 'function') unReads(); queue = []; seen.clear(); },
   };
 }

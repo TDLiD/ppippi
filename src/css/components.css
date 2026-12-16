@@ -642,3 +642,26 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
 /* 해는 글자를 가리지 않게 반투명하게(내용 위에 얹히므로) */
 .wx-fixed .wx-sun { opacity: .5; width: 92px; height: 92px; }
 .wx-fixed .wx-rays { opacity: .6; }
+
+/* v6.13.0: 말풍선 메뉴·답장·읽음·글자 크기/고대비 */
+.chat { --chat-fs: 1; }
+.chat .bubble { font-size: calc(1rem * var(--chat-fs, 1)); -webkit-touch-callout: none; }
+.chat .composer .input { font-size: max(16px, calc(1rem * var(--chat-fs, 1))); }
+.msg-more { align-self: center; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; width: 28px; height: 32px; padding: 0; cursor: pointer; opacity: .45; border-radius: 8px; }
+.msg-more:hover, .msg-more:focus-visible { opacity: 1; }
+.msg .rcpt { border: 0; background: none; padding: 0; font-size: 11px; font-weight: 700; color: var(--brand); align-self: flex-end; }
+.msg .rcpt:disabled { cursor: default; }
+.bubble.deleted { color: var(--muted); font-style: italic; background: transparent !important; box-shadow: none !important; border: 1px dashed var(--line) !important; }
+.bubble .quote { display: block; width: 100%; text-align: left; font: inherit; font-size: .82em; color: inherit; opacity: .8; background: color-mix(in srgb, currentColor 12%, transparent); border: 0; border-left: 3px solid currentColor; border-radius: 8px; padding: 4px 8px; margin: 0 0 6px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg.flash .bubble { outline: 3px solid var(--gold-2, #f5b301); outline-offset: 2px; }
+.reply-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--surface); border-top: 1px solid var(--line); font-size: .85rem; }
+.reply-bar[hidden] { display: none; }
+.reply-bar .rb-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); border-left: 3px solid var(--brand); padding-left: 8px; }
+.reply-bar .rb-x { border: 0; background: none; font-size: 18px; width: 36px; height: 36px; cursor: pointer; color: var(--muted); }
+.sheet-msg { white-space: pre-line; }
+.unread-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger, #ff3d3d); flex: none; margin: 0 6px 0 auto; align-self: center; }
+.unread-dot[hidden] { display: none; }
+.row.unread .ellipsis { color: var(--text); font-weight: 700; }
+.chat.hc .msg.mine .bubble { background: #0b3d91; color: #fff; border: 2px solid #fff; box-shadow: none; }
+.chat.hc .msg.theirs .bubble { background: #fff; color: #111; border: 2px solid #111; box-shadow: none; }
+.chat.hc .msg .time, .chat.hc .msg-who { color: var(--text); opacity: 1; }

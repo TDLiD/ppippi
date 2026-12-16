@@ -10,6 +10,10 @@ import { t } from '../../i18n/index.js';
 import { setAvatar } from '../avatar.js';
 import { pageHero } from '../components/page-hero.js';
 
+/** v6.13.0: 상대가 마지막으로 보냈고, 내가 마지막으로 읽은 시각(r)보다 새 글이면 '안 읽음'. 기능 도입 전의 옛 대화는 모두 안 읽음으로 뜨지 않게 기준일을 둔다 */
+export const READS_SINCE = Date.UTC(2026, 11, 16);
+export function isUnread(c, me) { return Boolean(c && c.lu && me && c.lu !== me && c.t > Math.max(Number(c.r) || 0, READS_SINCE)); }
+
 export function mount(root) {
   let tab = 'waves';
   const waveCache = new Map();
@@ -52,8 +56,9 @@ export function mount(root) {
     const name = h('strong');
     const time = h('span', { class: 'muted small' });
     const last = h('p', { class: 'muted ellipsis' });
-    const el = h('a', { class: 'card row link' }, avatar, h('div', { class: 'row-main' }, h('div', { class: 'row-top' }, name, time), last));
-    el._r = { avatar, name, time, last };
+    const dot = h('span', { class: 'unread-dot', hidden: true, role: 'img', 'aria-label': t('inbox.unread'), title: t('inbox.unread') });
+    const el = h('a', { class: 'card row link' }, avatar, h('div', { class: 'row-main' }, h('div', { class: 'row-top' }, name, dot, time), last));
+    el._r = { avatar, name, time, last, dot };
     return el;
   }
   function updateChat(el, c) {
@@ -61,6 +66,7 @@ export function mount(root) {
     setAvatar(el._r.avatar, c.e, c.w);
     setText(el._r.name, c.n || '');
     setText(el._r.time, c.t ? formatAgo(c.t) : '');
+    const un = isUnread(c, store.get().user?.uid); el._r.dot.hidden = !un; el.classList.toggle('unread', un); // v6.13.0: 안 읽은 메시지 표시
     setText(el._r.last, c.l ? previewText(maskEnabled() ? maskText(c.l) : c.l) : t('inbox.start'));
   }
 

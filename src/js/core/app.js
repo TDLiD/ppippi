@@ -37,6 +37,7 @@ import { pairId } from '../utils/geo.js';
 import { validId, validEmail, normalizeId, passwordChecks } from '../utils/validate.js';
 import { FRESH_FILTERS, DEFAULT_FILTERS } from '../services/filters.js';
 import { load, save, remove } from '../utils/storage.js';
+import { spamOk, spamUndo } from '../utils/spam.js';
 import { simInfo, clearSim, SIM_EVENT } from '../services/locsim.js';
 import { toast } from '../ui/toast.js';
 import { noteText, restrictionText, canMessage, activeRes } from '../services/trust.js';
@@ -770,7 +771,7 @@ export async function startApp() {
       if (ok) toast(t('trust.fbSent'), 'ok'); return Boolean(ok);
     },
     hasFeedback: (chatId) => backend.getFeedback?.(chatId, store.get().user?.uid) ?? null,
-    async sendMessage(chatId, text) {
+    async sendMessage(chatId, text, reply) {
       if (actions.guestGate('chat')) return false;
       const s = store.get();
       const chat = s.chats.find((c) => c.id === chatId);
@@ -779,7 +780,19 @@ export async function startApp() {
       if (isNewAccount(s.profile) && hasContactInfo(clean)) { toast(t('newbie.noContact'), 'error'); return false; }
       const res = activeRes(s.trust?.res); // 안내용 사전 확인 — 실제 차단은 DB 규칙(서버)이 한다. 화면을 조작해도 전송은 서버에서 거부된다.
       if (!canMessage(res)) { toast(restrictionText(res, t), 'error'); return false; }
-      return Boolean(await safe(() => backend.sendMessage(chatId, s.user.uid, clean, chat.w, { group: Boolean(chat.g), name: s.profile?.n }).then(() => true), t('err.send')));
+      if (!spamOk()) { toast(t('chat.slow'), 'error'); return false; } // v6.13.0: 짧은 시간에 너무 많이 보내면 잠깐 멈춤(화면 쪽 안내, 서버 규칙은 별도)
+      const sent = Boolean(await safe(() => backend.sendMessage(chatId, s.user.uid, clean, chat.w, { group: Boolean(chat.g), name: s.profile?.n, reply }).then(() => true), t('err.send')));
+      if (!sent) spamUndo();
+      return sent;
+    },
+    /** v6.13.0: 읽음 처리(대화방을 보고 있을 때만). 읽음 표시 끄기를 쓰면 상대에게는 알리지 않고 내 안 읽음만 지운다 */
+    markRead(chatId) { const s = store.get(); if (!s.user || s.user.anonymous) return; const quiet = Boolean(load('prefs', {}).noReadRcpt); return backend.markRead?.(chatId, s.user.uid, { quiet })?.catch?.(() => {}); },
+    subscribeReads: (chatId, cb) => backend.onReads?.(chatId, cb) || (() => {}),
+    /** v6.13.0: 내 메시지 삭제(표시만 가림) */
+    async deleteMessage(chatId, m) {
+      const s = store.get(); const chat = s.chats.find((c) => c.id === chatId); if (!chat || m.u !== s.user.uid) return false;
+      const ok = await safe(() => backend.deleteMessage(chatId, s.user.uid, m.id, { img: m.k === 'img', last: Boolean(m.t >= chat.t), peerUid: chat.w, group: Boolean(chat.g) }).then(() => true), t('err.send'));
+      if (ok) toast(t('msg.deleted'), 'ok'); return Boolean(ok);
     },
 
     /** v6.12.8: 채팅 이미지 보내기(복사·붙여넣기/사진 선택). 가입 24시간 이내 계정은 보낼 수 없다(규칙도 막음). 480px JPEG 로 줄여 EXIF 제거 */
