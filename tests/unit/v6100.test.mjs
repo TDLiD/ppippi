@@ -43,7 +43,7 @@ test('번개: 3시간 이내·자리 있는 모임만 시간순', () => {
 test('업적: 실제 교류 기반으로만 달성', () => {
   const none = buildAchievements(achievementCtx({}));
   assert.ok(none.every((a) => !a.done));
-  const ctx = achievementCtx({ friends: new Array(10).fill(1), chats: [1], profile: { l: 'ko', w: 'id' }, user: { phone: '+62' }, goals: 2, pager: true });
+  const ctx = achievementCtx({ friends: new Array(10).fill(1), chats: [1], profile: { l: 'ko', w: 'id' }, user: { phone: '+62' }, goals: 2, pager: true, att: { total: 30, weeksFull: 1 } });
   assert.ok(buildAchievements(ctx).every((a) => a.done));
   const p = buildAchievements(achievementCtx({ friends: [1, 2, 3] }));
   assert.deepEqual(p.find((a) => a.id === 'friend10').prog, [3, 10]);

@@ -29,8 +29,8 @@ with sync_playwright() as pw:
     check("번개 카드: 자리 표시(n/m명)", "/4명" in t, t[:120])
     # 업적
     p.evaluate("location.hash='#/profile'"); p.wait_for_selector("#ach-panel")
-    check("업적: 7개 항목", p.locator(".ach").count() == 7)
-    check("업적: 아직 0개 달성", "0/7" in p.inner_text("#ach-panel"))
+    check("업적: 7개 항목", p.locator(".ach").count() == 10)
+    check("업적: 아직 0개 달성", "0/10" in p.inner_text("#ach-panel"))
     # 삐삐: 대화방 만들기 위해 근처 사람에게 인사→수락 대신, 데모 인사 수락 흐름 사용
     p.evaluate("location.hash='#/nearby'"); p.wait_for_timeout(1200)
     p.evaluate("(async () => { const s = window.__ppippi.store.get(); const u = s.nearby[0] || s.countryUsers[0]; if (u) await window.__ppippi.actions.wave(u); })()")

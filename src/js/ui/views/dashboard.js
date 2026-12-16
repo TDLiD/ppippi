@@ -13,6 +13,7 @@ import { createDailyPicks } from '../components/daily-picks.js';
 import { createPlaceInfo } from '../components/place-info.js';
 import { buildTodo } from '../../services/todo.js';
 import { boltPick, boltWhen } from '../../services/bolt.js';
+import { createAttendCard } from '../components/attendance-card.js';
 import { maskText, maskEnabled } from '../../services/profanity.js';
 import { parseM } from '../../services/plan.js';
 
@@ -82,6 +83,7 @@ export function mount(root) {
   const todoCard = h('section', { class: 'panel dash-todo', id: 'dash-todo', 'aria-label': t('todo.title') }, h('h2', { text: `🎯 ${t('todo.title')}` }), todoList);
   // v6.10.0 ⚡ 오늘의 번개: 막연한 채팅보다 '지금 곧 열리는 짧은 모임'으로 실제 만남을 돕는다
   const boltBody = h('div', { class: 'dtd-list' });
+  const attCard = createAttendCard();
   const boltCard = h('section', { class: 'panel dash-bolt', id: 'dash-bolt', 'aria-label': t('bolt.title'), hidden: true }, h('h2', { text: `⚡ ${t('bolt.title')}` }), h('p', { class: 'muted small', text: t('bolt.sub') }), boltBody);
 
   // ───────── KPI 타일 ─────────
@@ -130,7 +132,7 @@ export function mount(root) {
     ghostBtn,
     qa('🗺️', t('dash.qMap'), () => { location.hash = '#/map'; }, 'dq-map'));
 
-  page.append(hero, todoCard, boltCard, tiles, quick, h('div', { class: 'dash-grid' }, picksBox), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard), place.el); // v5.3.1: 날씨·뉴스 카드는 맨 아래
+  page.append(hero, attCard.el, todoCard, boltCard, tiles, quick, h('div', { class: 'dash-grid' }, picksBox), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard), place.el); // v5.3.1: 날씨·뉴스 카드는 맨 아래
 
   // ───────── 렌더 ─────────
   const sigs = {};
@@ -280,7 +282,7 @@ export function mount(root) {
 
   const paint = rafOnce(() => {
     if (dead) return;
-    const s = store.get(); paintHero(s); paintTodo(s); paintBolt(s); paintTiles(s); paintActivity(s); paintSafety(s); paintProfile(s); paintQuick(s); place.update(s);
+    const s = store.get(); paintHero(s); attCard.update(s); paintTodo(s); paintBolt(s); paintTiles(s); paintActivity(s); paintSafety(s); paintProfile(s); paintQuick(s); place.update(s);
   });
 
   async function loadEvents() {
@@ -295,9 +297,10 @@ export function mount(root) {
     paint();
   }
 
+  const unAtt = store.subscribe(['attend', 'user'], () => paint());
   const un = store.subscribe(['profile', 'me', 'locStatus', 'nearby', 'nearOnline', 'radius', 'friends', 'friendShares', 'waves', 'chats', 'friendRequests', 'safety', 'share', 'ghostUntil', 'visible', 'online', 'myCheckin', 'backendKind', 'user'], paint);
-  paint(); loadEvents();
+  paint(); loadEvents(); actions.attendLoad();
   const tick = setInterval(() => { sigs.greet = ''; sigs.act = ''; paint(); }, 60000); // 인사말(시간대)·'n분 전' 표기 갱신
   const unLoc = store.subscribe(['me'], () => loadEvents());
-  return { unmount() { dead = true; clearInterval(tick); un(); unLoc(); picks.destroy?.(); place.destroy(); } };
+  return { unmount() { dead = true; clearInterval(tick); un(); unAtt(); unLoc(); picks.destroy?.(); place.destroy(); } };
 }

@@ -1452,6 +1452,15 @@
     "trustPolicy": {
       ".read": "auth != null",
       ".write": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && auth.token.role === 'super'"
+    },
+    "attend": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$day": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists()",
+          ".validate": "$day.matches(/^20[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/) && newData.isNumber() && newData.val() === now"
+        }
+      }
     }
   }
 }

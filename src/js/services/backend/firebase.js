@@ -208,6 +208,14 @@ export async function createFirebaseBackend() {
     },
     // ───── v3.21.0 안부 확인 (checkins/{uid} = 마지막 안부 시각) ─────
     async checkinSet(uid) { await D.set(ref(`checkins/${uid}`), ts()); },
+    // ───── v6.11.0 출석 체크인 (attend/{uid}/{YYYY-MM-DD} = 서버 시각, 한 번 쓰면 못 지움) ─────
+    /** 출석한 날짜 키 배열. 읽기 실패(규칙 미배포 등)는 null — 빈 목록과 구분한다. */
+    async attendLoad(uid) { try { const s = await D.get(ref(`attend/${uid}`)); return s.exists() ? Object.keys(s.val()) : []; } catch { return null; } },
+    /** 'ok' | 'exists'(이미 출석) | 'fail' */
+    async attendCheckIn(uid, key) {
+      try { const cur = await D.get(ref(`attend/${uid}/${key}`)); if (cur.exists()) return 'exists'; } catch { /* 읽기 실패면 쓰기를 시도 */ }
+      try { await D.set(ref(`attend/${uid}/${key}`), ts()); return 'ok'; } catch { return 'fail'; }
+    },
     async checkinGet(uid) { try { const s = await D.get(ref(`checkins/${uid}`)); return s.exists() ? Number(s.val()) || 0 : 0; } catch { return 0; } },
     async alertClear(uid, id) { await D.remove(ref(`alerts/${uid}/${id}`)); },
     // ───── v3.19.0 동네 모임 (events/{id}, eventJoin/{id}/{uid}) ─────

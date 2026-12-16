@@ -9,6 +9,8 @@ import { createProfileForm } from '../components/profile-form.js';
 import { confirmSheet } from '../sheet.js';
 import { t, LANGS, getLang, setLang } from '../../i18n/index.js';
 import { passwordChecks } from '../../utils/validate.js';
+import { summarize } from '../../services/attendance.js';
+import { crownEl } from '../components/crown.js';
 import { buildAchievements, achievementCtx } from '../../services/achievements.js';
 import { load, save } from '../../utils/storage.js';
 import { pageHero } from '../components/page-hero.js';
@@ -142,7 +144,15 @@ export function mount(root) {
 
   const acct = s.user?.anonymous ? t('prof.guest') : s.user?.name || t('prof.loggedIn');
   const accountRows = buildAccountRows(s);
-  const achievementsPanel = buildAchievementsPanel(s);
+  let achievementsPanel = buildAchievementsPanel(s);
+  const rankPanel = h('div', { class: 'panel att-prof-panel', id: 'att-prof' });
+  const paintRank = () => {
+    const c = store.get(); const a = summarize(c.attend.days);
+    rankPanel.replaceChildren(h('h2', { text: `👑 ${t('att.profile')}` }),
+      h('div', { class: 'att-prof' }, crownEl(a.rank.lv, { size: 48 }), h('div', null, h('b', { text: t(`att.rank.${a.rank.id}`) }), h('p', { class: 'muted small', text: `${t('att.total', { n: a.total })} · ${a.next ? t('att.next', { r: t(`att.rank.${a.next.id}`), n: a.toNext }) : t('att.max')}` })), h('a', { class: 'btn ghost', href: '#/dashboard', text: t('att.go') })));
+    const fresh = buildAchievementsPanel(c); achievementsPanel.replaceWith(fresh); achievementsPanel = fresh;
+  };
+  const unsubAtt = store.subscribe(['attend'], paintRank);
 
   root.append(
     h('section', { class: 'page page-profile' },
@@ -186,7 +196,7 @@ export function mount(root) {
         h('h2', { text: `🏅 ${t('trust.title')}` }),
         h('p', { class: 'muted small', text: t('trust.profNote') }),
         h('a', { class: 'btn btn-soft btn-block', id: 'prof-rep', href: '#/reputation', text: t('trust.myRep') })),
-      achievementsPanel,
+      rankPanel, achievementsPanel,
       h('div', { class: 'panel' },
         h('h2', { text: t('prof.account') }),
         h('p', { class: 'muted', text: `${acct}${s.backendKind === 'demo' ? t('prof.demoMode') : ''}` }),
@@ -213,7 +223,8 @@ export function mount(root) {
   }
   if (/[?&]quiz=1\b/.test(location.hash)) setTimeout(startQuiz, 0);
 
-  return { unmount() { unsubScope(); unsub(); unsubPhone(); unsubApp(); unsubAdm(); } };
+  paintRank(); actions.attendLoad();
+  return { unmount() { unsubAtt(); unsubScope(); unsub(); unsubPhone(); unsubApp(); unsubAdm(); } };
 }
 
 
@@ -272,7 +283,7 @@ function buildAccountRows(s) {
 
 /** v6.10.0 🏆 친구 업적 — 이미 가진 상태로만 계산(서버 변경 없음) */
 function buildAchievementsPanel(s) {
-  const list = buildAchievements(achievementCtx({ friends: s.friends, chats: s.chats, profile: s.profile, user: s.user, goals: parseM(s.profile?.m).goals.length, pager: load('ach.pager', false) }));
+  const list = buildAchievements(achievementCtx({ friends: s.friends, chats: s.chats, profile: s.profile, user: s.user, goals: parseM(s.profile?.m).goals.length, pager: load('ach.pager', false), att: summarize(s.attend.days) }));
   const n = list.filter((x) => x.done).length;
   return h('div', { class: 'panel', id: 'ach-panel' },
     h('h2', { text: `🏆 ${t('ach.title')}` }),
