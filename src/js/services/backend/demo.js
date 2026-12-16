@@ -223,11 +223,14 @@ export function createDemoBackend({ count = 24 } = {}) {
       acc[id] = { email, hash: await sha256(password) };
       save('demo.accounts', acc);
       save('demo.account', { id, email }); // 계정별 프로필 키(demo.profile.<id>) → 새 계정은 프로필 만들기부터
-      user = { uid: 'demo-me', name: '', anonymous: false, email, phone: load('demo.phone', '') };
+      save('demo.verified', false);
+      user = { uid: 'demo-me', name: '', anonymous: false, email, emailVerified: false, phone: load('demo.phone', '') };
       save('demo.signedIn', true);
       authCbs.forEach((f) => f(user));
       return true;
     },
+    async resendVerification() { await sleep(80); save('demo.verifyMails', (load('demo.verifyMails', 0) || 0) + 1); return true; }, // 데모: 실제 메일은 없고 횟수만 기록
+    async refreshVerified() { await sleep(60); return load('demo.verified', false) === true; },
     async signInWithId(idOrEmail, password) {
       await sleep(120);
       const raw = String(idOrEmail).trim();
@@ -235,7 +238,7 @@ export function createDemoBackend({ count = 24 } = {}) {
       const id = raw.includes('@') ? Object.keys(acc).find((k) => acc[k].email === raw) : raw.toLowerCase();
       if (!id || !acc[id] || acc[id].hash !== (await sha256(password))) throw Object.assign(new Error('auth/invalid-credential'), { code: 'auth/invalid-credential' });
       save('demo.account', { id, email: acc[id].email });
-      user = { uid: 'demo-me', name: '', anonymous: false, email: acc[id].email, phone: load('demo.phone', '') };
+      user = { uid: 'demo-me', name: '', anonymous: false, email: acc[id].email, emailVerified: load('demo.verified', false) === true, phone: load('demo.phone', '') };
       save('demo.signedIn', true);
       authCbs.forEach((f) => f(user));
     },

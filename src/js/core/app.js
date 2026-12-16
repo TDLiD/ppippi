@@ -330,14 +330,18 @@ export async function startApp() {
       if (!validId(id)) return 'bad';
       try { return (await backend.checkIdAvailable(normalizeId(id))) ? 'ok' : 'taken'; } catch (e) { console.warn('[auth] id check', e); return 'error'; }
     },
-    async signUp({ email, id, password, agree }) {
+    async signUp({ email, id, password, agree, news = false }) {
       const eml = String(email).trim();
       if (!agree) return t('auth.err.agree');
       if (!validEmail(eml)) return t('auth.emailBad');
       if (!validId(id)) return t('auth.idBad');
       if (!passwordChecks(password).ok) return t('auth.err.weakPw');
-      save('consentAt', Date.now());
+      save('consentAt', Date.now()); save('consentVer', '2026-12'); save('consentNews', news === true); // 동의 기록(필수 약관 시각·버전, 선택 항목)
       try { await backend.signUpEmail({ id: normalizeId(id), email: eml, password }); return null; } catch (e) { console.warn('[auth] signUp', e); return t(authErrorKey(e)); }
+    },
+    async resendVerification() { try { await backend.resendVerification?.(); toast(t('ver.sent'), 'ok'); return true; } catch (e) { console.warn('[auth] resend', e); toast(t('ver.fail'), 'error'); return false; } },
+    async refreshVerified() {
+      try { const ok = await backend.refreshVerified?.(); const s = store.get(); if (ok && s.user && s.user.emailVerified !== true) store.set({ user: { ...s.user, emailVerified: true } }); return ok === true; } catch (e) { console.warn('[auth] refreshVerified', e); return false; }
     },
     async login(idOrEmail, password) {
       if (!String(idOrEmail).trim() || !password) return t('auth.err.badCreds');

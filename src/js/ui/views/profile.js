@@ -258,7 +258,7 @@ function buildAccountRows(s) {
   const setMsg = (text, ok) => { msg.textContent = text || ''; msg.hidden = !text; msg.style.color = ok ? 'var(--ok, #1f9d63)' : 'var(--danger, #d64545)'; };
   const paint = () => {
     const c = passwordChecks(nw.input.value);
-    const need = ['len', 'letter', 'upper', 'lower', 'special'].filter((k) => !c[k]).map((k) => t(`auth.pw.${k}`));
+    const need = ['len', 'letter', 'mix'].filter((k) => !c[k]).map((k) => t(`auth.pw.${k}`));
     hint.textContent = nw.input.value && need.length ? need.join(' · ') : '';
     const mismatch = nw2.input.value && nw2.input.value !== nw.input.value;
     if (mismatch) setMsg(t('prof.pwMismatch'), false); else if (!msg.dataset.keep) setMsg('', false);

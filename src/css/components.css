@@ -554,3 +554,22 @@
 .att-week { max-width: 560px; }
 
 .att-adj { margin: 0; font-size: 12.5px; color: #b7791f; }
+
+/* ───────── v6.12.0: 가입 절차 개선 ───────── */
+.consent { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 4px 0 8px; display: grid; gap: 8px; }
+.consent .consent-all { padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+.consent-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding-left: 28px; }
+.consent-links a { color: var(--brand); text-decoration: underline; }
+.id-live[data-state='char'], .id-live[data-state='long'], .id-live[data-state='short'] { color: var(--danger, #d64545); }
+.id-live[data-state='ok'] { color: var(--ok, #1f9d63); }
+.pw-tip { margin: 6px 0 0; }
+.email-sug { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); font-size: 14px; }
+.email-sug[hidden] { display: none; }
+.draft-note { margin: 0 0 8px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); }
+.verify-banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 12px; border: 1px solid #e0a82e; background: color-mix(in srgb, #e0a82e 12%, var(--surface)); }
+.verify-banner[hidden] { display: none; }
+.verify-banner .vb-ico { font-size: 22px; line-height: 1.2; }
+.verify-banner .vb-msg { margin: 0 0 8px; font-weight: 600; }
+.verify-banner .vb-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.verify-banner .vb-note { margin: 6px 0 0; min-height: 1em; }
+dialog.signup-done .sheet-msg { line-height: 1.55; }

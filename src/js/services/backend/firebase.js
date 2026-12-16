@@ -43,7 +43,7 @@ export async function createFirebaseBackend() {
   // 인증 이벤트 중계: 가입/로그인 같은 다단계 작업 중의 중간 상태(임시 익명 세션)는 앱에 알리지 않는다
   const cbs = new Set();
   let authBusy = false;
-  const mapUser = (u) => (u ? { uid: u.uid, name: u.displayName || '', anonymous: u.isAnonymous, email: u.email || '', phone: u.phoneNumber || '' } : null);
+  const mapUser = (u) => (u ? { uid: u.uid, name: u.displayName || '', anonymous: u.isAnonymous, email: u.email || '', phone: u.phoneNumber || '', emailVerified: u.emailVerified === true } : null);
   const firstAuth = new Promise((res) => { let first = true; A.onAuthStateChanged(auth, (u) => { if (first) { first = false; res(); return; } if (!authBusy && (u?.uid || null) === (auth.currentUser?.uid || null)) cbs.forEach((cb) => cb(mapUser(u))); }); }); // 비동기로 늦게 도착하는 중간 상태(임시 익명 세션 등)는 현재 사용자와 다르면 버린다
   const emitAuth = () => cbs.forEach((cb) => cb(mapUser(auth.currentUser)));
   async function withBusy(fn) { authBusy = true; try { return await fn(); } finally { authBusy = false; } }
@@ -127,7 +127,7 @@ export async function createFirebaseBackend() {
             target = cred.user;
           } catch (e2) { if (e2 === e) throw e; await releaseTemp(temp); throw e; }
         }
-        try { await writeAccount(target); }
+        try { await writeAccount(target); try { await A.sendEmailVerification(target); } catch (e3) { console.warn('[auth] verify mail', e3); } } // v6.12.0: 가입 직후 인증 메일(실패해도 가입은 유지, 나중에 다시 보내기 가능)
         catch (e) { // 경쟁으로 아이디를 뺏긴 경우 등: 방금 만든 계정을 되돌린다
           try { await A.deleteUser(target); } catch { /* 무시 */ }
           throw authError('auth/id-taken');
@@ -137,6 +137,8 @@ export async function createFirebaseBackend() {
       emitAuth();
       return done;
     },
+    async resendVerification() { const u = auth.currentUser; if (!u || u.isAnonymous || !u.email) throw authError('auth/invalid-session'); await A.sendEmailVerification(u); return true; },
+    async refreshVerified() { const u = auth.currentUser; if (!u) return false; await u.reload(); return auth.currentUser?.emailVerified === true; },
     /** idOrEmail: '@' 가 있으면 이메일, 없으면 아이디(→ 이메일 조회) */
     async signInWithId(idOrEmail, password) {
       const raw = String(idOrEmail).trim();

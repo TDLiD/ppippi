@@ -1,0 +1,76 @@
+"""v6.12.0 E2E (데모): 가입 절차 개선 — 이메일 오타 제안 · 아이디 실시간 안내 · 비밀번호 완화 · 약관 필수/선택 · 가입 이어하기 · 가입 완료 안내 · 이메일 인증 띠."""
+import os
+from playwright.sync_api import sync_playwright
+BASE = os.environ.get("PPIPPI_URL", "http://localhost:5173/")
+res = []
+def check(n, c, d=""):
+    res.append(bool(c)); print(("PASS " if c else "FAIL ") + n + (f" [{d}]" if d else ""))
+def open_signup(p):
+    p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree"); p.click("#go-signup"); p.wait_for_selector("#su-email")
+with sync_playwright() as pw:
+    b = pw.chromium.launch()
+    c = b.new_context(viewport={"width": 420, "height": 900}, locale="ko-KR", timezone_id="Asia/Seoul"); p = c.new_page(); errs = []; p.on("pageerror", lambda e: errs.append(str(e)))
+    open_signup(p)
+    # 6) 아이디 실시간 안내
+    hint = lambda: p.inner_text("#su-idhint")
+    check("아이디: 기본 안내 문구", "3~20" in hint(), hint())
+    p.fill("#su-id", "ab"); check("아이디: 1자 더 필요", "1자 더" in hint(), hint())
+    p.fill("#su-id", "a-b!"); check("아이디: 쓸 수 없는 글자 경고", "쓸 수 없는" in hint(), hint())
+    p.fill("#su-id", "Alex_Kim"); check("아이디: 형식 OK(대문자는 자동 소문자)", "✔" in hint(), hint())
+    # 2) 이메일 오타 제안
+    check("이메일 제안: 처음엔 숨김", p.locator("#su-email-sug").is_hidden())
+    p.fill("#su-email", "grandpa@gmial.com"); check("이메일 제안: gmial.com → gmail.com", p.locator("#su-email-sug").is_visible() and "grandpa@gmail.com" in p.inner_text("#su-email-sug"))
+    p.click("#su-email-use"); check("이메일 제안: 눌러서 고침", p.input_value("#su-email") == "grandpa@gmail.com" and p.locator("#su-email-sug").is_hidden())
+    p.fill("#su-email", "kim@naver.com"); check("이메일 제안: 정상 도메인은 제안 안 함", p.locator("#su-email-sug").is_hidden())
+    p.fill("#su-email", "kim@nvaer.com"); check("이메일 제안: nvaer.com → naver.com", "kim@naver.com" in p.inner_text("#su-email-sug"))
+    p.fill("#su-email", "kim@mycompany.co.kr"); check("이메일 제안: 회사 도메인은 제안 안 함", p.locator("#su-email-sug").is_hidden())
+    # 3) 비밀번호 완화
+    p.fill("#su-email", "kim@example.com")
+    ok = lambda k: p.get_attribute(f"li[data-rule={k}]", "data-ok")
+    check("비밀번호 규칙은 3개(길이·영문·숫자/특수)", p.locator(".pw-rules li").count() == 3)
+    p.fill("#su-pw", "sunflower2026"); check("비밀번호: 소문자+숫자 10자 이상 통과(대문자 불필요)", all(ok(k) == "true" for k in ("len", "letter", "mix")))
+    p.fill("#su-pw", "sunflower"); check("비밀번호: 숫자 없으면 mix 실패", ok("len") == "false" or ok("mix") == "false")
+    check("비밀번호: 쉬운 예시 안내 표시", "sunflower2026" in p.inner_text(".pw-tip"))
+    # 5) 약관 필수/선택
+    check("약관: 전체동의·필수·선택 체크박스", p.locator("#su-all").count() == 1 and p.locator("#su-agree").count() == 1 and p.locator("#su-news").count() == 1)
+    check("약관: 전문 링크 3개(새 창)", p.locator(".consent-links a[target=_blank]").count() == 3)
+    p.fill("#su-pw", "sunflower2026"); p.fill("#su-pw2", "sunflower2026")
+    p.uncheck("#su-agree") if p.is_checked("#su-agree") else None
+    check("약관: 필수 미동의 → 가입 버튼 비활성", p.is_disabled("#su-submit"))
+    p.check("#su-all"); check("약관: 전체동의 → 필수·선택 모두 체크, 버튼 활성", p.is_checked("#su-agree") and p.is_checked("#su-news") and p.is_enabled("#su-submit"))
+    p.uncheck("#su-news"); check("약관: 선택 해제 → 전체동의 해제(필수는 유지)", not p.is_checked("#su-all") and p.is_checked("#su-agree") and p.is_enabled("#su-submit"))
+    # 7) 가입 이어하기: 새로 열면 이메일·아이디 복원(비밀번호 제외)
+    p.fill("#su-email", "kim@example.com"); p.fill("#su-id", "kim_draft")
+    p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree"); p.click("#go-signup"); p.wait_for_selector("#su-email")
+    check("이어하기: 이메일·아이디 복원 + 안내", p.input_value("#su-email") == "kim@example.com" and p.input_value("#su-id") == "kim_draft" and p.locator("#su-draft").is_visible())
+    check("이어하기: 비밀번호는 복원 안 함", p.input_value("#su-pw") == "")
+    p.click("#su-draft-clear"); check("이어하기: 지우고 새로 입력", p.input_value("#su-email") == "" and p.input_value("#su-id") == "" and p.locator("#su-draft").count() == 0)
+    # 4) 가입 완료 안내 + 1) 이메일 인증 띠
+    p.fill("#su-email", "kim@example.com"); p.fill("#su-id", "kim_ok"); p.fill("#su-pw", "sunflower2026"); p.fill("#su-pw2", "sunflower2026"); p.check("#su-all")
+    p.click("#su-submit"); p.wait_for_selector("#signup-done", timeout=6000)
+    check("가입 완료: 안내 창(메일 주소·다음 단계)", "kim@example.com" in p.inner_text("#sd-verify") and p.locator("#sd-go").is_visible())
+    check("가입 완료: 선택 동의 기록", p.evaluate("JSON.parse(localStorage.getItem('ppippi.consentNews')||'null')") is True or p.evaluate("localStorage.getItem('ppippi.consentNews')") in ("true",))
+    check("가입 완료: 임시 저장(draft) 삭제", p.evaluate("localStorage.getItem('ppippi.signupDraft')") is None)
+    p.click("#sd-go"); p.wait_for_selector("#pf-name", timeout=6000)
+    p.fill("#pf-name", "김씨"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible"); p.wait_for_timeout(1200)
+    p.evaluate("localStorage.setItem('ppippi.onboard','1')"); p.evaluate("location.hash='#/dashboard'"); p.wait_for_timeout(900)
+    check("인증 띠: 이메일 가입 직후 대시보드에 표시", p.locator("#verify-banner").is_visible() and "kim@example.com" in p.inner_text("#verify-banner"))
+    p.click("#vb-resend"); p.wait_for_timeout(500)
+    check("인증 띠: 다시 보내기 → 대기 표시(60초)", p.is_disabled("#vb-resend") and "초" in p.inner_text("#vb-resend") and p.evaluate("JSON.parse(localStorage.getItem('ppippi.demo.verifyMails')||'0')") == 1)
+    p.click("#vb-check"); p.wait_for_timeout(500)
+    check("인증 띠: 아직이면 안내 문구", "아직 인증" in p.inner_text("#vb-note") and p.locator("#verify-banner").is_visible(), p.inner_text("#vb-note"))
+    p.evaluate("localStorage.setItem('ppippi.demo.verified','true')"); p.click("#vb-check"); p.wait_for_timeout(600)
+    check("인증 띠: 인증되면 사라짐", p.locator("#verify-banner").is_hidden())
+    check("가로 넘침 없음(420px)", not p.evaluate("document.documentElement.scrollWidth>innerWidth+1"))
+    check("오류 없음", not errs, str(errs[:1])); c.close()
+    # 게스트·구글 등은 인증 띠가 안 보인다
+    c = b.new_context(viewport={"width": 420, "height": 900}, locale="ko-KR", timezone_id="Asia/Seoul"); p = c.new_page()
+    p.goto(BASE + "?member=1&demo=1"); p.wait_for_selector("#agree"); p.check("#agree"); p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name")
+    p.fill("#pf-name", "번개"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar", state="visible"); p.wait_for_timeout(1200)
+    p.evaluate("localStorage.setItem('ppippi.onboard','1')"); p.evaluate("location.hash='#/dashboard'"); p.wait_for_timeout(800)
+    check("게스트에게는 인증 띠 없음", p.locator("#verify-banner").is_hidden()); c.close()
+    p2 = b.new_context(viewport={"width": 420, "height": 900}).new_page()
+    p2.goto(BASE + "?demo=1#/terms"); p2.wait_for_timeout(1200)
+    check("약관 전문 링크(#/terms)가 로그인 전에도 열림", len(p2.inner_text("body")) > 200, p2.inner_text("body")[:40].replace("\n", " "))
+    b.close()
+print(f"\n{sum(res)}/{len(res)}"); raise SystemExit(0 if all(res) else 1)

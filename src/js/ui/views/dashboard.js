@@ -14,6 +14,7 @@ import { createPlaceInfo } from '../components/place-info.js';
 import { buildTodo } from '../../services/todo.js';
 import { boltPick, boltWhen } from '../../services/bolt.js';
 import { createAttendCard } from '../components/attendance-card.js';
+import { createVerifyBanner } from '../components/verify-banner.js';
 import { maskText, maskEnabled } from '../../services/profanity.js';
 import { parseM } from '../../services/plan.js';
 
@@ -132,7 +133,8 @@ export function mount(root) {
     ghostBtn,
     qa('🗺️', t('dash.qMap'), () => { location.hash = '#/map'; }, 'dq-map'));
 
-  page.append(hero, attCard.el, todoCard, boltCard, tiles, quick, h('div', { class: 'dash-grid' }, picksBox), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard), place.el); // v5.3.1: 날씨·뉴스 카드는 맨 아래
+  const verifyBar = createVerifyBanner(); // v6.12.0: 이메일 가입 후 인증 전에만 보이는 안내 띠
+  page.append(verifyBar.el, hero, attCard.el, todoCard, boltCard, tiles, quick, h('div', { class: 'dash-grid' }, picksBox), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard), place.el); // v5.3.1: 날씨·뉴스 카드는 맨 아래
 
   // ───────── 렌더 ─────────
   const sigs = {};
@@ -302,5 +304,5 @@ export function mount(root) {
   paint(); loadEvents(); actions.attendLoad();
   const tick = setInterval(() => { sigs.greet = ''; sigs.act = ''; paint(); }, 60000); // 인사말(시간대)·'n분 전' 표기 갱신
   const unLoc = store.subscribe(['me'], () => loadEvents());
-  return { unmount() { dead = true; clearInterval(tick); un(); unAtt(); unLoc(); picks.destroy?.(); place.destroy(); } };
+  return { unmount() { dead = true; clearInterval(tick); un(); unAtt(); verifyBar.destroy(); unLoc(); picks.destroy?.(); place.destroy(); } };
 }

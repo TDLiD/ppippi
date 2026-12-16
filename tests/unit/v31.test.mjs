@@ -63,13 +63,12 @@ test('아바타: 코드 검증/왕복/렌더', () => {
 import { passwordChecks, validId, validEmail, normalizeId } from '../../src/js/utils/validate.js';
 import { authErrorKey } from '../../src/js/core/app.js';
 test('회원가입 검증: 비밀번호(7자+영문 대/소문자+특수문자), 아이디, 이메일', () => {
-  assert.ok(passwordChecks('Abcdef!').ok, '정확히 7자');
-  assert.ok(!passwordChecks('Abcde!').ok, '6자');
-  assert.ok(!passwordChecks('abcdefg!').ok, '대문자 없음');
-  assert.ok(!passwordChecks('ABCDEFG!').ok, '소문자 없음');
-  assert.ok(!passwordChecks('Abcdefgh1').ok, '특수문자 없음');
-  assert.ok(!passwordChecks('1234567!').ok, '영문 없음');
-  assert.ok(passwordChecks('Pass word!').len); assert.ok(!passwordChecks('Abc def').special, '공백은 특수문자가 아님');
+  assert.ok(passwordChecks('abcdefghi1').ok, '정확히 10자 + 영문 + 숫자(대·소문자 구분 불필요)');
+  assert.ok(passwordChecks('abcdefghi!').ok, '특수문자도 가능');
+  assert.ok(!passwordChecks('abcdefgh1').ok, '9자');
+  assert.ok(!passwordChecks('abcdefghijk').ok, '숫자·특수문자 없음');
+  assert.ok(!passwordChecks('12345678901').ok, '영문 없음');
+  assert.ok(passwordChecks('Pass word 12').len); assert.ok(!passwordChecks('abcdefghij k').mix, '공백은 숫자·특수문자가 아님');
   assert.ok(validId('Alex_01') && normalizeId(' Alex_01 ') === 'alex_01');
   for (const bad of ['ab', 'a'.repeat(21), 'has space', 'kim!', '한글아이디']) assert.ok(!validId(bad), bad);
   assert.ok(validEmail('a@b.co') && !validEmail('a@b') && !validEmail('a b@c.com') && !validEmail('x'.repeat(100) + '@a.com'));

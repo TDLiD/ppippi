@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     p.fill("#su-email","new@test.com"); p.click("#su-email-check"); p.wait_for_function("document.body.innerText.includes('사용할 수 있는 이메일')",timeout=3000)
     check("새 이메일은 사용 가능", True)
     # 기존 계정 만들기
-    p.fill("#su-id","dupuser1"); p.fill("#su-pw","Abcd1234!x"); p.fill("#su-pw2","Abcd1234!x"); p.check("#su-agree"); p.click("#su-submit"); p.wait_for_selector("#pf-name",timeout=6000)
+    p.fill("#su-id","dupuser1"); p.fill("#su-pw","Abcd1234!x"); p.fill("#su-pw2","Abcd1234!x"); p.check("#su-agree"); p.click("#su-submit"); p.wait_for_selector("#sd-go",timeout=6000); p.click("#sd-go"); p.wait_for_selector("#pf-name",timeout=6000)
     p.evaluate("window.__ppippi.actions.signOut()"); p.wait_for_selector("#agree",timeout=6000)
     p.check("#agree"); p.click("#go-signup"); p.wait_for_selector("#su-email")
     p.fill("#su-email","New@Test.com"); p.click("#su-email-check"); p.wait_for_function("document.body.innerText.includes('이미 가입된 이메일')",timeout=3000)

@@ -16,7 +16,9 @@ import { isInviteVisit } from '../../services/invite.js';
 import { toast } from '../toast.js';
 import { createBgm } from '../components/bgm.js';
 import { avatarEl } from '../avatar.js';
-import { validId, validEmail, passwordChecks } from '../../utils/validate.js';
+import { validId, validEmail, passwordChecks, idHint, suggestEmail, normalizeId } from '../../utils/validate.js';
+import { load, save, remove } from '../../utils/storage.js';
+import { openSignupDone } from '../signup-done.js';
 
 export function mount(root) {
   const s = store.get();
@@ -236,18 +238,30 @@ export function mount(root) {
       const emf = field('su-email', t('auth.email'), { type: 'email', autocomplete: 'email', autocapitalize: 'none', maxlength: 100, required: true });
       const emMsg = msg(); setMsg(emMsg, '');
       const emCheck = h('button', { class: 'btn btn-soft btn-sm', type: 'button', id: 'su-email-check', text: t('auth.checkEmail') });
-      emf.row.append(h('div', { class: 'inline-row' }, emCheck), emMsg);
+      const emSug = h('div', { class: 'email-sug', id: 'su-email-sug', role: 'status', hidden: true });
+      emf.row.append(h('div', { class: 'inline-row' }, emCheck), emMsg, emSug);
       const idf = field('su-id', t('auth.id'), { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: 20, required: true });
       const idMsg = msg(); setMsg(idMsg, '');
       const checkBtn = h('button', { class: 'btn btn-soft btn-sm', type: 'button', id: 'su-check', text: t('auth.checkId') });
-      idf.row.append(h('div', { class: 'inline-row' }, checkBtn, h('small', { class: 'muted', text: t('auth.idRule') })), idMsg);
+      const idLive = h('small', { class: 'muted id-live', id: 'su-idhint', role: 'status', 'aria-live': 'polite', text: t('auth.idRule') });
+      idf.row.append(h('div', { class: 'inline-row' }, checkBtn, idLive), idMsg);
       const pwf = field('su-pw', t('auth.password'), { type: 'password', autocomplete: 'new-password', required: true });
-      const rules = ['len', 'letter', 'upper', 'lower', 'special'].map((k) => h('li', { dataset: { rule: k }, text: t(`auth.pw.${k}`) }));
+      const rules = ['len', 'letter', 'mix'].map((k) => h('li', { dataset: { rule: k }, text: t(`auth.pw.${k}`) }));
       const rulesEl = h('ul', { class: 'pw-rules', 'aria-label': t('auth.password') }, rules);
-      pwf.row.append(rulesEl);
+      pwf.row.append(rulesEl, h('p', { class: 'muted small pw-tip', text: t('auth.pwTip') }));
       const pw2 = field('su-pw2', t('auth.password2'), { type: 'password', autocomplete: 'new-password', required: true });
       const pw2Msg = msg(); setMsg(pw2Msg, ''); pw2.row.append(pw2Msg);
       const agree = h('input', { type: 'checkbox', id: 'su-agree', checked: Boolean(opts.agreed) });
+      const news = h('input', { type: 'checkbox', id: 'su-news' });
+      const all = h('input', { type: 'checkbox', id: 'su-all' }); // 전체 동의는 필수+선택이 모두 켜졌을 때만 켜짐(홈에서 필수만 체크하고 온 경우 꺼져 있음)
+      const syncAll = () => { all.checked = agree.checked && news.checked; };
+      all.addEventListener('change', () => { agree.checked = all.checked; news.checked = all.checked; paintBtn(); });
+      agree.addEventListener('change', syncAll); news.addEventListener('change', syncAll);
+      const consent = h('fieldset', { class: 'consent' },
+        h('label', { class: 'check consent-all', for: 'su-all' }, all, h('b', { text: t('wel.consentAll') })),
+        h('label', { class: 'check', for: 'su-agree' }, agree, h('span', { text: t('wel.consentReq') })),
+        h('p', { class: 'consent-links small' }, ['terms', 'privacy', 'location-terms'].map((k) => h('a', { href: `#/${k}`, target: '_blank', rel: 'noopener', text: `${t(k === 'terms' ? 'footer.terms' : k === 'privacy' ? 'footer.privacy' : 'footer.location')} ↗` }))),
+        h('label', { class: 'check', for: 'su-news' }, news, h('span', { text: t('wel.consentNews') })));
       const m = msg(); setMsg(m, '');
       const btn = h('button', { class: 'btn btn-primary btn-block', type: 'submit', id: 'su-submit', text: t('auth.submitSignup') });
       let idState = ''; // '' | ok | taken
@@ -276,22 +290,41 @@ export function mount(root) {
         return r === 'ok' || r === 'error';
       }
       emCheck.addEventListener('click', runEmailCheck);
-      emf.input.addEventListener('input', () => { emState = ''; setMsg(emMsg, ''); paintBtn(); });
+      const paintSug = () => {
+        const sg = suggestEmail(emf.input.value);
+        emSug.hidden = !sg; emSug.replaceChildren();
+        if (sg) emSug.append(h('span', { text: t('auth.emailDid', { s: sg }) }), h('button', { class: 'btn btn-soft btn-sm', type: 'button', id: 'su-email-use', text: t('auth.emailDidUse'), onclick: () => { emf.input.value = sg; emState = ''; setMsg(emMsg, ''); paintSug(); saveDraft(); paintBtn(); } }));
+      };
+      const saveDraft = () => { const e = emf.input.value.trim(); const i = idf.input.value.trim(); if (e || i) save('signupDraft', { e, i, t: Date.now() }); else remove('signupDraft'); };
+      emf.input.addEventListener('input', () => { emState = ''; setMsg(emMsg, ''); paintSug(); saveDraft(); paintBtn(); });
       checkBtn.addEventListener('click', runCheck);
-      idf.input.addEventListener('input', () => { idState = ''; setMsg(idMsg, ''); paintBtn(); });
+      const paintIdLive = () => {
+        const r = idHint(idf.input.value);
+        idLive.dataset.state = r.state;
+        idLive.textContent = r.state === 'short' ? t('auth.idRuleShort', { n: r.need }) : r.state === 'char' ? t('auth.idRuleChar') : r.state === 'long' ? t('auth.idRuleLong') : r.state === 'ok' ? t('auth.idRuleOk') : t('auth.idRule');
+      };
+      idf.input.addEventListener('input', () => { idState = ''; setMsg(idMsg, ''); paintIdLive(); saveDraft(); paintBtn(); });
       for (const el of [emf.input, pwf.input, pw2.input, agree]) el.addEventListener('input', paintBtn);
       agree.addEventListener('change', paintBtn);
+      // v6.12.0: 가입 도중 나갔다 돌아온 사람을 위해 이메일·아이디(비밀번호 제외)를 임시 보관했다가 되돌려 준다
+      const draft = load('signupDraft', null); let draftNote = null;
+      if (draft && Date.now() - (draft.t || 0) < 7 * 86400000 && (draft.e || draft.i)) {
+        emf.input.value = draft.e || ''; idf.input.value = draft.i || '';
+        draftNote = h('p', { class: 'draft-note small', id: 'su-draft', role: 'status' }, h('span', { text: t('auth.draft') }), ' ',
+          h('button', { class: 'link-btn', type: 'button', id: 'su-draft-clear', text: t('auth.draftClear'), onclick: () => { emf.input.value = ''; idf.input.value = ''; remove('signupDraft'); draftNote.remove(); emState = ''; idState = ''; paintSug(); paintIdLive(); paintBtn(); } }));
+        paintSug(); paintIdLive();
+      }
       paintBtn();
-      const form = h('form', { class: 'form', novalidate: true }, emf.row, idf.row, pwf.row, pw2.row,
-        h('label', { class: 'check', for: 'su-agree' }, agree, h('span', { text: t('wel.agree') })), m, btn);
+      const form = h('form', { class: 'form', novalidate: true }, draftNote, emf.row, idf.row, pwf.row, pw2.row, consent, m, btn);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (btn.disabled) return;
         btn.disabled = true; btn.textContent = t('auth.working'); setMsg(m, '');
         if (!emState && !(await runEmailCheck())) { btn.textContent = t('auth.submitSignup'); paintBtn(); return; } // 이메일도 가입 직전에 자동 확인
         if (idState !== 'ok' && !(await runCheck())) { btn.textContent = t('auth.submitSignup'); paintBtn(); return; } // 가입 직전에 중복 확인을 자동 수행
-        await ready(); const err = await actions.signUp({ email: emf.input.value, id: idf.input.value, password: pwf.input.value, agree: agree.checked });
-        if (err) { setMsg(m, err); btn.textContent = t('auth.submitSignup'); paintBtn(); }
+        await ready(); const err = await actions.signUp({ email: emf.input.value, id: idf.input.value, password: pwf.input.value, agree: agree.checked, news: news.checked });
+        if (err) { setMsg(m, err); btn.textContent = t('auth.submitSignup'); paintBtn(); return; }
+        remove('signupDraft'); openSignupDone(emf.input.value.trim());
       });
       return [h('h2', { text: t('auth.signup') }), form,
         h('div', { class: 'auth-links' }, h('span', { class: 'muted', text: t('auth.haveAccount') }), h('button', { class: 'link-btn', type: 'button', text: t('auth.login'), onclick: () => go('login') })),
