@@ -1,4 +1,4 @@
-"""v6.13.2 E2E: 대화방 프로필 팝업 · 공감(이모티콘 반응, 1인 3개)."""
+"""v6.13.3 E2E: 대화방 프로필 팝업 · 공감(이모티콘 반응, 1인 3개)."""
 import base64
 from playwright.sync_api import sync_playwright
 fails=[]
