@@ -21,7 +21,7 @@ import { INTEREST_BY_ID } from '../../config/constants.js';
 import { interestLabel } from '../../i18n/index.js';
 import { emoPanel, parseSticker, stickerEl, stickerToken, caption as stickerCaption } from '../emoticons.js';
 import { suggest } from '../../services/quicksuggest.js';
-import { mountWeatherFx } from '../weather-fx.js';
+import { mountWeatherFx, wxAllowed, setWxPref } from '../weather-fx.js';
 import { fetchWeather } from '../../services/placeinfo.js';
 import { parsePager, encodePager, pagerAlert } from '../../services/pager.js';
 import { pagerBubble, openPagerSheet } from '../components/pager-sheet.js';
@@ -270,7 +270,8 @@ export function mount(root, { id }) {
     while (list.childElementCount > LIMITS.CHAT_DOM_MAX) list.firstElementChild.remove();
     if (nearBottom || lastMine) list.scrollTop = list.scrollHeight;
   });
-  const unWx = mountWeatherFx(msgsWrap, { getMe: () => store.get().me, fetchW: fetchWeather }); // v6.12.7: 내 위치 날씨 배경
+  let unWx = mountWeatherFx(msgsWrap, { getMe: () => store.get().me, fetchW: fetchWeather });
+  const toggleWx = () => { const on = wxAllowed(); setWxPref(on ? 'off' : 'on'); unWx(); unWx = mountWeatherFx(msgsWrap, { getMe: () => store.get().me, fetchW: fetchWeather }); toast(t(on ? 'wx.offDone' : 'wx.onDone'), 'ok'); }; // v6.12.7: 내 위치 날씨 배경
   const unsubMsgs = actions.subscribeMessages(
     id,
     (m) => { if (seen.has(m.id)) return; seen.add(m.id); if (m.u !== meUid && parsePager(m.x) && Date.now() - (Number(m.t) || 0) < 20000) pagerAlert(); queue.push(m); flush(); }, // v6.10.0: 방금 온 삐삐는 진동·소리
@@ -428,6 +429,7 @@ export function mount(root, { id }) {
       actions: c.g ? [
         { label: isMutedChat() ? `🔔 ${t('chat.unmute')}` : `🔕 ${t('chat.mute')}`, run: toggleMuteChat },
         { label: `🖼 ${t('chat.img.pick')}`, run: pickImage },
+        { label: `🌦 ${wxAllowed() ? t('wx.off') : t('wx.on')}`, run: toggleWx },
         { label: `📅 ${t('meet.btn')}`, run: openMeetSheet },
         { label: `👥＋ ${t('grp.add')}`, run: openAddSheet },
         { label: t('grp.leave'), danger: true, run: async () => {
@@ -435,6 +437,7 @@ export function mount(root, { id }) {
         } },
       ] : [
         { label: `🖼 ${t('chat.img.pick')}`, run: pickImage },
+        { label: `🌦 ${wxAllowed() ? t('wx.off') : t('wx.on')}`, run: toggleWx },
         { label: `📅 ${t('meet.btn')}`, run: openMeetSheet },
         { label: `👥＋ ${t('grp.add')}`, run: openAddSheet },
         { label: t('chat.leave'), run: async () => {

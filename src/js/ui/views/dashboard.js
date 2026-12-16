@@ -4,6 +4,8 @@
 // 성능: 노드를 한 번 만들고 값이 바뀐 곳만 갱신한다. 3D/애니메이션은 CSS transform·opacity 만 쓰고 prefers-reduced-motion 이면 멈춘다.
 import { h, setText } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
+import { fetchWeather } from '../../services/placeinfo.js';
+import { mountWeatherFx } from '../weather-fx.js';
 import { actions } from '../../core/actions.js';
 import { rafOnce } from '../../utils/throttle.js';
 import { t } from '../../i18n/index.js';
@@ -58,6 +60,7 @@ function countTo(el, to) {
 }
 
 export function mount(root) {
+  const unWx = mountWeatherFx(root, { getMe: () => store.get().me, fetchW: fetchWeather, fixed: true }); // v6.12.9: 위치 날씨 배경
   const page = h('section', { class: 'page page-dash', id: 'dash-page' });
   root.append(page);
   let dead = false;
@@ -304,5 +307,5 @@ export function mount(root) {
   paint(); loadEvents(); actions.attendLoad();
   const tick = setInterval(() => { sigs.greet = ''; sigs.act = ''; paint(); }, 60000); // 인사말(시간대)·'n분 전' 표기 갱신
   const unLoc = store.subscribe(['me'], () => loadEvents());
-  return { unmount() { dead = true; clearInterval(tick); un(); unAtt(); verifyBar.destroy(); unLoc(); picks.destroy?.(); place.destroy(); } };
+  return { unmount() { unWx(); dead = true; clearInterval(tick); un(); unAtt(); verifyBar.destroy(); unLoc(); picks.destroy?.(); place.destroy(); } };
 }

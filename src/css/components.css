@@ -604,7 +604,6 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
 @keyframes wx-cloud { to { transform: translateX(170vw); } }
 .wx-flash { position: absolute; inset: 0; background: rgb(255 255 255 / 0%); animation: wx-flash 7s linear infinite; }
 @keyframes wx-flash { 0%, 93%, 96%, 100% { background: rgb(255 255 255 / 0%); } 94%, 97% { background: rgb(255 255 255 / 16%); } }
-@media (prefers-reduced-motion: reduce) { .wx-layer { display: none; } }
 
 /* v6.12.8: 채팅 사진 */
 .bubble.img-bubble, .msg.mine .bubble.img-bubble { padding: 4px; background: var(--surface); border: 1px solid var(--line); cursor: zoom-in; }
@@ -621,3 +620,25 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
 .sugg-st .sticker { transform: scale(.62); transform-origin: center; margin: -18px -22px; pointer-events: none; }
 .sugg-st { width: 78px; height: 78px; overflow: hidden; display: grid; place-items: center; }
 .sugg-em { min-width: 44px; min-height: 44px; font-size: 26px; line-height: 1; }
+
+/* v6.12.9: 메인·대시보드(전체 화면 고정) + 먹구름·번개·해·별·달. 동작 줄이기는 JS(wxAllowed)에서 판단 */
+.wx-layer.wx-fixed { position: fixed; z-index: 4; }
+.wx-c { position: absolute; top: -4%; left: var(--x); width: calc(260px * var(--s)); height: calc(84px * var(--s)); border-radius: 80px; background: rgb(48 54 74 / 34%); filter: blur(16px); animation: wx-cloud calc(70s / var(--s)) linear var(--d) infinite; }
+.wx-fixed .wx-c { background: rgb(48 54 74 / 22%); }
+.wx-cloud .wx-p { background: rgb(120 130 150 / 22%); }
+.wx-bolt { position: absolute; top: 4%; left: var(--x); width: 64px; height: 66px; fill: #fff7c2; filter: drop-shadow(0 0 8px #ffe98a) drop-shadow(0 0 18px #9ec1ff); opacity: 0; animation: wx-bolt 7s linear var(--d) infinite; }
+@keyframes wx-bolt { 0%, 90%, 94%, 100% { opacity: 0; } 91%, 95% { opacity: .95; } 92% { opacity: .2; } }
+.wx-sun { position: absolute; top: 0; left: 0; width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #fffbe0 0 22%, #ffd24a 48%, #ff9a1f 100%); box-shadow: 0 0 40px 18px rgb(255 190 60 / 45%), 0 0 110px 50px rgb(255 150 40 / 22%); animation: wx-sun 95s linear infinite; }
+.wx-rays { position: absolute; inset: -34px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, rgb(255 210 90 / 30%) 0 6deg, transparent 6deg 24deg); -webkit-mask: radial-gradient(circle, transparent 38%, #000 40%, transparent 72%); mask: radial-gradient(circle, transparent 38%, #000 40%, transparent 72%); animation: wx-spin 40s linear infinite; }
+@keyframes wx-sun { 0% { transform: translate(-22vw, 26vh); } 50% { transform: translate(48vw, 3vh); } 100% { transform: translate(112vw, 26vh); } }
+@keyframes wx-spin { to { transform: rotate(360deg); } }
+.wx-hot .wx-sun { filter: saturate(1.35) brightness(1.08); box-shadow: 0 0 56px 26px rgb(255 120 30 / 55%), 0 0 140px 70px rgb(255 90 20 / 28%); }
+.wx-heat { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(255 140 40 / 10%), transparent 55%); animation: wx-heat 4s ease-in-out infinite; }
+@keyframes wx-heat { 50% { opacity: .45; } }
+.wx-night .wx-p { top: var(--y); width: 3px; height: 3px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; animation: wx-twinkle calc(2.6s / var(--s)) ease-in-out var(--d) infinite; }
+@keyframes wx-twinkle { 0%, 100% { opacity: .15; } 50% { opacity: .95; } }
+.wx-moon { position: absolute; top: 7%; right: 10%; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #dfe6f5 60%, #b8c3dc); box-shadow: 0 0 30px 10px rgb(200 215 255 / 35%); animation: wx-float 12s ease-in-out infinite; }
+@keyframes wx-float { 50% { transform: translateY(8px); } }
+/* 해는 글자를 가리지 않게 반투명하게(내용 위에 얹히므로) */
+.wx-fixed .wx-sun { opacity: .5; width: 92px; height: 92px; }
+.wx-fixed .wx-rays { opacity: .6; }
