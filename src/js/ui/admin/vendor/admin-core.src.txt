@@ -15,7 +15,7 @@ const fail = (code, msg) => { throw new AdminError(code, msg); };
 const ROLE_RANK = { moderator: 1, admin: 2, super: 3 };
 // 액션별 최소 역할. (moderator: 신고·사진·제재, admin: 회원/운영 전반, super: 설정·관리자·영구삭제)
 const MIN_ROLE = {
-  whoami: 'moderator', dashboard: 'moderator', analytics: 'admin',
+  whoami: 'moderator', dashboard: 'moderator', analytics: 'admin', listVisitors: 'admin', purgeVisits: 'super',
   listMembers: 'moderator', memberStats: 'moderator', getMember: 'moderator', attendGet: 'moderator', attendSet: 'admin', updateMember: 'admin', createMember: 'admin', deleteMember: 'super',
   accountAction: 'admin', moderate: 'moderator',
   listLocations: 'admin', locationAction: 'admin', listSocial: 'admin', socialAction: 'admin',
@@ -28,11 +28,11 @@ const MIN_ROLE = {
 };
 const WRITE_ACTIONS = new Set(['attendSet', 'updateMember', 'createMember', 'deleteMember', 'accountAction', 'moderate', 'locationAction', 'socialAction', 'eventAction',
   'reportAction', 'photoAction', 'sendNotification', 'setSettings', 'manageAdmin',
-  'trustAdjust', 'trustReverse', 'trustWarn', 'warnAction', 'caseAction', 'appealDecide', 'trustPolicySet', 'trustQueueClose', 'runSweep']);
+  'trustAdjust', 'trustReverse', 'trustWarn', 'warnAction', 'caseAction', 'appealDecide', 'trustPolicySet', 'trustQueueClose', 'runSweep', 'purgeVisits']);
 const SENSITIVE_READS = new Set(['getMember', 'attendGet', 'listChats', 'audit', 'trustMember', 'listCases']); // 읽기라도 감사 기록
 const RATE = { read: [120, 60000], write: [30, 60000], heavy: [8, 60000] };
 // 브라우저 직접 모드(Admin SDK 없음)에서 실행할 수 없는 동작 — 일부만 실행되어 DB/Auth 가 어긋나는 것을 막기 위해 통째로 거부한다.
-const SERVER_ONLY = new Set(['createMember', 'deleteMember', 'accountAction', 'manageAdmin', 'sendNotification']);
+const SERVER_ONLY = new Set(['createMember', 'deleteMember', 'accountAction', 'manageAdmin', 'sendNotification', 'purgeVisits']);
 const HEAVY = new Set(['deleteMember', 'createMember', 'sendNotification', 'setSettings', 'manageAdmin']);
 
 const MOD_STATES = ['review', 'restricted', 'muted', 'suspended', 'banned'];
@@ -772,6 +772,40 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     const newest = rows.reduce((a, r) => Math.max(a, r.t, r.lt), 0);
     return { rows, newest, job: jobs?.refreshNews || null, snapshot: jobs?.snapshotStats || null };
   }
+  // v6.12.6: 방문자(비로그인 포함) — visits/{yyyymmdd}/{vid}. IP·uid 없음. 실시간 = 최근 3분 내 갱신.
+  const LIVE_MS = 180000; const visitDay = (ms) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
+  const topN = (m, n) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n);
+  async function listVisitors(ctx, { days = 7 } = {}) {
+    const nd = Math.max(1, Math.min(90, Math.floor(Number(days)) || 7)); const t1 = now(); const keys = [];
+    for (let i = 0; i < nd; i += 1) keys.push(visitDay(t1 - i * 86400000));
+    const rows = []; let truncated = false;
+    await Promise.all(keys.map(async (k) => {
+      const snap = await db.ref(`visits/${k}`).orderByChild('t').limitToLast(3000).get().catch(() => null);
+      const e = snap ? entries(snap) : []; if (e.length >= 3000) truncated = true;
+      e.forEach(([vid, r]) => { if (r && typeof r === 'object') rows.push({ vid, day: k, ...r }); });
+    }));
+    rows.sort((a, b) => (b.t || 0) - (a.t || 0));
+    const byCountry = {}; const byRegion = {}; const byDay = {}; const byAuth = { n: 0, g: 0, m: 0 }; const byDevice = { m: 0, t: 0, d: 0 }; const byPage = {}; let views = 0;
+    rows.forEach((r) => {
+      const cc = /^[A-Z]{2}$/.test(r.cc || '') ? r.cc : 'ZZ'; byCountry[cc] = (byCountry[cc] || 0) + 1;
+      if (r.rg) { const k = `${cc}|${r.rg}`; byRegion[k] = (byRegion[k] || 0) + 1; }
+      byDay[r.day] = (byDay[r.day] || 0) + 1; if (byAuth[r.au] !== undefined) byAuth[r.au] += 1; if (byDevice[r.dv] !== undefined) byDevice[r.dv] += 1;
+      if (r.pg) byPage[r.pg] = (byPage[r.pg] || 0) + 1; views += Number(r.n) || 1;
+    });
+    const live = rows.filter((r) => (r.t || 0) >= t1 - LIVE_MS);
+    const pick = (r) => ({ id: String(r.vid).slice(0, 6), day: r.day, f: r.f || 0, t: r.t || 0, cc: r.cc || 'ZZ', rg: r.rg || '', pg: r.pg || '', lg: r.lg || '', dv: r.dv || '', au: r.au || 'n', n: Number(r.n) || 1 });
+    return { now: t1, days: nd, liveMs: LIVE_MS, total: rows.length, views, truncated, live: live.slice(0, 200).map(pick), liveCount: live.length,
+      byCountry: topN(byCountry, 60), byRegion: topN(byRegion, 60).map(([k, n]) => { const [cc, ...rg] = k.split('|'); return [cc, rg.join('|'), n]; }),
+      byDay: Object.keys(byDay).sort().map((d) => ({ d, v: byDay[d] })), byAuth, byDevice, byPage: topN(byPage, 12), recent: rows.slice(0, 200).map(pick) };
+  }
+  // 오래된 방문 기록 삭제(보관 기간 정책). super 전용. 규칙상 관리자는 visits 삭제 가능.
+  async function purgeVisits(ctx, { keepDays = 90 } = {}) {
+    const keep = Math.max(7, Math.min(365, Math.floor(Number(keepDays)) || 90)); const cutoff = visitDay(now() - keep * 86400000);
+    const snap = await db.ref('visits').get(); const all = snap.exists() ? Object.keys(snap.val()) : []; const old = all.filter((k) => /^[0-9]{8}$/.test(k) && k < cutoff);
+    for (const k of old) await db.ref(`visits/${k}`).remove();
+    return { result: { removedDays: old.length, keepDays: keep }, audit: { a: 'visits.purge', tg: `keep=${keep}d`, rs: `removed ${old.length} days` } };
+  }
+
   async function analytics(ctx, { from, to } = {}) {
     const toMs = Math.min(now(), Number(to) || now()); const fromMs = Math.max(toMs - 365 * 86400000, Number(from) || toMs - 30 * 86400000);
     if (fromMs > toMs) fail('invalid-argument', 'BAD_RANGE');
@@ -814,7 +848,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
 
   // ─────────── 디스패처(권한·속도제한·감사의 단일 관문) ───────────
   const { trustSweep, _x: trustX, ...trustH } = trust;
-  const HANDLERS = { ...trustH, whoami, dashboard, analytics, listMembers, memberStats, getMember, attendGet, attendSet, updateMember, createMember, deleteMember, accountAction, moderate, listLocations, locationAction, listSocial, socialAction,
+  const HANDLERS = { ...trustH, whoami, dashboard, analytics, listVisitors, purgeVisits, listMembers, memberStats, getMember, attendGet, attendSet, updateMember, createMember, deleteMember, accountAction, moderate, listLocations, locationAction, listSocial, socialAction,
     listChats, listEvents, eventAction, listReports, reportAction, listPhotos, photoAction, sendNotification, listNotifications, newsStatus, getSettings, setSettings, system, audit: auditList, listAdmins, manageAdmin };
   async function call(action, tokenInfo, data) {
     const h = HANDLERS[action]; if (!h || !MIN_ROLE[action] && action !== 'listNotifications') fail('not-found', 'NO_SUCH_ACTION');

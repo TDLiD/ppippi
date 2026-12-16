@@ -942,6 +942,29 @@
         }
       }
     },
+    "visits": {
+      ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists()",
+      "$day": {
+        ".validate": "$day.matches(/^[0-9]{8}$/)",
+        ".indexOn": [
+          "t"
+        ],
+        "$vid": {
+          ".validate": "$vid.matches(/^[a-z0-9]{12,32}$/) && newData.hasChildren(['f', 't', 'cc', 'au'])",
+          ".write": "(newData.exists() && (!data.exists() || data.child('f').val() === newData.child('f').val())) || (!newData.exists() && auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists())",
+          "f": { ".validate": "newData.isNumber() && newData.val() > now - 172800000 && newData.val() <= now + 600000" },
+          "t": { ".validate": "newData.isNumber() && newData.val() <= now + 1000 && newData.val() >= now - 600000" },
+          "cc": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)" },
+          "rg": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "pg": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_-]{1,16}$/)" },
+          "lg": { ".validate": "newData.isString() && newData.val().matches(/^[a-z]{2,3}$/)" },
+          "dv": { ".validate": "newData.isString() && newData.val().matches(/^[mtd]$/)" },
+          "au": { ".validate": "newData.isString() && newData.val().matches(/^[ngm]$/)" },
+          "n": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "ipLog": {
       ".indexOn": [
         "h"

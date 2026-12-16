@@ -40,6 +40,17 @@ export function createDemoApi() {
     whoami: () => ({ uid: session.uid, role: session.role, id: 'admin', mustChange: false }),
     newsStatus: () => ({ rows: [{ cc: 'ID', t: NOW() - 25 * 60000, lt: NOW() - 40 * 60000, n: 10, nl: 10 }, { cc: 'KR', t: NOW() - 25 * 60000, lt: 0, n: 10, nl: 0 }], newest: NOW() - 25 * 60000, job: { t: NOW() - 25 * 60000, ok: true }, snapshot: { t: NOW() - 40 * 60000, ok: true } }),
     dashboard: ({ lite } = {}) => (lite ? { summary: summary(), cached: true } : { summary: summary(), daily: daily(14).map((x) => [x.d, x]), recent: audit.slice(0, 8), incidents: [], cached: false }),
+    listVisitors: ({ days = 7 } = {}) => {
+      need('admin'); const nd = Math.max(1, Math.min(90, Number(days) || 7)); const REG = { ID: ['Jakarta', 'West Java', 'Bali'], KR: ['Seoul', 'Busan', 'Gyeonggi'], JP: ['Tokyo'], SG: [''], US: ['California'] }; const CCL = Object.keys(REG);
+      const rows = Array.from({ length: nd * 14 }, (_, i) => { const cc = CCL[(i * 7 + (i % 3)) % (i % 4 ? 2 : 5)]; const rg = REG[cc][i % REG[cc].length]; const day = Math.floor(i / 14); const t = NOW() - day * DAY - (i % 14) * 2.5 * 60000 - (day ? 3600000 : 0);
+        return { id: (1000 + i).toString(36), day: new Date(t).toISOString().slice(0, 10).replace(/-/g, ''), f: t - 120000, t, cc, rg, pg: ['home', 'welcome', 'map', 'chat'][i % 4], lg: cc === 'KR' ? 'ko' : 'id', dv: 'mtd'[i % 3], au: 'ngm'[i % 3], n: 1 + (i % 5) }; });
+      const cnt = (f) => { const m = {}; rows.forEach((r) => { const k = f(r); m[k] = (m[k] || 0) + 1; }); return m; }; const top = (m) => Object.entries(m).sort((a, b) => b[1] - a[1]);
+      const live = rows.filter((r) => r.t >= NOW() - 180000); const byDay = cnt((r) => r.day);
+      return { now: NOW(), days: nd, liveMs: 180000, total: rows.length, views: rows.reduce((a, r) => a + r.n, 0), truncated: false, live, liveCount: live.length, byCountry: top(cnt((r) => r.cc)),
+        byRegion: top(cnt((r) => `${r.cc}|${r.rg}`)).filter(([k]) => !k.endsWith('|')).map(([k, n]) => [k.split('|')[0], k.split('|')[1], n]), byDay: Object.keys(byDay).sort().map((d) => ({ d, v: byDay[d] })),
+        byAuth: { n: rows.filter((r) => r.au === 'n').length, g: rows.filter((r) => r.au === 'g').length, m: rows.filter((r) => r.au === 'm').length }, byDevice: { m: rows.filter((r) => r.dv === 'm').length, t: rows.filter((r) => r.dv === 't').length, d: rows.filter((r) => r.dv === 'd').length },
+        byPage: top(cnt((r) => r.pg)), recent: rows.slice(0, 200) };
+    },
     analytics: ({ from, to } = {}) => { const s = summary(); const n = Math.max(7, Math.min(120, Math.round(((to || NOW()) - (from || NOW() - 30 * DAY)) / DAY))); const d = daily(n); return { summary: s, reg: d.map((x) => ({ d: x.d, ...(s.regDaily[x.d] || { m: 0, g: 0 }) })), daily: d, modDaily: d.filter((x) => x.reports).map((x) => ({ d: x.d, n: x.reports })), kpi: { profileCompletion: 0.7, phoneRate: s.members.phoneVerified / s.members.total, retention30: s.measured.mau / s.measured.accounts, stickiness: s.measured.dau / Math.max(1, s.measured.mau) }, notes: { measured: ['members', 'location', 'social', 'safety'], estimated: ['retention30'], truncated: false } }; },
     memberStats: () => ({ total: members.length, registered: members.filter((m) => !m.guest).length, guests: members.filter((m) => m.guest).length }),
     listMembers: ({ q = '', filter = 'all', sort = 'reg', cursor = null, limit = 25 } = {}) => {

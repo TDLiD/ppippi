@@ -17,3 +17,12 @@ export async function ipGroupHash(ip) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ppippi:ip:${String(ip).trim().toLowerCase()}`));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+/** 방문 통계용: 국가 + 지역(시·도). ipwho.is 가 되면 지역까지, 아니면 fetchNet 의 국가만. IP 원문은 반환하지 않는다. 6시간 캐시. */
+export async function fetchGeo() {
+  try { const c = JSON.parse(sessionStorage.getItem('ppippi:geo') || 'null'); if (c && Date.now() - c.at < 6 * 3600000) return { cc: c.cc, rg: c.rg }; } catch { /* 저장소 차단 */ }
+  let g = null;
+  try { const j = await (await getJson('https://ipwho.is/')).json(); if (/^[A-Z]{2}$/.test(j?.country_code || '')) g = { cc: j.country_code, rg: String(j.region || '').replace(/[^\p{L}\p{N} .'-]/gu, '').slice(0, 40) }; } catch { /* 차단·실패 */ }
+  if (!g) { const n = await fetchNet(); if (n) g = { cc: n.cc, rg: '' }; }
+  if (g) { try { sessionStorage.setItem('ppippi:geo', JSON.stringify({ ...g, at: Date.now() })); } catch { /* 무시 */ } }
+  return g;
+}

@@ -322,6 +322,14 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-58. v6.12.6 — 관리자 '방문자': 비로그인 포함 방문 목록 · 실시간 접속자 · 국가/지역 통계
+- 클라이언트(`services/visits.js`): 모든 방문자(비로그인·게스트·회원)가 `visits/{yyyymmdd}/{vid}` 에 익명 기록. 무작위 vid(sessionStorage), 국가·지역(`fetchGeo`: ipwho.is → 실패 시 국가만), 화면 키, 기기, 언어, 구분(n/g/m). 60초 하트비트 + 화면 이동 시 갱신. IP 원문·uid 저장 없음. DNT=1·localhost·`#/admin` 에서는 기록 안 함.
+- 규칙(`database.rules.json`): `visits` 읽기=관리자만, 쓰기=로그인 없이 가능(생성·갱신만, `f` 불변, 필드 엄격 검증, `$other` 금지), 삭제=관리자. **수동 배포 필요**: `firebase deploy --only database`.
+- admin-core: `listVisitors`(admin; 실시간=3분, 국가/지역/일별/구분/기기/페이지 집계, 일 3,000건 상한), `purgeVisits`(super, 서버 전용 — PC 명령 안내). 두 코어 사본 동기화.
+- 관리자 UI: `방문자` 섹션(15초 자동 갱신 실시간 표, 7/30/90일 통계, 국가·지역 표, CSV). 데모 API 포함.
+- 개인정보 처리방침(ko/en/id)에 방문 기록 항목·90일 보관 추가.
+- 한계: 실제 Firebase 쓰기·규칙 동작, ipwho.is 지역 값은 샌드박스에서 검증 불가(데모·단위 테스트만). 무로그인 쓰기라 남용 위험 → RTDB App Check 강제 권장. 90일 초과분 삭제는 PC(`admin-server`)에서 `purgeVisits`.
+
 ## 0-57. v6.12.5 — 링크 미리보기(Open Graph)
 - 증상: 카톡·메시지로 링크를 보내면 제목만 나오고 이미지·설명이 없음(설명은 카카오 기본 문구 "여기를 눌러 링크를 확인하세요."). 원인: `index.html` 에 `og:*` 태그가 하나도 없었음.
 - 조치: `og:title/description/url/image(+크기·alt)`·`twitter:card` 추가, 이미지는 `assets/img/og-ppippi.jpg`(1200×630, ppippi-street 를 잘라 만듦, 약 111KB), 주소는 모두 절대 https. `/#/welcome` 의 해시(#)는 크롤러가 무시하므로 `/ppippi/` 의 태그가 쓰인다.

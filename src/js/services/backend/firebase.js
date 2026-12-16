@@ -3,6 +3,8 @@
 
 import { emailHash } from '../../utils/emailhash.js';
 import { fetchNet, ipGroupHash } from '../../utils/netinfo.js';
+import { startVisitLog } from '../visits.js';
+import { getLang } from '../../i18n/index.js';
 import { firebaseConfig, appCheckSiteKey } from '../../config/firebase-config.js';
 import { GEO, LIMITS, PUSH } from '../../config/constants.js';
 import { coverPrefixes, queryWithSplit } from '../../utils/geohash.js';
@@ -38,6 +40,7 @@ export async function createFirebaseBackend() {
   const auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence, A.browserSessionPersistence] });
   const db = D.getDatabase(app);
   D.onValue(D.ref(db, '.info/connected'), () => {}); // 소켓 선연결: 인증 확인과 병렬로 WebSocket 핸드셰이크를 끝내 둔다
+  startVisitLog({ D, db, auth, lang: getLang }); // v6.12.6: 익명 방문 기록(비로그인 포함, 실패해도 무시)
   // 이전 로그인 uid 가 있으면 인증 확인과 병렬로 내 프로필/계정을 미리 읽는다(요청은 SDK 가 인증 토큰이 준비된 뒤 전송 → 사람 계정이 다르면 거절되어 무시)
   const lastUid = String(load('lastUid', '') || '');
   const pre = lastUid ? { uid: lastUid, at: Date.now(), profile: D.get(D.ref(db, `users/${lastUid}`)).catch(() => null), account: D.get(D.ref(db, `accounts/${lastUid}`)).catch(() => null) } : null;
