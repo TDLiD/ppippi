@@ -322,6 +322,12 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-57. v6.12.5 — 링크 미리보기(Open Graph)
+- 증상: 카톡·메시지로 링크를 보내면 제목만 나오고 이미지·설명이 없음(설명은 카카오 기본 문구 "여기를 눌러 링크를 확인하세요."). 원인: `index.html` 에 `og:*` 태그가 하나도 없었음.
+- 조치: `og:title/description/url/image(+크기·alt)`·`twitter:card` 추가, 이미지는 `assets/img/og-ppippi.jpg`(1200×630, ppippi-street 를 잘라 만듦, 약 111KB), 주소는 모두 절대 https. `/#/welcome` 의 해시(#)는 크롤러가 무시하므로 `/ppippi/` 의 태그가 쓰인다.
+- 반영 후: 카카오톡은 미리보기를 캐시하므로 카카오 '공유 디버거'(developers.kakao.com/tool/debugger/sharing)에서 주소를 한 번 '초기화' 하거나, 링크 끝에 `?v=2` 를 붙여 보낸다. WhatsApp·iMessage 도 캐시 때문에 새 링크가 먼저 보일 수 있음.
+- 실제 카카오톡·메신저에서의 표시는 샌드박스에서 시험하지 못함(태그·이미지 형식만 단위 테스트).
+
 ## 0-56. v6.12.4 — 서버 필요 작업 → PC PowerShell 명령 안내 창
 - 브라우저 모드 관리자에서 서버(Admin SDK) 전용 작업(`createMember/deleteMember/accountAction/manageAdmin/sendNotification`)을 누르면, 옛 오류 문구 대신 **복사 가능한 명령 창**(`ui/admin/pc-dialog.js`, 순수 함수 `pc-spec.js`)을 연다. `browser-api.js call()` 이 SERVER_REQUIRED 를 잡아 창을 열고, `serverBtn(..., pc)` 는 pc 정보가 있으면 브라우저 모드에서도 활성(없으면 기존대로 비활성).
 - 회원 삭제 → `erase-member`(UID 채움), 계정 목록의 '게스트 정리(PC 명령)' → `purge-guests`, 그 밖(계정 정지·관리자 지정·알림·회원 생성) → 내 PC 관리자 서버(`npm run admin-server`, **functions 폴더**에서 실행) 안내.
