@@ -50,3 +50,17 @@ test('v6.13.1: 매니페스트에 마스커블 아이콘과 id (APK/설치용)',
   const mk = m.icons.filter((i) => i.purpose === 'maskable'); assert.equal(mk.length, 2);
   for (const i of mk) assert.ok(fs.existsSync(new URL(`../../${i.src}`, import.meta.url)), i.src);
 });
+
+test('v6.13.2: 규칙 — 공감(reacts)은 멤버만, 본인 uid 아래에만, 1인당 최대 3개', () => {
+  const r = rules.reacts.$chatId;
+  assert.match(r['.read'], /members'\)\.child\(auth\.uid\)\.val\(\) === true/);
+  const u = r.$mid.$uid;
+  assert.match(u['.write'], /auth\.uid === \$uid/); assert.match(u['.write'], /messages'\)\.child\(\$chatId\)\.child\(\$mid\)\.exists\(\)/);
+  assert.ok(!JSON.stringify(rules.reacts).includes('numChildren')); // RTDB 규칙에는 numChildren 이 없다 — 칸(0~2)으로 3개 제한
+  assert.match(u.$slot['.validate'], /\[0-2\]/); assert.match(u.$slot['.validate'], /length <= 12/);
+  assert.deepEqual(Object.keys(u).filter((k) => k.startsWith('$')), ['$slot']);
+});
+test('v6.13.2: i18n — 프로필 팝업·공감 키가 5개 언어에 있다', () => {
+  const keys = ['pp.title', 'pp.bio', 'pp.joined', 'pp.fail', 'react.add', 'react.count', 'react.max', 'react.who'];
+  for (const lg of ['ko', 'en', 'id', 'ja', 'zh']) { const s = read(`src/js/i18n/${lg}.js`); for (const k of keys) assert.ok(s.includes(`"${k}":`), `${lg} ${k}`); }
+});

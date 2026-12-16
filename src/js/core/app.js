@@ -89,6 +89,7 @@ function phoneErrKey(e) {
   return 'phone.err.generic';
 }
 
+const profileCache = new Map(); // v6.13.2
 export async function startApp() {
   const prefs = load('prefs', {});
   store.set({
@@ -787,6 +788,18 @@ export async function startApp() {
     },
     /** v6.13.0: 읽음 처리(대화방을 보고 있을 때만). 읽음 표시 끄기를 쓰면 상대에게는 알리지 않고 내 안 읽음만 지운다 */
     markRead(chatId) { const s = store.get(); if (!s.user || s.user.anonymous) return; const quiet = Boolean(load('prefs', {}).noReadRcpt); return backend.markRead?.(chatId, s.user.uid, { quiet })?.catch?.(() => {}); },
+    /** v6.13.2: 상대 프로필(팝업용, 60초 캐시) */
+    async getProfile(uid) {
+      const hit = profileCache.get(uid); if (hit && Date.now() - hit.t < 60000) return hit.p;
+      const p = await backend.getProfile?.(uid).catch(() => null); if (p) profileCache.set(uid, { p, t: Date.now() }); return p || null;
+    },
+    subscribeReactions: (chatId, cb) => backend.onReactions?.(chatId, cb) || (() => {}),
+    /** v6.13.2: 공감 남기기/취소. 한 사람이 한 메시지에 최대 3개(화면 확인 + 서버 규칙) */
+    async setReaction(chatId, mid, emoji, on) {
+      if (actions.guestGate('chat')) return false;
+      const s = store.get(); const res = activeRes(s.trust?.res); if (on && !canMessage(res)) { toast(restrictionText(res, t), 'error'); return false; }
+      return Boolean(await safe(() => backend.setReaction(chatId, s.user.uid, mid, emoji, on).then(() => true), t('err.send')));
+    },
     subscribeReads: (chatId, cb) => backend.onReads?.(chatId, cb) || (() => {}),
     /** v6.13.0: 내 메시지 삭제(표시만 가림) */
     async deleteMessage(chatId, m) {

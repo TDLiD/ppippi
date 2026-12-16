@@ -1543,6 +1543,19 @@
           ".validate": "newData.isNumber() && newData.val() <= now + 60000"
         }
       }
+    },
+    "reacts": {
+      "$chatId": {
+        ".read": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true",
+        "$mid": {
+          "$uid": {
+            ".write": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true && auth.uid === $uid && root.child('messages').child($chatId).child($mid).exists() && (root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' || root.child('moderation').child(auth.uid).child('exp').val() <= now) && (root.child('moderation').child(auth.uid).child('state').val() !== 'banned' || root.child('moderation').child(auth.uid).child('exp').val() <= now)",
+            "$slot": {
+              ".validate": "$slot.matches(/^[0-2]$/) && newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
+            }
+          }
+        }
+      }
     }
   }
 }

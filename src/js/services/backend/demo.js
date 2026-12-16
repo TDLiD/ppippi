@@ -56,6 +56,7 @@ export function createDemoBackend({ count = 24 } = {}) {
   const blockCbs = new Set();
   const msgCbs = new Map(); // chatId → Set<cb>
   const readsMap = new Map(); const readCbs = new Map(); // v6.13.0
+  const reactMap = new Map(); const reactCbs = new Map(); // v6.13.2
 
   let user = null;
   let demoPhone = '';
@@ -418,6 +419,22 @@ export function createDemoBackend({ count = 24 } = {}) {
       set.add(cb);
       msgCbs.set(chatId, set);
       (messages.get(chatId) ?? []).forEach(cb);
+      return () => set.delete(cb);
+    },
+    // ───── v6.13.2: 프로필 팝업 · 공감 ─────
+    async getProfile(uid) {
+      const f = [...(fakes ?? []), ...(ccFakes ?? [])].find((x) => x.uid === uid);
+      if (f) return { uid, n: f.n, e: f.e, b: f.b || '', i: f.i || '', l: f.l || '', w: f.w || '', q: f.q || '', m: f.m || '', r: f.r || '', s: f.s || '', sx: 0, cc: f.cc || '', gd: f.gd || '', pv: f.pv === true, c: Date.now() - 3 * 86400000 };
+      return null;
+    },
+    async setReaction(chatId, uid, mid, emoji, on) {
+      const all = reactMap.get(chatId) ?? {}; const byE = (all[mid] ??= {}); const us = (byE[emoji] ??= []);
+      const i = us.indexOf(uid); if (on && i < 0) us.push(uid); if (!on && i >= 0) us.splice(i, 1); if (!us.length) delete byE[emoji];
+      reactMap.set(chatId, all); reactCbs.get(chatId)?.forEach((f) => f(JSON.parse(JSON.stringify(all))));
+    },
+    onReactions(chatId, cb) {
+      const set = reactCbs.get(chatId) ?? new Set(); set.add(cb); reactCbs.set(chatId, set);
+      cb(JSON.parse(JSON.stringify(reactMap.get(chatId) ?? {})));
       return () => set.delete(cb);
     },
     // ───── v6.13.0: 읽음·삭제 ─────

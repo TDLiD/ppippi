@@ -665,3 +665,34 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
 .chat.hc .msg.mine .bubble { background: #0b3d91; color: #fff; border: 2px solid #fff; box-shadow: none; }
 .chat.hc .msg.theirs .bubble { background: #fff; color: #111; border: 2px solid #111; box-shadow: none; }
 .chat.hc .msg .time, .chat.hc .msg-who { color: var(--text); opacity: 1; }
+
+/* v6.13.2: 프로필 팝업 · 공감 */
+.bcol { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.msg.mine .bcol { align-items: flex-end; }
+.pp-click { cursor: pointer; }
+.avatar.pp-click:hover, .avatar.pp-click:focus-visible, .msg-who.pp-click:hover { outline: 2px solid var(--brand); outline-offset: 2px; }
+.reacts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.reacts[hidden] { display: none; }
+.rchip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 999px; padding: 2px 9px; font-size: 14px; cursor: pointer; line-height: 1.5; }
+.rchip.mine { background: color-mix(in srgb, var(--brand) 18%, var(--surface)); border-color: var(--brand); }
+.rchip .rn { font-size: 12px; font-weight: 700; }
+.rwho { border: 0; background: color-mix(in srgb, var(--muted) 30%, transparent); border-radius: 50%; width: 26px; height: 26px; font-size: 13px; cursor: pointer; }
+.react-add { align-self: center; position: relative; width: 28px; height: 28px; border-radius: 50%; border: 0; background: color-mix(in srgb, var(--muted) 28%, transparent); color: var(--text); cursor: pointer; padding: 0; opacity: .75; }
+.react-add:hover, .react-add:focus-visible { opacity: 1; }
+.react-add .ra-ico { font-size: 16px; line-height: 1; }
+.react-add .ra-plus { position: absolute; right: -2px; bottom: -3px; font-size: 12px; font-weight: 900; background: var(--surface); border-radius: 50%; width: 13px; height: 13px; line-height: 13px; }
+.react-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; }
+.react-grid[hidden], .pp-h[hidden] { display: none; }
+.react-em { font-size: 26px; line-height: 1; padding: 8px 0; border: 2px solid transparent; border-radius: 12px; background: none; cursor: pointer; }
+.react-em:hover { background: color-mix(in srgb, var(--muted) 18%, transparent); }
+.react-em[aria-pressed="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 14%, transparent); }
+.react-pick .sheet-body { max-height: 80vh; overflow-y: auto; }
+.pp-dialog .sheet-body { max-height: 86vh; overflow-y: auto; }
+.pp-head { display: flex; gap: 14px; align-items: center; margin-bottom: 8px; }
+.pp-head .pp-av { width: 72px; height: 72px; font-size: 40px; flex: none; }
+.pp-name-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pp-name { font-size: 1.25rem; }
+.pp-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pp-sec { margin-top: 12px; }
+.pp-h { margin: 0 0 4px; font-size: .8rem; color: var(--muted); font-weight: 800; }
+.pp-bio { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

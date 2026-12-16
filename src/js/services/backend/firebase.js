@@ -756,6 +756,28 @@ export async function createFirebaseBackend() {
       }));
       return out;
     },
+    /** v6.13.2: 상대 프로필 팝업용 — users/{uid} 중 앱 안에서 이미 공개되는 항목만 추려서 반환 */
+    async getProfile(uid) {
+      if (!/^[A-Za-z0-9_-]{6,40}$/.test(String(uid))) return null;
+      const snap = await D.get(ref(`users/${uid}`)); if (!snap.exists()) return null;
+      const v = snap.val(); const str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
+      return { uid, n: str(v.n, 20), e: str(v.e, 40), b: str(v.b, 80), i: str(v.i, 80), l: str(v.l, 20), w: str(v.w, 20), q: str(v.q, 60), m: str(v.m, 40), r: str(v.r, 40), s: str(v.s, 12), sx: Number(v.sx) || 0, cc: /^[A-Z]{2}$/.test(v.cc) ? v.cc : '', gd: v.gd === 'm' || v.gd === 'f' ? v.gd : '', pv: v.pv === true, c: Number(v.c) || 0 };
+    },
+    /** v6.13.2: 메시지 공감. 규칙에 개수 세기가 없어 칸(0·1·2)으로 최대 3개를 강제한다: reacts/{chatId}/{mid}/{uid}/{칸}=이모지 */
+    async setReaction(chatId, uid, mid, emoji, on) {
+      const base = `reacts/${chatId}/${mid}/${uid}`;
+      const cur = (await D.get(ref(base))).val() || {};
+      const slot = Object.keys(cur).find((k) => cur[k] === emoji);
+      if (on) { if (slot !== undefined) return; const free = ['0', '1', '2'].find((k) => cur[k] === undefined); if (free === undefined) throw Object.assign(new Error('MAX_REACTIONS'), { code: 'MAX_REACTIONS' }); await D.set(ref(`${base}/${free}`), emoji); }
+      else if (slot !== undefined) await D.remove(ref(`${base}/${slot}`));
+    },
+    onReactions(chatId, cb) {
+      return D.onValue(ref(`reacts/${chatId}`), (snap) => {
+        const out = {};
+        snap.forEach((m) => { const byE = {}; m.forEach((u) => { u.forEach((sl) => { const e = sl.val(); if (typeof e === 'string' && e.length <= 12) { const arr = (byE[e] ??= []); if (!arr.includes(u.key)) arr.push(u.key); } }); }); if (Object.keys(byE).length) out[m.key] = byE; });
+        cb(out);
+      }, () => cb({}));
+    },
     async leaveGroup(uid, chatId) {
       await D.update(root, { [`chats/${chatId}/members/${uid}`]: null, [`userChats/${uid}/${chatId}`]: null });
     },

@@ -23,6 +23,7 @@ import { emoPanel, parseSticker, stickerEl, stickerToken, caption as stickerCapt
 import { suggest } from '../../services/quicksuggest.js';
 import { mountWeatherFx, wxAllowed, setWxPref } from '../weather-fx.js';
 import { fetchWeather } from '../../services/placeinfo.js';
+import { openProfilePopup } from '../components/profile-popup.js';
 import { parsePager, encodePager, pagerAlert } from '../../services/pager.js';
 import { pagerBubble, openPagerSheet } from '../components/pager-sheet.js';
 import { translateNative, webTranslateUrl, nativeSupported } from '../../services/translate.js';
@@ -226,7 +227,7 @@ export function mount(root, { id }) {
     try {
       const ids = await actions.getMembers(id); const got = await actions.memberCards(ids);
       Object.assign(cards, got); membersAt = Date.now();
-      stack.replaceChildren(...ids.slice(0, 12).map((u) => { const el = memberAv(u, 'avatar xs stack-av'); el.setAttribute('role', 'listitem'); el.title = u === meUid ? t('grp.me') : (cards[u]?.n || ''); return el; }), ...(ids.length > 12 ? [h('span', { class: 'stack-more', text: `+${ids.length - 12}` })] : []));
+      stack.replaceChildren(...ids.slice(0, 12).map((u) => { const el = memberAv(u, 'avatar xs stack-av'); el.setAttribute('role', 'listitem'); el.title = u === meUid ? t('grp.me') : (cards[u]?.n || ''); if (u !== meUid) wireProfile(el, u); return el; }), ...(ids.length > 12 ? [h('span', { class: 'stack-more', text: `+${ids.length - 12}` })] : []));
       stack.hidden = !ids.length; fillAvs();
     } catch { /* 참여자 표시는 부가 기능 */ } finally { loadingMembers = false; }
   }
@@ -264,7 +265,7 @@ export function mount(root, { id }) {
   let menuAt = 0;
   function openMsgMenu(m) {
     if (m.d || Date.now() - menuAt < 800) return; menuAt = Date.now();
-    const c = chatOf(); const mine = m.u === meUid; const acts = [{ label: `↩ ${t('msg.reply')}`, run: () => setReply({ id: m.id, q: replyQuote(m) }) }];
+    const c = chatOf(); const mine = m.u === meUid; const acts = [{ label: `↩ ${t('msg.reply')}`, run: () => setReply({ id: m.id, q: replyQuote(m) }) }, { label: `☺ ${t('react.add')}`, run: () => openReactPicker(m.id) }];
     if (!m.k && parseSticker(m.x) < 0 && !parsePager(m.x)) acts.push({ label: `📋 ${t('msg.copy')}`, run: () => copyText(m.x) });
     if (mine) acts.push({ label: `🗑 ${t('msg.delete')}`, danger: true, run: async () => { if (await confirmSheet({ title: t('msg.delTitle'), message: t('msg.delMsg'), confirmLabel: t('msg.delete'), danger: true })) actions.deleteMessage(id, m); } });
     else acts.push({ label: `🚩 ${t('common.report')}`, run: () => openReportSheet(c?.g ? m.u : c?.w, 'chat', { withContext: !c?.g }) });
@@ -281,13 +282,18 @@ export function mount(root, { id }) {
     const mine = m.u === meUid; const cg = chatOf();
     const bub = m.d ? h('div', { class: 'bubble deleted', text: `🚫 ${t('msg.deletedText')}` }) : (m.k === 'meet' ? meetCard(m) : m.k === 'img' ? imgBubble(m) : rxBubble(m));
     if (m.rq && !m.d && bub.classList?.contains('bubble')) bub.prepend(h('button', { type: 'button', class: 'quote', dataset: { act: 'quote' }, onclick: () => jumpTo(m.rp), text: m.rq }));
-    const body = cg?.g && !mine && m.un ? h('div', { class: 'bwrap' }, h('span', { class: 'msg-who', text: m.un }), bub) : bub;
+    const who = cg?.g && !mine && m.un ? h('span', { class: 'msg-who', text: m.un }) : null;
+    const body = who ? h('div', { class: 'bwrap' }, who, bub) : bub;
+    if (!mine) { if (theirAv) wireProfile(theirAv, m.u); if (who) wireProfile(who, m.u); }
+    const rbox = h('div', { class: 'reacts', hidden: true });
+    const col = h('div', { class: 'bcol' }, body, m.d ? null : rbox);
+    const addBtn = !mine && !m.d ? h('button', { type: 'button', class: 'react-add', 'aria-label': t('react.add'), title: t('react.add'), dataset: { act: 'react-add' }, onclick: () => openReactPicker(m.id) }, h('span', { class: 'ra-ico', text: '☺' }), h('span', { class: 'ra-plus', text: '+' })) : null;
     const el = h('div', { class: `msg ${mine ? 'mine' : 'theirs'}${m.k === 'meet' ? ' meet' : ''}${theirAv ? ' has-av' : ''}${m.d ? ' is-del' : ''}`, dataset: { mid: m.id, t: String(m.t), u: m.u } },
-      theirAv, body, h('span', { class: 'time', text: formatClock(m.t) }),
+      theirAv, col, addBtn, h('span', { class: 'time', text: formatClock(m.t) }),
       mine && !m.d ? h('button', { type: 'button', class: 'rcpt', hidden: true, onclick: showReaders }) : null,
       m.d ? null : h('button', { type: 'button', class: 'msg-more', 'aria-label': t('msg.menu'), title: t('msg.menu'), dataset: { act: 'msg-more' }, text: '⋮', onclick: () => openMsgMenu(m) }));
     if (!m.d) attachLongPress(el, m);
-    el._m = m;
+    el._m = m; paintReactsOne(el);
     return el;
   }
   function applyDeleted(m) {
@@ -335,6 +341,59 @@ export function mount(root, { id }) {
     { label: `◐ ${prefsNow().chatHc ? t('chat.hc.off') : t('chat.hc.on')}`, run: () => { setPref('chatHc', !prefsNow().chatHc); applyView(); } },
     { label: `👁 ${prefsNow().noReadRcpt ? t('rcpt.sendOn') : t('rcpt.sendOff')}`, run: () => { const off = !prefsNow().noReadRcpt; setPref('noReadRcpt', off); toast(t(off ? 'rcpt.offDone' : 'rcpt.onDone'), 'ok'); } },
   ];
+
+  // ── v6.13.2: 프로필 팝업 · 공감(이모티콘 반응, 1인당 메시지당 최대 3개) ──
+  function wireProfile(el, uid) {
+    if (el._pp) return; el._pp = true; el.classList.add('pp-click'); el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', t('pp.title'));
+    const open = () => { const c0 = chatOf(); openProfilePopup(uid, cards[uid] || (c0 && !c0.g ? { n: c0.n, e: c0.e } : {})); };
+    el.addEventListener('click', (e) => { e.stopPropagation(); open(); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  }
+  const REACTS = ['❤️', '👍', '✅', '😄', '😮', '😢', '😍', '😆', '🥹', '🥰', '😘', '😎', '🙏', '👏', '👌', '🔥', '🎉', '💪', '😂', '🤣', '😭', '😡', '🤔', '😴', '🥳', '💯', '🙌', '🤝', '🍚', '☕', '🌧️', '☀️', '🌸', '🎶', '💖', '😅', '😉', '🤗', '😱', '🤩', '👀', '👋', '😇', '🥲'];
+  const REACT_MAX = 3;
+  let reactions = {}; // mid → { 이모지: [uid…] }
+  const myReacts = (mid) => Object.entries(reactions[mid] || {}).filter(([, us]) => us.includes(meUid)).map(([e]) => e);
+  function paintReactsOne(el) {
+    const box = el.querySelector(':scope .reacts'); if (!box) return;
+    const ents = Object.entries(reactions[el.dataset.mid] || {}).filter(([, us]) => us.length);
+    box.hidden = !ents.length;
+    box.replaceChildren(...ents.map(([em, us]) => h('button', { type: 'button', class: `rchip${us.includes(meUid) ? ' mine' : ''}`, dataset: { em }, 'aria-pressed': String(us.includes(meUid)), 'aria-label': `${em} ${us.length}`, onclick: () => toggleReact(el.dataset.mid, em) }, h('span', { text: em }), h('span', { class: 'rn', text: String(us.length) }))),
+      ...(ents.length ? [h('button', { type: 'button', class: 'rwho', 'aria-label': t('react.who'), title: t('react.who'), onclick: () => showReactors(el.dataset.mid), text: '👤' })] : []));
+  }
+  const paintReactsAll = () => { for (const el of list.querySelectorAll('.msg[data-mid]')) paintReactsOne(el); };
+  async function toggleReact(mid, em) {
+    const mine = (reactions[mid]?.[em] || []).includes(meUid);
+    if (!mine && myReacts(mid).length >= REACT_MAX) { toast(t('react.max', { n: REACT_MAX }), 'error'); return false; }
+    const before = JSON.parse(JSON.stringify(reactions)); // 낙관적 반영, 실패하면 되돌림
+    const byE = (reactions[mid] ??= {}); const us = (byE[em] ??= []);
+    if (mine) us.splice(us.indexOf(meUid), 1); else us.push(meUid);
+    if (!us.length) delete byE[em]; if (!Object.keys(byE).length) delete reactions[mid];
+    paintReactsAll();
+    const ok = await actions.setReaction(id, mid, em, !mine);
+    if (!ok) { reactions = before; paintReactsAll(); } else if (!mine) { const p0 = load('prefs', {}); save('prefs', { ...p0, recentReacts: [em, ...(p0.recentReacts || []).filter((x) => x !== em)].slice(0, 9) }); }
+    return ok;
+  }
+  function openReactPicker(mid) {
+    const mineNow = () => new Set(myReacts(mid));
+    const info = h('p', { class: 'muted small react-info' });
+    const grid = h('div', { class: 'react-grid', role: 'group' });
+    const recent = h('div', { class: 'react-grid react-recent', role: 'group' });
+    const dlg = h('dialog', { class: 'sheet react-pick', 'aria-label': t('react.add') },
+      h('div', { class: 'sheet-body' }, h('h3', { class: 'sheet-title', text: t('react.title') }), info,
+        h('h4', { class: 'pp-h', text: t('react.recent') }), recent, h('h4', { class: 'pp-h', text: t('react.basic') }), grid,
+        h('div', { class: 'sheet-actions' }, h('button', { class: 'btn btn-plain btn-block', type: 'button', text: t('common.close'), onclick: () => dlg.close() }))));
+    const btn = (em) => { const b = h('button', { type: 'button', class: 'react-em', dataset: { em }, text: em, 'aria-label': em }); b.addEventListener('click', async () => { await toggleReact(mid, em); dlg.close(); }); return b; };
+    const paint = () => { const set = mineNow(); info.textContent = t('react.count', { n: set.size, max: REACT_MAX }); for (const b of dlg.querySelectorAll('.react-em')) b.setAttribute('aria-pressed', String(set.has(b.dataset.em))); };
+    recent.replaceChildren(...(load('prefs', {}).recentReacts || []).filter((e) => REACTS.includes(e)).map(btn)); recent.previousElementSibling.hidden = recent.hidden = !recent.childElementCount;
+    grid.replaceChildren(...REACTS.map(btn)); paint();
+    dlg.addEventListener('close', () => dlg.remove()); dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    document.body.append(dlg); dlg.showModal();
+  }
+  async function showReactors(mid) {
+    const byE = reactions[mid] || {}; await loadMembers(true);
+    const line = (u) => (u === meUid ? t('grp.me') : (cards[u]?.n || (chatOf() && !chatOf().g ? chatOf().n : '…')));
+    openSheet({ title: t('react.who'), message: Object.entries(byE).map(([em, us]) => `${em}  ${us.map(line).join(', ')}`).join('\n'), actions: [] });
+  }
 
   // ── 메시지 수신: 한 프레임에 모아서 DOM 에 추가 ──
   const seen = new Set();
@@ -565,9 +624,10 @@ export function mount(root, { id }) {
   input.addEventListener('focus', () => setTimeout(toBottom, 300));
   applyView();
   const unReads = actions.subscribeReads(id, (o) => { reads = o || {}; paintRcpts(); });
+  const unReacts = actions.subscribeReactions(id, (o) => { reactions = o || {}; paintReactsAll(); });
   markSoon();
 
   return {
-    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubRes(); unsubMsgs?.(); unWx(); document.removeEventListener('paste', onPasteImg); document.removeEventListener('visibilitychange', onVis); clearTimeout(markTm); if (typeof unReads === 'function') unReads(); queue = []; seen.clear(); },
+    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubRes(); unsubMsgs?.(); unWx(); document.removeEventListener('paste', onPasteImg); document.removeEventListener('visibilitychange', onVis); clearTimeout(markTm); if (typeof unReads === 'function') unReads(); if (typeof unReacts === 'function') unReacts(); queue = []; seen.clear(); },
   };
 }
