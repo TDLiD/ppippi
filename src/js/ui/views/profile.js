@@ -147,7 +147,7 @@ export function mount(root) {
   let achievementsPanel = buildAchievementsPanel(s);
   const rankPanel = h('div', { class: 'panel att-prof-panel', id: 'att-prof' });
   const paintRank = () => {
-    const c = store.get(); const a = summarize(c.attend.days);
+    const c = store.get(); const a = summarize(c.attend.days, undefined, c.attend.adj);
     rankPanel.replaceChildren(h('h2', { text: `👑 ${t('att.profile')}` }),
       h('div', { class: 'att-prof' }, crownEl(a.rank.lv, { size: 48 }), h('div', null, h('b', { text: t(`att.rank.${a.rank.id}`) }), h('p', { class: 'muted small', text: `${t('att.total', { n: a.total })} · ${a.next ? t('att.next', { r: t(`att.rank.${a.next.id}`), n: a.toNext }) : t('att.max')}` })), h('a', { class: 'btn ghost', href: '#/dashboard', text: t('att.go') })));
     const fresh = buildAchievementsPanel(c); achievementsPanel.replaceWith(fresh); achievementsPanel = fresh;
@@ -283,7 +283,7 @@ function buildAccountRows(s) {
 
 /** v6.10.0 🏆 친구 업적 — 이미 가진 상태로만 계산(서버 변경 없음) */
 function buildAchievementsPanel(s) {
-  const list = buildAchievements(achievementCtx({ friends: s.friends, chats: s.chats, profile: s.profile, user: s.user, goals: parseM(s.profile?.m).goals.length, pager: load('ach.pager', false), att: summarize(s.attend.days) }));
+  const list = buildAchievements(achievementCtx({ friends: s.friends, chats: s.chats, profile: s.profile, user: s.user, goals: parseM(s.profile?.m).goals.length, pager: load('ach.pager', false), att: summarize(s.attend.days, undefined, s.attend.adj) }));
   const n = list.filter((x) => x.done).length;
   return h('div', { class: 'panel', id: 'ach-panel' },
     h('h2', { text: `🏆 ${t('ach.title')}` }),

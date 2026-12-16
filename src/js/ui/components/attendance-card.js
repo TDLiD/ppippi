@@ -15,7 +15,7 @@ export function createAttendCard() {
   }
   function paint(s) {
     const guest = !s.user || s.user.anonymous;
-    const a = summarize(s.attend.days, dayKey());
+    const a = summarize(s.attend.days, dayKey(), s.attend.adj);
     const rk = a.rank;
     const btn = h('button', { class: 'btn att-btn', type: 'button', id: 'att-btn', text: a.today ? t('att.doneBtn') : t('att.btn') });
     if (guest) { btn.disabled = true; btn.textContent = t('att.guest'); } else if (a.today) btn.disabled = true; else btn.addEventListener('click', () => press(btn));
@@ -26,12 +26,13 @@ export function createAttendCard() {
       ...[0, 1, 2, 3, 4, 5, 6].map((i) => h('small', { class: 'att-cal-h', text: t(`att.dow${i}`) })),
       ...Array.from({ length: a.monthFirstDow }, () => h('span', { class: 'att-cal-e', 'aria-hidden': 'true' })),
       ...a.month.map((d) => h('span', { class: 'att-cal-d', 'data-done': d.done ? '1' : '0', 'data-today': d.today ? '1' : '0', 'data-future': d.future ? '1' : '0', text: String(d.day) })));
-    const ladder = h('ol', { class: 'att-ladder' }, ...RANKS.map((r) => h('li', { 'data-cur': r.id === rk.id ? '1' : '0', 'data-got': a.total >= r.min ? '1' : '0' }, crownEl(r.lv, { size: 30 }), h('b', { text: t(`att.rank.${r.id}`) }), h('small', { text: t('att.ladderRow', { n: r.min }) }))));
+    const ladder = h('ol', { class: 'att-ladder' }, ...RANKS.map((r) => h('li', { 'data-cur': r.id === rk.id ? '1' : '0', 'data-got': a.total >= r.min ? '1' : '0' }, crownEl(r.lv, { size: 42 }), h('b', { text: t(`att.rank.${r.id}`) }), h('small', { text: t('att.ladderRow', { n: r.min }) }))));
     el.replaceChildren(...[
       h('div', { class: 'att-head' },
-        h('div', { class: `att-crown lv${rk.lv}` }, crownEl(rk.lv, { size: 54 })),
+        h('div', { class: `att-crown lv${rk.lv}` }, crownEl(rk.lv, { size: 56 })),
         h('div', { class: 'att-who' }, h('h2', { text: `📅 ${t('att.title')}` }), h('p', { class: 'att-rank' }, h('b', { text: t(`att.rank.${rk.id}`) }), h('span', { text: ` · ${t('att.total', { n: a.total })}` }))),
         h('div', { class: 'att-pts', title: t('att.rule') }, h('b', { text: t('att.points', { n: a.points }) }))),
+      a.adjusted ? h('p', { class: 'att-adj', text: `ⓘ ${t('att.adjNote')}` }) : null,
       s.attend.err ? h('p', { class: 'muted small att-err', role: 'alert', text: t('att.err') }) : null,
       weekRow,
       h('ul', { class: 'att-stats' }, stat(t('att.streak', { n: a.streak }), a.streak ? '🔥' : '–'), stat(t('att.weekCnt', { n: a.weekDone }), a.weekFull ? '🏅' : '·'), stat(t('att.monthCnt', { n: a.monthDone, m: a.month.length }), a.monthFull ? '🏆' : '·')),

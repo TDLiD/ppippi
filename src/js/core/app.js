@@ -1,7 +1,7 @@
 // 앱 오케스트레이터: 인증 상태 → 프로필 → 위치 → 근처 엔진/프레즌스 시작을 조율하고
 // 뷰가 쓰는 actions 를 채운다. (뷰는 backend/서비스를 직접 import 하지 않는다)
 import { parseLangs } from '../services/langpair.js';
-import { dayKey, isDayKey, summarize } from '../services/attendance.js';
+import { dayKey, isDayKey, summarize, normAdj } from '../services/attendance.js';
 import { parseR, cleanR } from '../services/era.js';
 
 import { parseM, cleanM } from '../services/plan.js';
@@ -567,20 +567,20 @@ export async function startApp() {
     // ───── v6.11.0 출석 체크인: 오늘 날짜(기기 현지)를 하루 한 번 기록, 횟수·계급·개근은 날짜 목록에서 계산 ─────
     async attendLoad() {
       const s = store.get(); if (!s.user || s.user.anonymous) return null;
-      const days = await backend.attendLoad(s.user.uid);
-      if (days) store.set({ attend: { days: days.filter(isDayKey), loaded: true, err: false } });
+      const [days, adj] = await Promise.all([backend.attendLoad(s.user.uid), backend.attendAdjLoad?.(s.user.uid)]);
+      if (days) store.set({ attend: { days: days.filter(isDayKey), adj: normAdj(adj), loaded: true, err: false } });
       else store.set({ attend: { ...s.attend, loaded: true, err: true } });
       return days;
     },
     /** 'ok' | 'exists' | 'fail' | 'guest'. 성공하면 계급이 오르는지(rankUp)도 알림으로 보여 준다. */
     async attendNow() {
       const s = store.get(); if (!s.user || s.user.anonymous) return 'guest';
-      const key = dayKey(); const before = summarize(s.attend.days, key);
+      const key = dayKey(); const before = summarize(s.attend.days, key, s.attend.adj);
       const r = await backend.attendCheckIn(s.user.uid, key);
       if (r === 'fail') { toast(t('att.fail'), 'error'); return r; }
       const days = s.attend.days.includes(key) ? s.attend.days : [...s.attend.days, key];
-      store.set({ attend: { days, loaded: true, err: false } });
-      const after = summarize(days, key);
+      store.set({ attend: { days, adj: s.attend.adj, loaded: true, err: false } });
+      const after = summarize(days, key, s.attend.adj);
       if (r === 'ok') {
         const up = after.rank.lv > before.rank.lv;
         toast(up ? t('att.rankUp', { r: t(`att.rank.${after.rank.id}`) }) : after.weekFull && !before.weekFull ? t('att.weekFull') : t('att.done', { n: after.total }), 'ok');

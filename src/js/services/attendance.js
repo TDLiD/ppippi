@@ -1,16 +1,23 @@
-// 출석 체크인(v6.11.0): 하루 한 번 눌러 '출석한 날' 을 쌓고, 누적 출석일수로 계급(하인→서민→기사→귀족→왕족)을 올린다.
+// 출석 체크인(v6.11.0): 하루 한 번 눌러 '출석한 날' 을 쌓고, 누적 출석일수로 계급(견습생→사원→주임→대리→과장→차장→부장→이사→마스터)을 올린다.
 // 모든 계산은 순수 함수다 — 저장된 것은 '출석한 날짜 키(YYYY-MM-DD, 기기의 현지 날짜)' 뿐이고, 횟수·연속·개근·포인트·계급은 거기서 매번 계산한다.
 // (그래서 값이 서로 어긋나거나 조작된 '합계' 를 저장하는 일이 없다.)
 export const DAY_MS = 86400000;
 export const PTS = { day: 10, week: 50, month: 300 }; // 출석 1회 · 주 개근 보너스 · 월 개근 보너스
-/** 누적 출석일수 기준 계급. min 일 이상이면 해당 계급. */
+/** 누적 출석일수 기준 계급(v6.11.2: 9단계). min 일 이상이면 해당 계급. 관리자가 올려 준 '최소 계급(adj.lv)' 이 더 높으면 그쪽이 적용된다. */
 export const RANKS = [
-  { id: 'servant', lv: 0, min: 0 },
-  { id: 'commoner', lv: 1, min: 7 },
-  { id: 'knight', lv: 2, min: 30 },
-  { id: 'noble', lv: 3, min: 100 },
-  { id: 'royal', lv: 4, min: 300 },
+  { id: 'apprentice', lv: 0, min: 0 },
+  { id: 'staff', lv: 1, min: 7 },
+  { id: 'senior', lv: 2, min: 30 },
+  { id: 'assistant', lv: 3, min: 60 },
+  { id: 'manager', lv: 4, min: 100 },
+  { id: 'deputy', lv: 5, min: 150 },
+  { id: 'director', lv: 6, min: 200 },
+  { id: 'executive', lv: 7, min: 300 },
+  { id: 'master', lv: 8, min: 500 },
 ];
+export const MAX_LV = RANKS.length - 1;
+/** 관리자 조정값 정규화: pa=포인트 가감(정수), lv=최소 계급(0~8) */
+export const normAdj = (a) => ({ pa: Number.isInteger(a?.pa) ? Math.max(-100000, Math.min(100000, a.pa)) : 0, lv: Number.isInteger(a?.lv) ? Math.max(0, Math.min(MAX_LV, a.lv)) : 0 });
 
 const p2 = (n) => String(n).padStart(2, '0');
 /** 기기의 현지 날짜 → 'YYYY-MM-DD' */
@@ -34,7 +41,8 @@ export function nextRankOf(total) { return RANKS.find((x) => x.min > total) || n
  * days: 출석한 날짜 키 배열/Set, today: 오늘 키.
  * 반환: total·today·streak·best·week(월~일 7칸)·month(이번 달 칸)·weeksFull·monthsFull·points·rank·next·toNext·pct
  */
-export function summarize(days, today = dayKey()) {
+export function summarize(days, today = dayKey(), adjIn = null) {
+  const adj = normAdj(adjIn);
   const set = new Set([...(days || [])].filter(isDayKey));
   const total = set.size;
   const doneToday = set.has(today);
@@ -52,14 +60,17 @@ export function summarize(days, today = dayKey()) {
   let weeksFull = 0; for (const s of weeks) if (weekKeys(s).every((k) => set.has(k))) weeksFull += 1;
   const months = new Set([...set].map((k) => k.slice(0, 7)));
   let monthsFull = 0; for (const ym of months) if (monthKeys(`${ym}-01`).every((k) => set.has(k))) monthsFull += 1;
-  const rank = rankOf(total); const next = nextRankOf(total);
+  const auto = rankOf(total); const rank = adj.lv > auto.lv ? RANKS[adj.lv] : auto; // 관리자 승격은 '최소 계급' — 출석으로 더 오르면 그대로 계속 오른다
+  const next = RANKS[rank.lv + 1] || null;
   const span = next ? next.min - rank.min : 1;
   return {
     total, today: doneToday, streak, best, week, month, monthFirstDow: dowOf(mKeys[0]),
     weekDone: week.filter((d) => d.done).length, weekFull: week.every((d) => d.done),
     monthDone: month.filter((d) => d.done).length, monthFull: month.every((d) => d.done),
     weeksFull, monthsFull,
-    points: total * PTS.day + weeksFull * PTS.week + monthsFull * PTS.month,
-    rank, next, toNext: next ? next.min - total : 0, pct: next ? Math.min(1, (total - rank.min) / span) : 1,
+    base: total * PTS.day + weeksFull * PTS.week + monthsFull * PTS.month,
+    points: Math.max(0, total * PTS.day + weeksFull * PTS.week + monthsFull * PTS.month + adj.pa),
+    adj, adjusted: rank.lv > auto.lv || adj.pa !== 0, autoRank: auto,
+    rank, next, toNext: next ? Math.max(0, next.min - total) : 0, pct: next ? Math.max(0, Math.min(1, (total - rank.min) / span)) : 1,
   };
 }

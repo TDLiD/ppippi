@@ -263,6 +263,7 @@ export function createDemoBackend({ count = 24 } = {}) {
     async checkinSet(uid) { checkins.set(uid, Date.now()); },
     // v6.11.0 출석 체크인(데모: 이 브라우저에만 저장)
     async attendLoad() { return load('demo.attend', []); },
+    async attendAdjLoad() { return load('demo.attendAdj', { pa: 0, lv: 0 }); },
     async attendCheckIn(uid, key) { const a = load('demo.attend', []); if (a.includes(key)) return 'exists'; a.push(key); save('demo.attend', a); return 'ok'; },
     async checkinGet(uid) { return checkins.get(uid) || 0; },
     async alertClear(uid, id) { const i = alertsIn.findIndex((x) => x.id === id); if (i >= 0) alertsIn.splice(i, 1); emitAlerts(); },

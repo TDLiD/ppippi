@@ -1453,6 +1453,15 @@
       ".read": "auth != null",
       ".write": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && auth.token.role === 'super'"
     },
+    "attendAdj": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.admin === true && auth.token.mustChange !== true))",
+        ".write": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')",
+        "pa": {".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -100000 && newData.val() <= 100000"},
+        "lv": {".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 8"},
+        "$other": {".validate": false}
+      }
+    },
     "attend": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || (auth.token.admin === true && auth.token.mustChange !== true))",

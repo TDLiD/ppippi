@@ -173,7 +173,7 @@ function bootMember() {
     const guest = Boolean(s.user.anonymous);
     const role = guest ? t('me.guest') : (s.account?.id ? `${t('me.member')} · ${s.account.id}` : t('me.member'));
     if (!guest && !s.attend.loaded && !meAttReq) { meAttReq = true; actions.attendLoad().finally(() => { meAttReq = false; }); } // 출석 정보가 없으면 한 번 불러와 계급 아이콘을 채운다
-    const att = guest ? null : summarize(s.attend.days);
+    const att = guest ? null : summarize(s.attend.days, undefined, s.attend.adj);
     const sig = [s.profile.e, s.profile.n, role, getLang(), s.user.uid, att ? att.rank.lv : -1, att?.total ?? 0].join('|');
     if (sig === meSig) return; meSig = sig;
     meChip.dataset.kind = guest ? 'guest' : 'member';
@@ -182,7 +182,7 @@ function bootMember() {
     const nm = document.createElement('strong'); nm.className = 'person-name'; nm.textContent = s.profile.n;
     const rl = document.createElement('small'); rl.textContent = role;
     txt.append(nm, rl);
-    const rk = att ? rankIconEl(att.rank.lv, { size: 26, title: `${t('att.rankLabel')}: ${t(`att.rank.${att.rank.id}`)} · ${t('att.total', { n: att.total })}` }) : null;
+    const rk = att ? rankIconEl(att.rank.lv, { size: 32, title: `${t('att.rankLabel')}: ${t(`att.rank.${att.rank.id}`)} · ${t('att.total', { n: att.total })}` }) : null;
     if (rk) { rk.removeAttribute('aria-hidden'); rk.setAttribute('role', 'img'); rk.setAttribute('aria-label', t(`att.rank.${att.rank.id}`)); }
     meChip.replaceChildren(...[avatarEl(s.profile.e, 'avatar sm', s.user.uid), rk, txt].filter(Boolean));
   }

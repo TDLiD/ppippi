@@ -211,6 +211,8 @@ export async function createFirebaseBackend() {
     // ───── v6.11.0 출석 체크인 (attend/{uid}/{YYYY-MM-DD} = 서버 시각, 한 번 쓰면 못 지움) ─────
     /** 출석한 날짜 키 배열. 읽기 실패(규칙 미배포 등)는 null — 빈 목록과 구분한다. */
     async attendLoad(uid) { try { const s = await D.get(ref(`attend/${uid}`)); return s.exists() ? Object.keys(s.val()) : []; } catch { return null; } },
+    /** 관리자 조정값 {pa: 포인트 가감, lv: 최소 계급}. 없으면 {pa:0, lv:0}, 읽기 실패는 null */
+    async attendAdjLoad(uid) { try { const s = await D.get(ref(`attendAdj/${uid}`)); const v = s.exists() ? s.val() : {}; return { pa: Number.isInteger(v?.pa) ? v.pa : 0, lv: Number.isInteger(v?.lv) ? v.lv : 0 }; } catch { return null; } },
     /** 'ok' | 'exists'(이미 출석) | 'fail' */
     async attendCheckIn(uid, key) {
       try { const cur = await D.get(ref(`attend/${uid}/${key}`)); if (cur.exists()) return 'exists'; } catch { /* 읽기 실패면 쓰기를 시도 */ }

@@ -355,20 +355,30 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
   async function attendGet(ctx, { uid }) {
     if (!uid || typeof uid !== 'string') fail('invalid-argument', 'BAD_UID');
     const o = (await val(`attend/${uid}`)) || {};
-    return { uid, days: Object.keys(o).filter((k) => DAY_RE.test(k)).sort() };
+    const adj = (await valSoft(`attendAdj/${uid}`)) || {};
+    return { uid, days: Object.keys(o).filter((k) => DAY_RE.test(k)).sort(), adj: { pa: Number.isInteger(adj.pa) ? adj.pa : 0, lv: Number.isInteger(adj.lv) ? adj.lv : 0 } };
   }
-  async function attendSet(ctx, { uid, add = [], remove = [], reason }) {
+  async function attendSet(ctx, { uid, add = [], remove = [], adj, reason }) {
     if (!uid || typeof uid !== 'string') fail('invalid-argument', 'BAD_UID');
     if (!Array.isArray(add) || !Array.isArray(remove) || add.length + remove.length > 62) fail('invalid-argument', 'BAD_PATCH');
     const a = [...new Set(add.map(String))]; const r = [...new Set(remove.map(String))];
     if (![...a, ...r].every((k) => DAY_RE.test(k)) || a.some((k) => r.includes(k))) fail('invalid-argument', 'BAD_DAY');
-    if (!a.length && !r.length) fail('invalid-argument', 'EMPTY_PATCH');
+    let adjUpd = null; // 점수 가감(pa)·최소 계급(lv) — 보내온 것만 바꾼다. 0/null 이면 해당 값을 지운다
+    if (adj !== undefined) {
+      if (!adj || typeof adj !== 'object') fail('invalid-argument', 'BAD_ADJ');
+      adjUpd = {};
+      if ('pa' in adj) { if (adj.pa !== null && (!Number.isInteger(adj.pa) || Math.abs(adj.pa) > 100000)) fail('invalid-argument', 'BAD_ADJ'); adjUpd.pa = adj.pa ? adj.pa : null; }
+      if ('lv' in adj) { if (adj.lv !== null && (!Number.isInteger(adj.lv) || adj.lv < 0 || adj.lv > 8)) fail('invalid-argument', 'BAD_ADJ'); adjUpd.lv = adj.lv ? adj.lv : null; }
+      if (!Object.keys(adjUpd).length) adjUpd = null;
+    }
+    if (!a.length && !r.length && !adjUpd) fail('invalid-argument', 'EMPTY_PATCH');
     const lim = new Date(now() + 2 * 86400000).toISOString().slice(0, 10); // 기기 시간대 차이를 감안해 모레까지는 허용하지 않는다
     if (a.some((k) => k > lim)) fail('invalid-argument', 'FUTURE_DAY');
     if (!(await db.ref(`users/${uid}`).get()).exists()) fail('not-found', 'NO_SUCH_MEMBER');
     const upd = {}; for (const k of a) upd[`attend/${uid}/${k}`] = now(); for (const k of r) upd[`attend/${uid}/${k}`] = null;
+    let bAdj; if (adjUpd) { bAdj = (await valSoft(`attendAdj/${uid}`)) || {}; for (const [k, v] of Object.entries(adjUpd)) upd[`attendAdj/${uid}/${k}`] = v; }
     await db.ref().update(upd);
-    return { result: { ok: true, added: a.length, removed: r.length }, audit: { a: 'member.attend', tg: uid, rs: reason, b: { remove: r.slice(0, 10) }, af: { add: a.slice(0, 10), n: a.length + r.length } } };
+    return { result: { ok: true, added: a.length, removed: r.length, adj: !!adjUpd }, audit: { a: 'member.attend', tg: uid, rs: reason, b: { remove: r.slice(0, 10), ...(adjUpd ? { adj: bAdj } : {}) }, af: { add: a.slice(0, 10), n: a.length + r.length, ...(adjUpd ? { adj: adjUpd } : {}) } } };
   }
 
   // ─────────── 회원 생성 ───────────

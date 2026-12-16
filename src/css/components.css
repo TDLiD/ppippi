@@ -500,12 +500,13 @@
 
 /* ───────── v6.11.0 출석 체크 카드 · 계급 왕관 ───────── */
 .crown { display: inline-flex; line-height: 0; flex: none; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 45%)); }
-.crown-4 { filter: drop-shadow(0 0 8px rgb(255 205 80 / 70%)) drop-shadow(0 2px 4px rgb(0 0 0 / 45%)); }
+.crown.lv-8, .rank-ico.lv-8 { filter: drop-shadow(0 0 7px rgb(255 205 80 / 75%)) drop-shadow(0 2px 4px rgb(0 0 0 / 45%)); }
+.crown.lv-7, .rank-ico.lv-7 { filter: drop-shadow(0 0 4px rgb(255 205 80 / 45%)) drop-shadow(0 2px 4px rgb(0 0 0 / 45%)); }
 .att-card { display: grid; gap: 12px; position: relative; overflow: hidden; border: 1px solid rgb(214 160 40 / 45%); background: linear-gradient(160deg, color-mix(in srgb, #f2c14e 14%, var(--surface)), var(--surface) 55%); }
 .att-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
 .att-crown { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 20px; background: color-mix(in srgb, var(--text) 6%, transparent); border: 1px solid var(--line); }
-.att-crown.lv4 { border-color: rgb(255 205 80 / 60%); box-shadow: 0 0 22px rgb(255 205 80 / 28%); }
-.att-crown.lv3 { border-color: rgb(242 193 78 / 45%); }
+.att-crown.lv8 { border-color: rgb(255 205 80 / 60%); box-shadow: 0 0 22px rgb(255 205 80 / 28%); }
+.att-crown.lv7, .att-crown.lv6 { border-color: rgb(242 193 78 / 45%); }
 .att-who h2 { margin: 0; font-size: 17px; }
 .att-rank { margin: 2px 0 0; font-size: 15px; color: var(--text); }
 .att-rank b { font-size: 20px; color: #b7791f; }
@@ -538,7 +539,7 @@
 .att-cal-d[data-done='1'] { color: #1d1405; font-weight: 800; background: linear-gradient(135deg, #ffe08a, #e3a935); }
 .att-cal-d[data-today='1'] { outline: 2px solid #d9a12a; }
 .att-cal-d[data-future='1'] { opacity: 0.4; }
-.att-ladder { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.att-ladder { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; }
 .att-ladder li { display: grid; justify-items: center; gap: 3px; padding: 8px 2px; border-radius: 14px; text-align: center; background: color-mix(in srgb, var(--text) 6%, transparent); opacity: 0.55; }
 .att-ladder li[data-got='1'] { opacity: 1; }
 .att-ladder li[data-cur='1'] { outline: 2px solid #d9a12a; background: rgb(245 213 138 / 12%); }
@@ -549,5 +550,7 @@
 @keyframes attPulse { 50% { box-shadow: 0 0 0 6px rgb(245 213 138 / 18%); } }
 .att-prof { display: flex; align-items: center; gap: 12px; }
 .att-prof b { font-size: 17px; color: #b7791f; }
-.att-cal, .att-ladder { max-width: 460px; }
+.att-cal { max-width: 460px; }
 .att-week { max-width: 560px; }
+
+.att-adj { margin: 0; font-size: 12.5px; color: #b7791f; }

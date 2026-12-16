@@ -310,5 +310,5 @@ html.lite .boot-skel i { animation: none; }
 }
 /* v6.11.1: 상단 프로필 칩 — 사진 오른쪽의 계급 아이콘 */
 .me-chip .rank-ico { flex: none; display: inline-flex; line-height: 0; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 45%)); }
-.me-chip .rank-ico.lv-4 { filter: drop-shadow(0 0 5px rgb(255 205 80 / 75%)); }
-@media (max-width: 380px) { .me-chip .rank-ico svg { width: 22px; height: 22px; } }
+.me-chip .rank-ico.lv-8 { filter: drop-shadow(0 0 5px rgb(255 205 80 / 80%)); }
+@media (max-width: 380px) { .me-chip .rank-ico svg { width: 20px; height: 28px; } }
