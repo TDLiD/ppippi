@@ -3,6 +3,9 @@ import { T as T0, curLang } from '../strings.js';
 import { avatarEl, primePhoto, isPhotoCode } from '../../avatar.js';
 import { trustPanel } from './trust-panel.js';
 import { attendPanel } from './attend-panel.js';
+import { RANKS, rankOf } from '../../../services/attendance.js';
+import { rankIconEl } from '../../components/crown.js';
+import { t as tApp } from '../../../i18n/index.js';
 import { h, card, btn, serverBtn, table, num, ago, fmtDate, short, loadInto, modBadge, badge, toast, errText, confirmDialog, secretDialog, debounce, sel, downloadCsv, empty } from '../ui.js';
 
 // 윈도우 등 국기 이모지를 못 그리는 환경에서는 국기가 'ID' 같은 글자로 보여 국가 코드와 겹친다 → 캔버스로 지원 여부를 한 번 확인하고, 미지원이면 국기를 생략한다
@@ -25,6 +28,9 @@ const T = (key, vars) => {
   const v = T0(key, vars); if (v !== key) return v;
   let f = (FB[curLang() === 'ko' ? 'ko' : 'en'][key]) ?? key; if (vars) for (const [k, x] of Object.entries(vars)) f = f.replaceAll(`{${k}}`, String(x)); return f;
 };
+/** 회원 목록의 계급: 누적 출석일수(ad)로 계산한 계급과 관리자가 올려 준 최소 계급(al) 중 높은 쪽. 게스트는 출석 체크를 할 수 없으니 표시하지 않는다. */
+const rankLv = (r) => Math.max(rankOf(Number(r.ad) || 0).lv, Math.min(RANKS.length - 1, Number(r.al) || 0));
+const rankName = (lv) => tApp(`att.rank.${RANKS[lv].id}`);
 const SORTS = ['reg', 'name', 'country', 'activity'];
 
 export function mount(ctx, el, { sub, query }) {
@@ -44,6 +50,7 @@ function list({ api, go, role }, el, query) {
   el.append(h('div', { class: 'ax-pagehead' }, h('h2', { text: T('nav.members') })), bar, body, more);
   const cols = [
     { k: 'n', label: T('mem.name'), render: (r) => h('span', { class: 'ax-who' }, h('b', { text: r.n || '—' }), h('small', { text: short(r.uid, 10) }), r.np && badge(T('mem.noProfile'), 'warn'), r.ipGroup > 1 && badge(T('mem.ipGroup', { n: r.ipGroup }), 'warn')), csv: (r) => r.n },
+    { k: 'rank', label: T('mem.attRank'), render: (r) => { if (r.guest) return h('span', { class: 'ax-muted', text: '—' }); const lv = rankLv(r); return h('span', { class: 'ax-rank' }, rankIconEl(lv, { size: 26, title: rankName(lv) }), h('span', { class: 'ax-who' }, h('b', { text: rankName(lv) }), h('small', { text: `${T('mem.attTotal', { n: Number(r.ad) || 0 })}` }))); }, csv: (r) => (r.guest ? '' : rankName(rankLv(r))) },
     { k: 'u', label: 'ID', render: (r) => r.loginId || '—', csv: (r) => r.loginId || '' }, { k: 'email', label: T('mem.email'), render: (r) => r.email || (role === 'moderator' ? '🔒' : '—') },
     { k: 'cc', label: T('mem.cc'), render: (r) => r.cc || '—' },
     { k: 'c', label: T('mem.joined'), render: (r) => fmtDate(r.c), csv: (r) => (r.c ? new Date(r.c).toISOString() : '') },

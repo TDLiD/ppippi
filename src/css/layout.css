@@ -20,13 +20,13 @@
   gap: 8px;
   padding: 0 14px;
   padding-top: env(safe-area-inset-top);
-  height: calc(var(--top-h) + env(safe-area-inset-top));
+  height: calc(var(--top-h) + var(--top-extra, 0px) + env(safe-area-inset-top));
   margin-top: calc(-1 * env(safe-area-inset-top));
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   z-index: 5;
 }
-.app { grid-template-rows: calc(var(--top-h) + env(safe-area-inset-top)) minmax(0, 1fr) auto; }
+.app { grid-template-rows: calc(var(--top-h) + var(--top-extra, 0px) + env(safe-area-inset-top)) minmax(0, 1fr) auto; }
 .brand { display: flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 14px; background: linear-gradient(160deg, #1a1236, #0d0f24); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%), 0 2px 8px rgb(20 10 50 / 25%); font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
 .brand-pager { display: block; height: 36px; width: auto; object-fit: contain; }
 .brand-mark { display: block; height: 40px; width: auto; max-height: calc(var(--top-h) - 4px); object-fit: contain; } /* v6.9.7: 3D 삐삐 글자(투명 배경) */
@@ -79,7 +79,7 @@
   background: var(--brand); color: #fff; font-size: 11px; line-height: 18px; text-align: center;
 }
 .is-fullscreen .tabbar { display: none; }
-.is-fullscreen { grid-template-rows: calc(var(--top-h) + env(safe-area-inset-top)) minmax(0, 1fr); }
+.is-fullscreen { grid-template-rows: calc(var(--top-h) + var(--top-extra, 0px) + env(safe-area-inset-top)) minmax(0, 1fr); }
 
 .toasts {
   position: fixed; left: 0; right: 0; bottom: calc(var(--tab-h) + 18px + env(safe-area-inset-bottom));
@@ -110,7 +110,7 @@
   .app {
     max-width: none; margin: 0; box-shadow: none;
     grid-template-columns: var(--side-w) minmax(0, 1fr);
-    grid-template-rows: calc(var(--top-h) + env(safe-area-inset-top)) minmax(0, 1fr);
+    grid-template-rows: calc(var(--top-h) + var(--top-extra, 0px) + env(safe-area-inset-top)) minmax(0, 1fr);
     grid-template-areas: 'top top' 'side main';
   }
   .topbar { grid-area: top; padding: 0 24px; }
@@ -121,7 +121,7 @@
   }
   .tabbar[hidden] { display: none; }
   .is-fullscreen .tabbar { display: flex; }
-  .is-fullscreen { grid-template-rows: calc(var(--top-h) + env(safe-area-inset-top)) minmax(0, 1fr); }
+  .is-fullscreen { grid-template-rows: calc(var(--top-h) + var(--top-extra, 0px) + env(safe-area-inset-top)) minmax(0, 1fr); }
   .tabbar a {
     flex-direction: row; justify-content: flex-start; gap: 12px; font-size: 15px; font-weight: 700;
     padding: 12px 14px; border-radius: 12px;
@@ -168,7 +168,7 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .app {
     max-width: none; margin: 0; box-shadow: none;
     grid-template-columns: 84px minmax(0, 1fr);
-    grid-template-rows: calc(var(--top-h) + env(safe-area-inset-top)) minmax(0, 1fr);
+    grid-template-rows: calc(var(--top-h) + var(--top-extra, 0px) + env(safe-area-inset-top)) minmax(0, 1fr);
     grid-template-areas: 'top top' 'side main';
   }
   .topbar { grid-area: top; padding: 0 18px; }
@@ -179,7 +179,7 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
   .tabbar[hidden] { display: none; }
   .is-fullscreen .tabbar { display: flex; }
-  .is-fullscreen { grid-template-rows: calc(var(--top-h) + env(safe-area-inset-top)) minmax(0, 1fr); }
+  .is-fullscreen { grid-template-rows: calc(var(--top-h) + var(--top-extra, 0px) + env(safe-area-inset-top)) minmax(0, 1fr); }
   .tabbar { --ti-size: 36px; overflow-y: auto; overscroll-behavior: contain; }
   .tabbar a { padding: 8px 4px; border-radius: 12px; min-height: 64px; flex: 0 0 auto; }
   .tabbar a > span:last-child { max-width: 100%; text-overflow: clip; }
@@ -312,3 +312,23 @@ html.lite .boot-skel i { animation: none; }
 .me-chip .rank-ico { flex: none; display: inline-flex; line-height: 0; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 45%)); }
 .me-chip .rank-ico.lv-8 { filter: drop-shadow(0 0 5px rgb(255 205 80 / 80%)); }
 @media (max-width: 380px) { .me-chip .rank-ico svg { width: 20px; height: 28px; } }
+
+/* ───────── v6.11.3: 모바일·태블릿(<1000px) 상단바 아랫줄 ─────────
+   윗줄: 로고·프로필·포인트 / 아랫줄 오른쪽: [⏻ 로그아웃(아이콘)] 아래에 [KO EN ID] 를 세로로. PC(≥1000px)는 그대로(두 버튼은 display:contents 로 예전 자리). */
+.top-actions { display: contents; }
+@media (max-width: 999px) {
+  .app { --top-extra: 46px; }                                   /* 로그아웃 전: 언어 버튼 한 줄 */
+  .app:has(#logout-btn:not([hidden])) { --top-extra: 80px; }    /* 로그인 후: 로그아웃 + 언어 두 줄 */
+  .app .topbar { position: relative; padding-bottom: var(--top-extra); box-sizing: border-box; }
+  .app .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--top-extra); border-top: 1px solid var(--line); background: var(--surface-2); opacity: .55; pointer-events: none; }
+  .app .topbar .top-actions { z-index: 1; }
+  .topbar .top-actions {
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+    position: absolute; right: 10px; bottom: 6px; width: 96px;
+  }
+  .topbar .top-actions .logout-btn { width: 100%; justify-content: center; min-height: 32px; padding: 4px 0; }
+  .topbar .top-actions .logout-btn .logout-t { display: none; }   /* 아이콘만 */
+  .topbar .top-actions .logout-btn > span[aria-hidden] { font-size: 16px; line-height: 1; }
+  .topbar .top-actions .lang-switch { justify-content: space-between; }
+  .topbar .top-actions .lang-switch button { flex: 1; text-align: center; padding: 5px 0; }
+}

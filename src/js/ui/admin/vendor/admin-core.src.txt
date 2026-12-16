@@ -227,13 +227,14 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     const reg = await regUids();
     const [am, mods, onl, accs] = await Promise.all([authMap(uids), val('moderation'), Promise.all(uids.map((u) => val(`online/${u}/t`))), Promise.all(uids.map((u) => valSoft(`accounts/${u}`)))]);
     const ips = await Promise.all(uids.map((u) => valSoft(`ipLog/${u}`)));
+    const [atts, adjs] = await Promise.all([Promise.all(uids.map((u) => valSoft(`attend/${u}`))), Promise.all(uids.map((u) => valSoft(`attendAdj/${u}`)))]); // v6.11.3: 목록의 계급 칸 — 누적 출석일수(ad)와 관리자 최소 계급(al)
     const cutoff = now() - 10 * 60 * 1000;
     const rosterV = await valSoft('adminRoster'); const adm = new Set(rosterV && typeof rosterV === 'object' ? Object.keys(rosterV) : []);
     return rows.map(([uid, p], i) => { const a = am[uid]; const acc = accs[i]; return {
       uid, np: !p, loginId: acc?.id || '', ipCc: ips[i]?.cc || '', ipH: ips[i]?.h || '', ipT: Number(ips[i]?.t) || 0, n: p?.n || '', e: p?.e || '', u: p?.u || '', cc: p?.cc || '', gd: p?.gd || '', c: p?.c || a?.created || 0, pv: p?.pv === true,
       email: canSeePII(ctx) ? (a?.email || acc?.em || '') : '', guest: reg.has(uid) ? false : (a ? !!a.guest : !acc), disabled: !!a?.disabled, providers: a?.providers || (acc ? ['password'] : []),
       lastActive: Math.max(a?.lastRefresh || 0, Number(onl[i]) || 0), online: Number(onl[i]) > cutoff, isAdmin: !!a?.isAdmin || adm.has(uid), prov: ips[i]?.p || '',
-      mod: mods?.[uid]?.state || 'active' }; });
+      mod: mods?.[uid]?.state || 'active', ad: atts[i] && typeof atts[i] === 'object' ? Object.keys(atts[i]).length : 0, al: Number.isInteger(adjs[i]?.lv) ? Math.max(0, Math.min(8, adjs[i].lv)) : 0 }; });
   }
 
   async function listMembers(ctx, { q = '', filter = 'all', sort = 'reg', cursor = null, limit = 25 } = {}) {
