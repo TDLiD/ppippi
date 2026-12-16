@@ -310,6 +310,7 @@ export const id = {
   "ach.att7": "7 kali absen",
   "ach.att30": "30 kali absen",
   "ach.weekFull": "Seminggu penuh",
+  "att.rankLabel": "Peringkat",
   "prof.account": "Akun",
   "prof.demoMode": " · Mode demo",
   "prof.signOut": "Keluar",

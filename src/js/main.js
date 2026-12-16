@@ -15,6 +15,8 @@ import { initOnboarding } from './ui/onboarding.js';
 import { initEffects } from './ui/effects.js';
 import { $ } from './utils/dom.js';
 import { avatarEl } from './ui/avatar.js';
+import { rankIconEl } from './ui/components/crown.js';
+import { summarize } from './services/attendance.js';
 import { trustView } from './services/trust.js';
 import { confirmSheet } from './ui/sheet.js';
 import { siteFooter } from './ui/footer.js';
@@ -163,14 +165,16 @@ function bootMember() {
 
   // 3-1) 상단 '내 정보' 칩: 내 프로필 사진 + 이름 + 게스트/로그인 구분. 누르면 내 정보 탭으로 이동
   const meChip = $('#me-chip');
-  let meSig = '';
+  let meSig = ''; let meAttReq = false;
   function paintMe(s) {
     const on = s.phase === 'ready' && s.user && s.profile;
     meChip.hidden = !on;
     if (!on) { meSig = ''; return; }
     const guest = Boolean(s.user.anonymous);
     const role = guest ? t('me.guest') : (s.account?.id ? `${t('me.member')} · ${s.account.id}` : t('me.member'));
-    const sig = [s.profile.e, s.profile.n, role, getLang(), s.user.uid].join('|');
+    if (!guest && !s.attend.loaded && !meAttReq) { meAttReq = true; actions.attendLoad().finally(() => { meAttReq = false; }); } // 출석 정보가 없으면 한 번 불러와 계급 아이콘을 채운다
+    const att = guest ? null : summarize(s.attend.days);
+    const sig = [s.profile.e, s.profile.n, role, getLang(), s.user.uid, att ? att.rank.lv : -1, att?.total ?? 0].join('|');
     if (sig === meSig) return; meSig = sig;
     meChip.dataset.kind = guest ? 'guest' : 'member';
     meChip.title = t('me.go'); meChip.setAttribute('aria-label', `${t('me.go')}: ${s.profile.n} (${role})`);
@@ -178,9 +182,11 @@ function bootMember() {
     const nm = document.createElement('strong'); nm.className = 'person-name'; nm.textContent = s.profile.n;
     const rl = document.createElement('small'); rl.textContent = role;
     txt.append(nm, rl);
-    meChip.replaceChildren(avatarEl(s.profile.e, 'avatar sm', s.user.uid), txt);
+    const rk = att ? rankIconEl(att.rank.lv, { size: 26, title: `${t('att.rankLabel')}: ${t(`att.rank.${att.rank.id}`)} · ${t('att.total', { n: att.total })}` }) : null;
+    if (rk) { rk.removeAttribute('aria-hidden'); rk.setAttribute('role', 'img'); rk.setAttribute('aria-label', t(`att.rank.${att.rank.id}`)); }
+    meChip.replaceChildren(...[avatarEl(s.profile.e, 'avatar sm', s.user.uid), rk, txt].filter(Boolean));
   }
-  store.subscribe(['phase', 'user', 'profile', 'account'], paintMe);
+  store.subscribe(['phase', 'user', 'profile', 'account', 'attend'], paintMe);
   paintMe(store.get());
 
   // 3-2) v5.6.0 상단 '내 신뢰 점수' 칩 + 로그아웃 버튼. 점수는 서버가 쓴 값을 보여 줄 뿐이며(클라이언트는 쓸 수 없다) 누르면 '내 평판' 화면으로 이동한다.

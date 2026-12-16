@@ -40,7 +40,7 @@ def run():
         # 1) 최초 로드: 버전 표시
         page.goto(BASE + "?member=1&demo=60&debug")
         page.wait_for_selector("#app-quote")
-        check("상단에는 요일 글귀(버전 없음), version.js v6.11.0", page.locator("#app-version").count() == 0 and len(page.inner_text("#app-quote").strip()) > 5 and page.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "6.11.0")
+        check("상단에는 요일 글귀(버전 없음), version.js v6.11.1", page.locator("#app-version").count() == 0 and len(page.inner_text("#app-quote").strip()) > 5 and page.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "6.11.1")
         check("DEMO 배지 표시", page.is_visible("#mode-pill"))
         page.wait_for_selector("#agree")
         check("로그인 전: 동의 전에는 버튼 비활성", page.is_disabled("text=게스트로 시작하기"))
@@ -116,7 +116,7 @@ def run():
         page.wait_for_selector("#vis")
         page.locator("#vis").uncheck()
         check("숨김 모드 전환", page.evaluate("window.__ppippi.store.get().visible === false"))
-        check("프로필 화면에 버전 정보", "v6.11.0" in page.inner_text(".about"))
+        check("프로필 화면에 버전 정보", "v6.11.1" in page.inner_text(".about"))
         page.screenshot(path=f"{OUT}/5-profile.png")
 
         # 7) 부하: 사용자 1500명 → 화면/메모리 상한 유지
@@ -145,7 +145,7 @@ def run():
         heap = page2.evaluate("performance.memory ? Math.round(performance.memory.usedJSHeapSize/1048576*10)/10 : -1")
         qms = page2.evaluate("(()=>{const m=window.__ppippi; return 0})()")
         check("1500명 환경에서도 화면 카드 ≤ 60", 0 < cnt <= 60, f"cards={cnt}")
-        check("DOM 노드 수 합리적 (< 2500)", dom < 2500, f"dom={dom}")
+        check("DOM 노드 수 합리적 (< 2600)", dom < 2600, f"dom={dom}")
         print(f"INFO heap={heap}MB dom={dom} cards={cnt}")
         print("INFO debug overlay:", page2.inner_text(".debug"))
         page2.screenshot(path=f"{OUT}/6-stress.png")

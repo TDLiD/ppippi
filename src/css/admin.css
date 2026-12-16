@@ -131,3 +131,9 @@ textarea.ax-input{resize:vertical}select.ax-input{width:auto;min-width:0}
 
 .ax-simbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
 .ax-simbar .sp { flex: 1; }
+/* v6.11.1 관리자: 회원 출석 패널 */
+.ax-att-head{align-items:center;gap:12px;margin-bottom:8px}.ax-att-nav{justify-content:center;gap:12px;margin:6px 0}
+.ax-att-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;max-width:420px;margin:6px auto;text-align:center}.ax-att-grid small{color:var(--mu);font-size:12px}
+.ax-att-d{aspect-ratio:1;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font-size:13px;cursor:pointer}
+.ax-att-d[data-on='1']{background:linear-gradient(135deg,#ffe08a,#e3a935);color:#1d1405;font-weight:800;border-color:#e3a935}
+.ax-att-d[data-chg='1']{outline:2px dashed var(--ac);outline-offset:1px}.ax-att-d[data-today='1']{box-shadow:0 0 0 2px var(--ac2) inset}.ax-att-d:disabled{opacity:.45;cursor:not-allowed}

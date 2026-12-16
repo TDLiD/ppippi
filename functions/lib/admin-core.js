@@ -16,7 +16,7 @@ const ROLE_RANK = { moderator: 1, admin: 2, super: 3 };
 // 액션별 최소 역할. (moderator: 신고·사진·제재, admin: 회원/운영 전반, super: 설정·관리자·영구삭제)
 const MIN_ROLE = {
   whoami: 'moderator', dashboard: 'moderator', analytics: 'admin',
-  listMembers: 'moderator', memberStats: 'moderator', getMember: 'moderator', updateMember: 'admin', createMember: 'admin', deleteMember: 'super',
+  listMembers: 'moderator', memberStats: 'moderator', getMember: 'moderator', attendGet: 'moderator', attendSet: 'admin', updateMember: 'admin', createMember: 'admin', deleteMember: 'super',
   accountAction: 'admin', moderate: 'moderator',
   listLocations: 'admin', locationAction: 'admin', listSocial: 'admin', socialAction: 'admin',
   listChats: 'admin', listEvents: 'moderator', eventAction: 'moderator',
@@ -26,10 +26,10 @@ const MIN_ROLE = {
   trustPolicyGet: 'admin', trustPolicySet: 'super', trustSummary: 'moderator', trustQueueList: 'moderator', trustQueueClose: 'moderator', runSweep: 'admin',
   newsStatus: 'admin', getSettings: 'admin', setSettings: 'super', system: 'admin', audit: 'admin', listAdmins: 'super', manageAdmin: 'super',
 };
-const WRITE_ACTIONS = new Set(['updateMember', 'createMember', 'deleteMember', 'accountAction', 'moderate', 'locationAction', 'socialAction', 'eventAction',
+const WRITE_ACTIONS = new Set(['attendSet', 'updateMember', 'createMember', 'deleteMember', 'accountAction', 'moderate', 'locationAction', 'socialAction', 'eventAction',
   'reportAction', 'photoAction', 'sendNotification', 'setSettings', 'manageAdmin',
   'trustAdjust', 'trustReverse', 'trustWarn', 'warnAction', 'caseAction', 'appealDecide', 'trustPolicySet', 'trustQueueClose', 'runSweep']);
-const SENSITIVE_READS = new Set(['getMember', 'listChats', 'audit', 'trustMember', 'listCases']); // 읽기라도 감사 기록
+const SENSITIVE_READS = new Set(['getMember', 'attendGet', 'listChats', 'audit', 'trustMember', 'listCases']); // 읽기라도 감사 기록
 const RATE = { read: [120, 60000], write: [30, 60000], heavy: [8, 60000] };
 // 브라우저 직접 모드(Admin SDK 없음)에서 실행할 수 없는 동작 — 일부만 실행되어 DB/Auth 가 어긋나는 것을 막기 위해 통째로 거부한다.
 const SERVER_ONLY = new Set(['createMember', 'deleteMember', 'accountAction', 'manageAdmin', 'sendNotification']);
@@ -348,6 +348,27 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     }
     await db.ref().update(upd);
     return { result: { ok: true }, audit: { a: 'member.update', tg: uid, rs: reason, b: bf, af } };
+  }
+
+  // ─────────── 출석 체크인(v6.11.1): 회원별 출석 날짜 조회·수정(관리자) ───────────
+  const DAY_RE = /^20[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
+  async function attendGet(ctx, { uid }) {
+    if (!uid || typeof uid !== 'string') fail('invalid-argument', 'BAD_UID');
+    const o = (await val(`attend/${uid}`)) || {};
+    return { uid, days: Object.keys(o).filter((k) => DAY_RE.test(k)).sort() };
+  }
+  async function attendSet(ctx, { uid, add = [], remove = [], reason }) {
+    if (!uid || typeof uid !== 'string') fail('invalid-argument', 'BAD_UID');
+    if (!Array.isArray(add) || !Array.isArray(remove) || add.length + remove.length > 62) fail('invalid-argument', 'BAD_PATCH');
+    const a = [...new Set(add.map(String))]; const r = [...new Set(remove.map(String))];
+    if (![...a, ...r].every((k) => DAY_RE.test(k)) || a.some((k) => r.includes(k))) fail('invalid-argument', 'BAD_DAY');
+    if (!a.length && !r.length) fail('invalid-argument', 'EMPTY_PATCH');
+    const lim = new Date(now() + 2 * 86400000).toISOString().slice(0, 10); // 기기 시간대 차이를 감안해 모레까지는 허용하지 않는다
+    if (a.some((k) => k > lim)) fail('invalid-argument', 'FUTURE_DAY');
+    if (!(await db.ref(`users/${uid}`).get()).exists()) fail('not-found', 'NO_SUCH_MEMBER');
+    const upd = {}; for (const k of a) upd[`attend/${uid}/${k}`] = now(); for (const k of r) upd[`attend/${uid}/${k}`] = null;
+    await db.ref().update(upd);
+    return { result: { ok: true, added: a.length, removed: r.length }, audit: { a: 'member.attend', tg: uid, rs: reason, b: { remove: r.slice(0, 10) }, af: { add: a.slice(0, 10), n: a.length + r.length } } };
   }
 
   // ─────────── 회원 생성 ───────────
@@ -782,7 +803,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
 
   // ─────────── 디스패처(권한·속도제한·감사의 단일 관문) ───────────
   const { trustSweep, _x: trustX, ...trustH } = trust;
-  const HANDLERS = { ...trustH, whoami, dashboard, analytics, listMembers, memberStats, getMember, updateMember, createMember, deleteMember, accountAction, moderate, listLocations, locationAction, listSocial, socialAction,
+  const HANDLERS = { ...trustH, whoami, dashboard, analytics, listMembers, memberStats, getMember, attendGet, attendSet, updateMember, createMember, deleteMember, accountAction, moderate, listLocations, locationAction, listSocial, socialAction,
     listChats, listEvents, eventAction, listReports, reportAction, listPhotos, photoAction, sendNotification, listNotifications, newsStatus, getSettings, setSettings, system, audit: auditList, listAdmins, manageAdmin };
   async function call(action, tokenInfo, data) {
     const h = HANDLERS[action]; if (!h || !MIN_ROLE[action] && action !== 'listNotifications') fail('not-found', 'NO_SUCH_ACTION');

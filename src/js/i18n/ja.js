@@ -310,6 +310,7 @@ export const ja = {
   "ach.att7": "7日出席",
   "ach.att30": "30日出席",
   "ach.weekFull": "週の皆勤",
+  "att.rankLabel": "階級",
   "prof.account": "アカウント",
   "prof.demoMode": " · デモモード",
   "prof.signOut": "ログアウト",

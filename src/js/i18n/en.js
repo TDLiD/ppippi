@@ -310,6 +310,7 @@ export const en = {
   "ach.att7": "7 check-ins",
   "ach.att30": "30 check-ins",
   "ach.weekFull": "Perfect week",
+  "att.rankLabel": "Rank",
   "prof.account": "Account",
   "prof.demoMode": " · Demo mode",
   "prof.signOut": "Sign out",

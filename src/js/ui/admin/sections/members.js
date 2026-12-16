@@ -2,6 +2,7 @@
 import { T as T0, curLang } from '../strings.js';
 import { avatarEl, primePhoto, isPhotoCode } from '../../avatar.js';
 import { trustPanel } from './trust-panel.js';
+import { attendPanel } from './attend-panel.js';
 import { h, card, btn, serverBtn, table, num, ago, fmtDate, short, loadInto, modBadge, badge, toast, errText, confirmDialog, secretDialog, debounce, sel, downloadCsv, empty } from '../ui.js';
 
 // 윈도우 등 국기 이모지를 못 그리는 환경에서는 국기가 'ID' 같은 글자로 보여 국가 코드와 겹친다 → 캔버스로 지원 여부를 한 번 확인하고, 미지원이면 국기를 생략한다
@@ -102,6 +103,7 @@ function detail({ api, go, role }, el, uid) {
         card(T('mem.account'), kv([['ID', d.loginId || '—'], [T('mem.ip'), d.ip?.cc ? `${flagOf(d.ip.cc) ? `${flagOf(d.ip.cc)} ` : ''}${d.ip.cc} · #${(d.ip.h || '').slice(0, 6)} · ${fmtDate(d.ip.t)}` : '—'], [T('mem.email'), a?.email || (role === 'moderator' ? '🔒' : '—')], [T('mem.phone'), a?.phone || '—'], [T('mem.verified'), a ? (a.verified ? '✓' : '✗') : '—'], [T('mem.providers'), (a?.providers || []).join(', ') || '—'],
           [T('mem.joined'), fmtDate(a?.created || p.c)], [T('mem.lastSignIn'), fmtDate(a?.lastSignIn)], [T('mem.lastActive'), ago(a?.lastRefresh)], [T('mem.loc'), d.location.sharing ? `${T('common.onlineNow')} · ${d.location.cc}` : T('mem.locOff')], [T('mem.photo'), d.photo.has ? '✓' : '—']]))),
       card(T('trust.title'), h('div', { class: 'ax-trust-slot' })),
+      h('div', { class: 'ax-att-slot' }),
       h('div', { class: 'ax-grid three' },
         card(T('mem.activity'), kv([[T('nav.social'), num(d.counts.friends)], [T('nav.chats'), `${num(d.counts.chats)} (${T('mem.groups')} ${num(d.counts.groups)})`], [T('mem.hosted'), num(d.counts.hosted)], [T('mem.joinedEv'), num(d.counts.joined)]])),
         card(T('mem.reports'), kv([[T('mem.reportsAgainst'), num(d.counts.reportsAgainst)], [T('mem.reportsBy'), num(d.counts.reportsBy)]]), d.reports.length ? h('ul', { class: 'ax-list' }, d.reports.map((r) => h('li', { text: `${ago(r.t)} · ${r.why}` }))) : null),
@@ -113,6 +115,7 @@ function detail({ api, go, role }, el, uid) {
           const ok = await confirmDialog({ title: T('mem.delete'), body: T('mem.deleteConfirm', { n: p.n || uid }), danger: true, confirmText: p.n || uid, reason: true, okLabel: T('mem.delete') }); // 긴 UID 대신 닉네임을 입력해 확인 if (!ok) return;
           const r = await act(() => api.call('deleteMember', { uid, confirmUid: uid, reason: ok.reason }), T('mem.deleted')); if (r) go('members');
         }, 'danger'))));
+    const aslot = box.querySelector('.ax-att-slot'); if (aslot) attendPanel({ api, role, uid }, aslot); // 출석 체크인(표시·수정)
     const slot = box.querySelector('.ax-trust-slot'); if (slot) trustPanel({ api, role, uid, go }, slot); // 회원 포인트(표시·수정)
   }
   load();

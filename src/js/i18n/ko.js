@@ -310,6 +310,7 @@ export const ko = {
   "ach.att7": "7일 출석",
   "ach.att30": "30일 출석",
   "ach.weekFull": "주 개근",
+  "att.rankLabel": "계급",
   "prof.account": "계정",
   "prof.demoMode": " · 데모 모드",
   "prof.signOut": "로그아웃",

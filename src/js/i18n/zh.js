@@ -310,6 +310,7 @@ export const zh = {
   "ach.att7": "签到7天",
   "ach.att30": "签到30天",
   "ach.weekFull": "周全勤",
+  "att.rankLabel": "等级",
   "prof.account": "账号",
   "prof.demoMode": " · 演示模式",
   "prof.signOut": "退出登录",
