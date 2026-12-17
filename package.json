@@ -1,12 +1,12 @@
 {
   "name": "ppippi",
-  "version": "6.14.0",
+  "version": "6.14.1",
   "private": true,
   "description": "위치 기반 친구 만들기 웹 (GitHub Pages + Firebase Realtime Database)",
   "type": "module",
   "scripts": {
     "start": "python -m http.server 5173",
-    "test": "node --test \"tests/unit/*.test.mjs\"",
+    "test": "node scripts/test.mjs",
     "test:rules-sim": "node --test tests/rules/rules-sim.test.mjs tests/rules/rules-nearby-sim.test.mjs tests/rules/rules-v590-sim.test.mjs",
     "test:rules": "firebase emulators:exec --only database --project demo-ppippi \"node --test tests/rules/rules.test.mjs\"",
     "build": "node scripts/build.mjs",

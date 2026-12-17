@@ -322,6 +322,9 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-73. v6.14.1 — CI 테스트 실행 방식 수정
+- GitHub Actions(Node 20)에서 `node --test "tests/unit/*.test.mjs"` 가 glob 미지원으로 실패. `scripts/test.mjs` 가 파일 목록을 직접 넘겨 Node 버전과 무관하게 실행(`npm test` 가 이를 호출).
+
 ## 0-72. v6.14.0 — 성능·반응형 개선(번들 빌드, 애니메이션 가드, PC·태블릿 2단, 터치 영역)
 - **번들 빌드** `npm run build` → `dist/` (esbuild): JS 모듈 165개를 엔트리 84KB + 분할 조각으로(관리자·언어·지도 등은 필요할 때), 압축. 첫 방문 요청 110개 → 약 65개(이미지·음악 포함; JS 40→조각, 정적 의존 조각은 modulepreload 로 한꺼번에), JS 630KB → 385KB, CSS 205KB → 160KB(9개 → 5묶음). 소스 `index.html` 은 개발용 그대로(`python -m http.server`), `dist/index.html` 은 빌드가 다시 쓴다(`__PPIPPI_BUNDLED__`).
   - CSS: 적용 순서를 보존한 5묶음(a=tokens·layout·components·premium, t=tabs, l=landing, d=dashboard, z=trust·footer). 로그인 기록(authHint) 있으면 t·d 를, 없으면 l 만 렌더링을 막고 나머지는 `media=print→all` 로 뒤에서 받는다.
