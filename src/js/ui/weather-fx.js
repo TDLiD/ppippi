@@ -33,8 +33,10 @@ export function wxAllowed() {
 
 const COUNT = { rain: 46, storm: 60, snow: 34, cloud: 5, fog: 3, night: 22 };
 // v6.13.6: 메인·대시보드(fixed)는 '확실히 보이게' 입자를 훨씬 많이, 구름은 실제 구름 모양으로
-const COUNT_STRONG = { rain: 130, storm: 170, snow: 100, cloud: 0, fog: 5, night: 40 };
-const CLOUDS_STRONG = { cloud: 6, rain: 7, storm: 8 };
+const COUNT_STRONG = { rain: 55, storm: 70, snow: 45, cloud: 0, fog: 0, night: 40 }; // v6.13.8: 정보가 가려지지 않게 입자는 가늘고 적게
+const CLOUDS_STRONG = {}; // v6.13.8: 돌아다니는 구름 모양 제거 → 상단 사진 배경으로 대체
+/** v6.13.8: 메인·대시보드 상단 사진 배경(작고 반투명, 아래로 갈수록 사라짐) */
+export const WX_PHOTO = { sun: 'sun', hot: 'sun', cloud: 'cloud', rain: 'storm', storm: 'storm', snow: 'snow', fog: 'rays' };
 export const WX_KINDS = ['sun', 'hot', 'night', 'cloud', 'rain', 'storm', 'snow', 'fog'];
 /** 주소창 ?wx=rain 처럼 효과를 미리 보기·점검용으로 강제할 수 있다(날씨 조회 없이) */
 export function wxForced() { try { const v = new URLSearchParams(location.search).get('wx'); return WX_KINDS.includes(v) ? v : ''; } catch { return ''; } }
@@ -45,7 +47,7 @@ const BOLT = 'M52 0 L38 46 L52 46 L30 104 L66 44 L50 44 L68 0 Z';
 export function buildLayer(kind, { soft = false, fixed = false } = {}) {
   const root = h('div', { class: `wx-layer wx-${kind}${fixed ? ' wx-fixed' : ''}`, 'aria-hidden': 'true', dataset: { wx: kind } });
   const strong = fixed;
-  if (strong) root.append(h('i', { class: 'wx-sky' })); // 하늘 색조(어둡게/따뜻하게/차갑게)
+  if (strong && WX_PHOTO[kind]) root.append(h('i', { class: `wx-photo wx-ph-${WX_PHOTO[kind]}` })); // 상단 사진 배경
   const n = Math.round(((strong ? COUNT_STRONG : COUNT)[kind] || 0) * (soft ? 0.5 : 1));
   for (let i = 0; i < n; i += 1) {
     const p = h('i', { class: 'wx-p' });
@@ -64,7 +66,7 @@ export function buildLayer(kind, { soft = false, fixed = false } = {}) {
       root.append(c);
     }
   }
-  if (strong && (kind === 'rain' || kind === 'storm')) for (let i = 0; i < (soft ? 8 : 16); i += 1) { // 바닥에 튀는 빗방울
+  if (false) for (let i = 0; i < (soft ? 8 : 16); i += 1) { // 바닥에 튀는 빗방울
     const sp = h('i', { class: 'wx-splash' }); sp.style.setProperty('--x', `${(rnd(i, 9) * 96 + 2).toFixed(1)}%`); sp.style.setProperty('--d', `${(rnd(i, 10) * 1.2).toFixed(2)}s`); root.append(sp);
   }
   if (!strong && (kind === 'rain' || kind === 'storm')) for (let i = 0; i < 3; i += 1) { // 위쪽을 흘러가는 먹구름
@@ -73,12 +75,13 @@ export function buildLayer(kind, { soft = false, fixed = false } = {}) {
   if (kind === 'storm') {
     root.append(h('i', { class: 'wx-flash' }));
     const ns = 'http://www.w3.org/2000/svg';
-    for (let i = 0; i < (strong ? 3 : 2); i += 1) {
+    for (let i = 0; i < (strong ? 0 : 2); i += 1) { // 강한 모드는 사진 속 번개 + 상단 번쩍임
       const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 100 104'); svg.setAttribute('class', 'wx-bolt'); svg.style.setProperty('--x', `${strong ? 12 + i * 34 : 22 + i * 46}%`); svg.style.setProperty('--d', `${(i * 2.3 + 0.4).toFixed(1)}s`);
       const path = document.createElementNS(ns, 'path'); path.setAttribute('d', BOLT); svg.append(path); root.append(svg);
     }
   }
-  if (kind === 'sun' || kind === 'hot') { root.append(h('i', { class: 'wx-sun' }, h('b', { class: 'wx-rays' }))); if (kind === 'hot') root.append(h('i', { class: 'wx-heat' })); }
+  if ((kind === 'sun' || kind === 'hot') && !strong) { root.append(h('i', { class: 'wx-sun' }, h('b', { class: 'wx-rays' }))); if (kind === 'hot') root.append(h('i', { class: 'wx-heat' })); }
+  if (kind === 'hot' && strong) root.append(h('i', { class: 'wx-heat' }));
   if (kind === 'night') root.append(h('i', { class: 'wx-moon' }));
   return root;
 }

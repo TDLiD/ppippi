@@ -757,3 +757,21 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
 .wx-fixed.wx-night .wx-sky { background: linear-gradient(180deg, rgb(10 14 40 / 50%), transparent 70%); }
 .wx-fixed .wx-moon { width: 84px; height: 84px; }
 .wx-fixed.wx-fog .wx-p { background: rgb(225 230 240 / 42%); height: calc(150px * var(--s)); filter: blur(18px); }
+
+/* v6.13.8: 흐림·맑음·비/천둥·눈은 '상단에 작고 반투명한 사진 배경'으로. 구름·해 도형은 없애고, 입자는 가늘게, 번쩍임은 상단 띠에만 → 화면 정보가 가려지지 않는다 */
+.wx-fixed .wx-sky, .wx-fixed .wx-cl, .wx-fixed .wx-sun, .wx-fixed .wx-splash, .wx-fixed .wx-bolt { display: none; }
+.wx-photo { position: absolute; left: 0; right: 0; top: 0; height: min(30vh, 230px); background-size: cover; background-position: center top; opacity: .5; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 30%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 30%, transparent 100%); animation: wx-photo-in 1.2s ease both; }
+.wx-ph-sun { background-image: url(../../assets/wx/sun.webp); opacity: .6; }
+.wx-ph-cloud { background-image: url(../../assets/wx/cloud.webp); opacity: .55; }
+.wx-ph-storm { background-image: url(../../assets/wx/storm.webp); opacity: .55; }
+.wx-ph-snow { background-image: url(../../assets/wx/snow.webp); opacity: .6; }
+.wx-ph-rays { background-image: url(../../assets/wx/rays.webp); opacity: .45; }
+@keyframes wx-photo-in { from { opacity: 0; } }
+.wx-fixed.wx-storm .wx-flash { inset: 0 0 auto 0; height: min(30vh, 230px); }
+.wx-fixed.wx-rain .wx-p, .wx-fixed.wx-storm .wx-p { opacity: .55; }
+.wx-fixed.wx-snow .wx-p { opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .wx-photo { animation: none; } }
+/* 레이어 루트가 kind 클래스(wx-sun)를 같이 가져 해 도형 스타일이 루트에 먹는 것을 막는다 */
+.wx-layer.wx-sun, .wx-layer.wx-hot { width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; filter: none; animation: none; opacity: 1; inset: 0; }
+.wx-layer.wx-sun.wx-fixed, .wx-layer.wx-hot.wx-fixed { position: fixed; }
