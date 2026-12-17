@@ -1,4 +1,4 @@
-"""v6.13.3: 메인 페이지(/welcome) 반응형 — 아이패드 가로(1024~1194)에서 3단이 눌리지 않고, 모든 기기에서 가로 넘침·겹침이 없다."""
+"""v6.13.4: 메인 페이지(/welcome) 반응형 — 아이패드 가로(1024~1194)에서 3단이 눌리지 않고, 모든 기기에서 가로 넘침·겹침이 없다."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):
@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         tag=f'{w}x{h}'
         check(f'{tag} 가로 스크롤 없음', not r['hscroll'])
         check(f'{tag} 페이지 오류 없음', not errs, str(errs))
-        # 단 수(v6.13.3 시안: 제목은 맨 위 가운데): 삐삐 카드와 로그인·접속 카드(panel)가 같은 행에 나란히 있는가
+        # 단 수(v6.13.4 시안: 제목은 맨 위 가운데): 삐삐 카드와 로그인·접속 카드(panel)가 같은 행에 나란히 있는가
         side_by_side = r['panel']['l'] >= r['hero']['r']-1 and abs(r['panel']['t']-r['hero']['t'])<400
         if cols>=2: check(f'{tag} 삐삐 카드와 접속 카드가 나란히', side_by_side, str((r['hero'],r['panel'])))
         else: check(f'{tag} 1열(카드가 소개 아래/위로 쌓임)', not side_by_side)

@@ -181,7 +181,7 @@ export function createDemoBackend({ count = 24 } = {}) {
     list.push(m);
     messages.set(chatId, list);
     const c = chats.get(chatId);
-    if (c) { c.l = (m.un ? `${m.un}: ${m.x}` : m.x).slice(0, 40); c.t = m.t; c.lu = m.u; }
+    if (c) { c.l = (m.un ? `${m.un}: ${m.x}` : m.x).slice(0, 40); c.t = m.t; c.lu = m.u; if (String(m.u).startsWith('demo-')) c.u = (c.u || 0) + 1; } // 데모: 가짜 상대가 보낸 글만 안 읽음 개수에 더한다
     msgCbs.get(chatId)?.forEach((f) => f(m));
     emitChats();
   }
@@ -439,7 +439,7 @@ export function createDemoBackend({ count = 24 } = {}) {
     },
     // ───── v6.13.0: 읽음·삭제 ─────
     async markRead(chatId, uid, { quiet = false } = {}) {
-      const c = chats.get(chatId); if (c) { c.r = Date.now(); emitChats(); }
+      const c = chats.get(chatId); if (c) { c.r = Date.now(); c.u = 0; emitChats(); }
       if (!quiet) { const o = readsMap.get(chatId) ?? {}; o[uid] = Date.now(); readsMap.set(chatId, o); readCbs.get(chatId)?.forEach((f) => f({ ...o })); }
     },
     onReads(chatId, cb) {
@@ -591,6 +591,12 @@ export function createDemoBackend({ count = 24 } = {}) {
     },
     async report(rec) { reportsLog.push({ ...rec, t: Date.now() }); }, // 신고는 기록만 — 점수·경고에 영향 없음(서버 동작과 동일)
     async getRecentMessages(chatId, peerUid, n = 5) { return (messages.get(chatId) ?? []).filter((m) => m.u === peerUid).slice(-n).map((m) => ({ x: m.x, t: m.t })); },
+    async setChatMeta(uid, chatId, meta) {
+      const c = chats.get(chatId); if (!c) return;
+      if ('pn' in meta) c.pn = meta.pn ? String(meta.pn).slice(0, 20) : '';
+      if ('pin' in meta) c.pin = meta.pin ? Date.now() : 0;
+      emitChats();
+    },
     async leaveChat(uid, chatId) { const c = chats.get(chatId); if (c) { c.h = Date.now(); emitChats(); } },
     async sendImage(chatId, uid, uri, peerUid, opts = {}) {
       const m = { id: `m${++seq}`, u: uid, x: '📷', t: Date.now(), k: 'img', im: uri };

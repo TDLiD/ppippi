@@ -293,6 +293,15 @@
           },
           "r": {
             ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "pn": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "pin": {
+            ".validate": "newData.isNumber()"
+          },
+          "u": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
           }
         }
       },

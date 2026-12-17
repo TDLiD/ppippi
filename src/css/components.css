@@ -696,3 +696,13 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
 .pp-sec { margin-top: 12px; }
 .pp-h { margin: 0 0 4px; font-size: .8rem; color: var(--muted); font-weight: 800; }
 .pp-bio { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* v6.13.4: 채팅 목록 — 안 읽은 개수 배지 · 상단 고정 · ⋮ 메뉴 */
+.row-bot { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.row-bot .ellipsis { flex: 1 1 auto; min-width: 0; margin: 0; }
+.unread-dot { width: auto; height: 22px; min-width: 22px; padding: 0 7px; border-radius: 11px; margin: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; line-height: 1; color: #fff; background: #ff5a2c; font-variant-numeric: tabular-nums; }
+.pin-mark { font-size: 12px; margin-right: 4px; }
+.pin-mark[hidden] { display: none; }
+.row.pinned { background-image: linear-gradient(90deg, rgba(255, 196, 77, 0.10), transparent 60%); }
+.row-more { flex: none; align-self: center; min-width: 40px; min-height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--muted, #9aa0b4); font-size: 20px; font-weight: 800; cursor: pointer; }
+.row-more:hover, .row-more:focus-visible { background: rgba(255, 255, 255, 0.08); color: var(--text); }

@@ -505,7 +505,7 @@ export async function createFirebaseBackend() {
       const q = D.query(ref(`userChats/${uid}`), D.orderByChild('t'), D.limitToLast(50));
       return D.onValue(q, (snap) => {
         const arr = [];
-        snap.forEach((c) => { const v = c.val(); arr.push({ id: c.key, w: v.w, n: v.n, e: v.e, l: v.l || '', t: Number(v.t) || 0, h: Number(v.h) || 0, g: v.g === true, lu: typeof v.lu === 'string' ? v.lu : '', r: Number(v.r) || 0 }); });
+        snap.forEach((c) => { const v = c.val(); arr.push({ id: c.key, w: v.w, n: v.n, e: v.e, l: v.l || '', t: Number(v.t) || 0, h: Number(v.h) || 0, g: v.g === true, lu: typeof v.lu === 'string' ? v.lu : '', r: Number(v.r) || 0, pn: typeof v.pn === 'string' ? v.pn.slice(0, 20) : '', pin: Number(v.pin) || 0, u: Math.max(0, Number(v.u) || 0) }); });
         arr.sort((x, y) => y.t - x.t);
         cb(arr);
       });
@@ -527,7 +527,7 @@ export async function createFirebaseBackend() {
     },
     /** v6.13.0: 읽음 표시 — 내 목록의 안 읽음 계산용(userChats/r)과 상대에게 보이는 읽음 시각(reads). quiet=true 면 reads 는 쓰지 않는다(읽음 표시 끄기) */
     async markRead(chatId, uid, { quiet = false } = {}) {
-      const now = ts(); const up = { [`userChats/${uid}/${chatId}/r`]: now };
+      const now = ts(); const up = { [`userChats/${uid}/${chatId}/r`]: now, [`userChats/${uid}/${chatId}/u`]: 0 }; // v6.13.4: 안 읽은 개수 0 으로
       if (!quiet) up[`reads/${chatId}/${uid}`] = now;
       await D.update(root, up);
     },
@@ -551,7 +551,7 @@ export async function createFirebaseBackend() {
       if (opts.reply?.id && opts.reply?.q) { msg.rp = String(opts.reply.id).slice(0, 30); msg.rq = String(opts.reply.q).slice(0, 60); }
       const up = { [`messages/${chatId}/${key}`]: msg };
       for (const m of await recipients(chatId, uid, peerUid, opts.group)) {
-        up[`userChats/${m}/${chatId}/l`] = preview; up[`userChats/${m}/${chatId}/t`] = now; up[`userChats/${m}/${chatId}/lu`] = uid;
+        up[`userChats/${m}/${chatId}/l`] = preview; up[`userChats/${m}/${chatId}/t`] = now; up[`userChats/${m}/${chatId}/lu`] = uid; if (m !== uid) up[`userChats/${m}/${chatId}/u`] = D.increment(1);
       }
       await D.update(root, up);
     },
@@ -676,6 +676,13 @@ export async function createFirebaseBackend() {
       snap.forEach((c) => { const v = c.val(); if (v && v.u === peerUid) out.push({ x: String(v.x || ''), t: Number(v.t) || 0 }); });
       return out.slice(-n);
     },
+    /** v6.13.4: 내 목록에서만 쓰는 대화방 이름(pn, 빈 값이면 원래 이름)과 상단 고정(pin = 고정한 시각, 0 이면 해제) */
+    async setChatMeta(uid, chatId, meta) {
+      const up = {};
+      if ('pn' in meta) up[`userChats/${uid}/${chatId}/pn`] = meta.pn ? String(meta.pn).slice(0, 20) : null;
+      if ('pin' in meta) up[`userChats/${uid}/${chatId}/pin`] = meta.pin ? Date.now() : null;
+      await D.update(root, up);
+    },
     async leaveChat(uid, chatId) { await D.update(ref(`userChats/${uid}/${chatId}`), { h: ts() }); },
     /** v6.12.8: 채팅 이미지(JPEG data URI, 6만 자 이하). 본문 x 는 자리표시 문구, 실제 그림은 im */
     async sendImage(chatId, uid, uri, peerUid, opts = {}) {
@@ -685,7 +692,7 @@ export async function createFirebaseBackend() {
       const m = { u: uid, x: text, t: now, k: 'img', im: uri };
       if (opts.group && opts.name) m.un = String(opts.name).slice(0, 20);
       const up = { [`messages/${chatId}/${key}`]: m };
-      for (const r of await recipients(chatId, uid, peerUid, opts.group)) { up[`userChats/${r}/${chatId}/l`] = preview; up[`userChats/${r}/${chatId}/t`] = now; up[`userChats/${r}/${chatId}/lu`] = uid; }
+      for (const r of await recipients(chatId, uid, peerUid, opts.group)) { up[`userChats/${r}/${chatId}/l`] = preview; up[`userChats/${r}/${chatId}/t`] = now; up[`userChats/${r}/${chatId}/lu`] = uid; if (r !== uid) up[`userChats/${r}/${chatId}/u`] = D.increment(1); }
       await D.update(root, up);
     },
     async sendMeetup(chatId, uid, card, peerUid, opts = {}) {
@@ -701,7 +708,7 @@ export async function createFirebaseBackend() {
       if (card.la != null) { m.mla = card.la; m.mlo = card.lo; }
       const up = { [`messages/${chatId}/${key}`]: m };
       for (const r of await recipients(chatId, uid, peerUid, opts.group)) {
-        up[`userChats/${r}/${chatId}/l`] = preview; up[`userChats/${r}/${chatId}/t`] = now; up[`userChats/${r}/${chatId}/lu`] = uid;
+        up[`userChats/${r}/${chatId}/l`] = preview; up[`userChats/${r}/${chatId}/t`] = now; up[`userChats/${r}/${chatId}/lu`] = uid; if (r !== uid) up[`userChats/${r}/${chatId}/u`] = D.increment(1);
       }
       await D.update(root, up);
     },

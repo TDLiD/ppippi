@@ -137,10 +137,14 @@ export async function startApp() {
   const savePrefs = () => { const s = store.get(); save('prefs', { ...load('prefs', {}), radius: s.radius, visible: s.visible, autoRadius: s.autoRadius }); };
 
   // v3.4.0: 차단한 상대의 채팅방과 '숨긴' 채팅방(새 메시지가 오면 다시 나타남)은 목록에서 뺀다
+  const PIN_MAX = 5;
   let rawChats = [];
   const paintChats = () => {
     const b = new Set(store.get().blocked);
-    store.set({ chats: rawChats.filter((c) => !b.has(c.w) && !(c.h && c.t <= c.h)) });
+    // v6.13.4: 내가 붙인 이름(pn)이 있으면 그 이름으로, 상단 고정(pin)은 맨 위(고정한 순서 최신 먼저), 나머지는 최근 메시지 순
+    const list = rawChats.filter((c) => !b.has(c.w) && !(c.h && c.t <= c.h)).map((c) => (c.pn ? { ...c, n: c.pn, on: c.n } : c));
+    list.sort((x, y) => ((y.pin > 0) - (x.pin > 0)) || (x.pin > 0 && y.pin > 0 ? y.pin - x.pin : y.t - x.t));
+    store.set({ chats: list });
   };
 
   const pubInflight = new Set();
@@ -849,6 +853,20 @@ export async function startApp() {
       if (chat) msgs = await backend.getRecentMessages(chat.id, uid, REPORT.MAX_MSGS).catch(() => []);
       const ok = await safe(() => backend.report({ by: s.user.uid, target: uid, why, d: String(desc || '').trim().slice(0, 300), ctx: c, msgs: msgs.map((m) => ({ x: String(m.x).slice(0, REPORT.MSG_CHARS), t: m.t })) }).then(() => true), t('err.report'));
       if (ok) { save('reportLog', [...log, now]); toast(t('ok.reported'), 'ok'); }
+      return Boolean(ok);
+    },
+    /** v6.13.4: 대화방 이름 바꾸기(내 화면에서만. 빈 값이면 원래 이름으로) */
+    async setChatName(chatId, name) {
+      const pn = String(name || '').trim().slice(0, 20);
+      const ok = await safe(() => backend.setChatMeta(store.get().user.uid, chatId, { pn }).then(() => true), t('err.generic'));
+      if (ok) toast(t(pn ? 'inbox.renamed' : 'inbox.renameReset'), 'ok');
+      return Boolean(ok);
+    },
+    /** v6.13.4: 상단 고정/해제(최대 PIN_MAX 개) */
+    async setChatPin(chatId, on) {
+      if (on && rawChats.filter((c) => c.pin > 0 && c.id !== chatId).length >= PIN_MAX) { toast(t('inbox.pinMax', { n: PIN_MAX }), 'error'); return false; }
+      const ok = await safe(() => backend.setChatMeta(store.get().user.uid, chatId, { pin: on }).then(() => true), t('err.generic'));
+      if (ok) toast(t(on ? 'inbox.pinned' : 'inbox.unpinned'), 'ok');
       return Boolean(ok);
     },
     /** 대화방 숨기기(나가기): 내 목록에서만 사라지고 새 메시지가 오면 다시 나타난다. 상대에게는 알리지 않는다 */
