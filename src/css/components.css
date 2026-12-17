@@ -775,3 +775,8 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
 
 /* v6.14.6: 화면 불러오기 실패 안내 */
 .router-fail { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 48px 20px; color: var(--muted, #aab); }
+/* v6.14.7: 번역 도착 언어 고르기 */
+.tr-langs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tr-lang { padding: 3px 9px; border: 1px solid rgba(127, 127, 127, .55); border-radius: 12px; background: transparent; color: inherit; font-size: 12px; opacity: .7; cursor: pointer; }
+.tr-lang.on, .tr-lang[aria-pressed='true'] { opacity: 1; border-color: currentColor; font-weight: 700; background: rgba(127, 127, 127, .18); }
+@media (max-width: 699px) { .tr-lang { min-height: 34px; padding: 6px 12px; } }

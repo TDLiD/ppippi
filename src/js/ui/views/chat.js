@@ -26,7 +26,7 @@ import { fetchWeather } from '../../services/placeinfo.js';
 import { openProfilePopup } from '../components/profile-popup.js';
 import { parsePager, encodePager, pagerAlert } from '../../services/pager.js';
 import { pagerBubble, openPagerSheet } from '../components/pager-sheet.js';
-import { translateNative, webTranslateUrl, nativeSupported } from '../../services/translate.js';
+import { translateNative, webTranslateUrl, nativeSupported, detectScript } from '../../services/translate.js';
 
 const LOCALES = { ko: 'ko-KR', en: 'en-US', id: 'id-ID', ja: 'ja-JP', zh: 'zh-CN' };
 const dayKey = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
@@ -54,19 +54,42 @@ function bubbleOf(text, { mask = false } = {}) {
   }));
 }
 
+/** v6.14.7: 번역 도착 언어를 고를 수 있다(한국어 · English · Bahasa Indonesia, 내 화면 언어가 일본어·중국어면 그것도).
+ *  처음엔 지난번에 고른 언어(없으면 내 화면 언어)로 번역하고, 원문이 이미 그 언어면 다른 언어로 자동 전환한다. */
+const TR_NAMES = { ko: '한국어', en: 'English', id: 'Bahasa Indonesia', ja: '日本語', zh: '中文' };
+const trLangs = () => { const mine = getLang(); return ['ko', 'en', 'id', ...(TR_NAMES[mine] && !['ko', 'en', 'id'].includes(mine) ? [mine] : [])]; };
+function trFirstTarget(text) {
+  const pref = load('prefs', {}).trTo; const langs = trLangs();
+  const to = langs.includes(pref) ? pref : getLang(); const src = detectScript(text);
+  if (src && src === to) return langs.find((l) => l !== src && l !== to) || to;
+  return to;
+}
 /** v6.2.0: 받은 말풍선에 '번역' 버튼 — 기기 안 번역(지원 시) 또는 눌렀을 때만 Google 번역 새 탭 */
 function withTranslate(bubble, text, hint) {
   if (bubble.dataset.kind || !String(text || '').trim()) return bubble;
-  const to = getLang();
-  const out = h('div', { class: 'tr-out', hidden: true });
+  const res = h('div', { class: 'tr-res' });
+  const bar = h('div', { class: 'tr-langs', role: 'group', 'aria-label': t('tr.to') });
+  const out = h('div', { class: 'tr-out', hidden: true }, res, bar);
   const btn = h('button', { type: 'button', class: 'tr-btn', dataset: { act: 'translate' }, text: `🌐 ${t('tr.btn')}`, title: nativeSupported() ? t('tr.noteNative') : t('tr.noteWeb') });
-  btn.addEventListener('click', async () => {
-    if (!out.hidden) { out.hidden = true; return; }
-    out.hidden = false; setText(out, t('tr.busy'));
+  const chips = trLangs().map((l) => { const c = h('button', { type: 'button', class: 'tr-lang', dataset: { to: l }, 'aria-pressed': 'false', text: TR_NAMES[l] }); c.addEventListener('click', () => run(l, false)); bar.append(c); return c; });
+  let seq = 0;
+  async function run(to, auto) {
+    const my = ++seq;
+    for (const c of chips) { const on = c.dataset.to === to; c.setAttribute('aria-pressed', String(on)); c.classList.toggle('on', on); }
+    setText(res, t('tr.busy'));
     const r = await translateNative(text, to, { hint });
-    if (r.ok) { setText(out, r.text); return; }
-    if (r.reason === 'same') { setText(out, t('tr.same')); return; }
-    out.replaceChildren(h('a', { href: webTranslateUrl(text, to), target: '_blank', rel: 'noopener noreferrer', text: t('tr.web') }), h('small', { class: 'muted', text: ` ${t('tr.noteWeb')}` }));
+    if (my !== seq) return; // 그 사이 다른 언어를 눌렀다
+    if (r.ok) { setText(res, r.text); save('prefs', { ...load('prefs', {}), trTo: to }); return; }
+    if (r.reason === 'same') {
+      const alt = auto ? trLangs().find((l) => l !== to && l !== r.from) : null; // 처음 열 때만 자동으로 다른 언어로
+      if (alt) { run(alt, false); return; }
+      setText(res, t('tr.sameLang', { lang: TR_NAMES[to] })); return;
+    }
+    res.replaceChildren(h('a', { href: webTranslateUrl(text, to), target: '_blank', rel: 'noopener noreferrer', text: `${t('tr.web')} (${TR_NAMES[to]})` }), h('small', { class: 'muted', text: ` ${t('tr.noteWeb')}` }));
+  }
+  btn.addEventListener('click', () => {
+    if (!out.hidden) { out.hidden = true; return; }
+    out.hidden = false; run(trFirstTarget(text), true);
   });
   bubble.append(btn, out);
   return bubble;

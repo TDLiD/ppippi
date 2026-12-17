@@ -180,6 +180,8 @@ export const id = {
   "tr.btn": "Terjemahkan",
   "tr.busy": "Menerjemahkan…",
   "tr.same": "Sudah dalam bahasa Anda",
+  "tr.to": "Terjemahkan ke",
+  "tr.sameLang": "Teks ini sudah dalam {lang}",
   "tr.web": "Lihat di Google Terjemahan",
   "tr.noteNative": "Diterjemahkan di perangkat Anda (tidak dikirim keluar)",
   "tr.noteWeb": "Browser ini tidak punya terjemahan bawaan; menekan akan membuka Google Terjemahan di tab baru.",

@@ -180,6 +180,8 @@ export const ja = {
   "tr.btn": "翻訳",
   "tr.busy": "翻訳中…",
   "tr.same": "すでにあなたの言語です",
+  "tr.to": "翻訳先の言語",
+  "tr.sameLang": "すでに{lang}で書かれています",
   "tr.web": "Google翻訳で見る",
   "tr.noteNative": "端末内で翻訳します（外部へ送信しません）",
   "tr.noteWeb": "このブラウザは内蔵翻訳に未対応のため、押すとGoogle翻訳が新しいタブで開きます。",

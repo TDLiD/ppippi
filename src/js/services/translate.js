@@ -13,6 +13,14 @@ export function webTranslateUrl(text, to) {
 }
 export function nativeSupported(g = globalThis) { return typeof g.Translator?.create === 'function'; }
 
+const ID_W = new Set('yang dan di ini itu saya aku kamu kau tidak nggak gak ga ya apa dengan untuk ke dari mau sudah udah belum bisa banget sih dong kok lagi juga aja saja akan ada atau karena kalau jadi sama terima kasih selamat pagi siang sore malam halo kabar bagus senang sekali kita kami mereka dia anda bukan sangat masih cuma tapi tetapi sedang hari besok kemarin'.split(' '));
+const EN_W = new Set("the and is are was were you your i me my to of in it that this what have has for with hello hi thanks thank please good morning night how not do does did will would can could just so but or be been very really love like want need see you're it's i'm dont don't today tomorrow yesterday".split(' '));
+/** 영어/인니어 보조 판별: 흔한 단어 수를 비교해 차이가 날 때만 답한다(언어 감지 기능이 없는 브라우저용) */
+export function guessLatin(text) {
+  let id = 0; let en = 0;
+  for (const w of String(text || '').toLowerCase().match(/[a-z']+/g) || []) { if (ID_W.has(w)) id += 1; if (EN_W.has(w)) en += 1; }
+  return id > en ? 'id' : en > id ? 'en' : '';
+}
 async function detectLatin(text, hint, g) {
   try {
     if (typeof g.LanguageDetector?.create === 'function') {
@@ -20,7 +28,7 @@ async function detectLatin(text, hint, g) {
       const top = r?.[0]?.detectedLanguage; if (top === 'id' || top === 'en') return top;
     }
   } catch { /* 무시 */ }
-  return hint || 'en';
+  return guessLatin(text) || hint || 'en';
 }
 /** → { ok:true, text, from } | { ok:false, reason:'same'|'unsupported'|'failed' } */
 export async function translateNative(text, to, { hint = '', g = globalThis, timeoutMs = 20000 } = {}) {

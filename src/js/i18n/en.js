@@ -180,6 +180,8 @@ export const en = {
   "tr.btn": "Translate",
   "tr.busy": "Translating…",
   "tr.same": "This is already in your language",
+  "tr.to": "Translate to",
+  "tr.sameLang": "This is already written in {lang}",
   "tr.web": "View in Google Translate",
   "tr.noteNative": "Translated on your device (nothing is sent out)",
   "tr.noteWeb": "This browser has no built-in translation; tapping opens Google Translate in a new tab.",

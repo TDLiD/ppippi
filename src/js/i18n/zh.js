@@ -180,6 +180,8 @@ export const zh = {
   "tr.btn": "翻译",
   "tr.busy": "翻译中…",
   "tr.same": "已经是你的语言",
+  "tr.to": "翻译成",
+  "tr.sameLang": "这已经是{lang}了",
   "tr.web": "在 Google 翻译中查看",
   "tr.noteNative": "在本机翻译（不会发送到外部）",
   "tr.noteWeb": "此浏览器不支持内置翻译，点击后会在新标签页打开 Google 翻译。",

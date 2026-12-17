@@ -180,6 +180,8 @@ export const ko = {
   "tr.btn": "번역",
   "tr.busy": "번역 중…",
   "tr.same": "내 언어와 같은 글이에요",
+  "tr.to": "번역할 언어",
+  "tr.sameLang": "이미 {lang}(으)로 쓰인 글이에요",
   "tr.web": "Google 번역에서 보기",
   "tr.noteNative": "기기 안에서 번역해요 (밖으로 보내지 않아요)",
   "tr.noteWeb": "이 브라우저는 앱 안 번역을 지원하지 않아, 누르면 Google 번역 페이지가 새 탭으로 열려요.",
