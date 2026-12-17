@@ -120,7 +120,8 @@ export function createBgm(opts = {}) {
   // 음원이 실제로 있을 때만 사용(없으면 버튼도 만들지 않음 — 파일을 넣기 전에도 화면이 깨지지 않게)
   fetch(BGM_SRC, { method: 'HEAD' }).then((r) => {
     if (gone || !r.ok) return;
-    audio.src = BGM_SRC; audio.preload = 'auto'; el.hidden = false; paint();
+    audio.src = BGM_SRC; audio.preload = 'metadata'; // v6.14.0: 423KB 를 첫 화면에서 미리 받지 않고, 재생을 누를 때 받는다
+    el.hidden = false; paint();
     if (want) play();
   }).catch(() => { /* 오프라인 등: 조용히 포기 */ });
 

@@ -23,8 +23,8 @@ import { createWhoPanel } from '../components/who-panel.js';
 
 // v6.0.1: Leaflet 을 앱과 같은 출처(assets/vendor/leaflet)에서 받는다 — unpkg 의 리다이렉트·DNS·TLS 왕복이 사라져 모바일에서 지도가 훨씬 빨리 뜬다(서비스 워커 캐시 대상이기도 함)
 export const LEAFLET = {
-  css: new URL('../../../../assets/vendor/leaflet/leaflet.css', import.meta.url).href,
-  js: new URL('../../../../assets/vendor/leaflet/leaflet.js', import.meta.url).href,
+  css: new URL('assets/vendor/leaflet/leaflet.css', document.baseURI).href, // v6.14.0: 번들(dist)에서도 같은 경로가 되도록 문서 기준
+  js: new URL('assets/vendor/leaflet/leaflet.js', document.baseURI).href,
 };
 const BRAND = '#ff5a4f';
 

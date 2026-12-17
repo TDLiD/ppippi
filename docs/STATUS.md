@@ -322,6 +322,15 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-72. v6.14.0 — 성능·반응형 개선(번들 빌드, 애니메이션 가드, PC·태블릿 2단, 터치 영역)
+- **번들 빌드** `npm run build` → `dist/` (esbuild): JS 모듈 165개를 엔트리 84KB + 분할 조각으로(관리자·언어·지도 등은 필요할 때), 압축. 첫 방문 요청 110개 → 약 65개(이미지·음악 포함; JS 40→조각, 정적 의존 조각은 modulepreload 로 한꺼번에), JS 630KB → 385KB, CSS 205KB → 160KB(9개 → 5묶음). 소스 `index.html` 은 개발용 그대로(`python -m http.server`), `dist/index.html` 은 빌드가 다시 쓴다(`__PPIPPI_BUNDLED__`).
+  - CSS: 적용 순서를 보존한 5묶음(a=tokens·layout·components·premium, t=tabs, l=landing, d=dashboard, z=trust·footer). 로그인 기록(authHint) 있으면 t·d 를, 없으면 l 만 렌더링을 막고 나머지는 `media=print→all` 로 뒤에서 받는다.
+  - 경로 의존 수정: 지도(Leaflet)·관리자 vendor 는 `document.baseURI` 기준. dist 에는 `src/css/admin.css`(압축), `src/js/config/version.js`(새 버전 알림), 관리자 vendor 텍스트, assets, sw.js, manifest 가 함께 복사된다.
+  - **배포**: 지금처럼 루트(main)에서 서빙해도 동작(번들 없이). 번들을 쓰려면 `docs/ops/pages-deploy.yml` 을 `.github/workflows/` 에 넣고 Settings → Pages → Source 를 **GitHub Actions** 로 바꾼다(빌드 후 dist 만 게시).
+- **애니메이션 가드** `ui/anim-guard.js`: 끝없이 반복되는 애니메이션만, 화면 밖이면 pause/보이면 play(IntersectionObserver, 새 화면은 hashchange·DOM 변경 후 0.7초 뒤 다시 검사). 화면 고정 날씨 레이어는 제외. (저사양 'lite'에서도 날씨는 끄지 않는다 — v6.12.9 결정 유지.)
+- **PC·태블릿 2단**: 홈(주변)은 ≥1000px 에서 왼쪽 '오늘의 추천·필터'(sticky) + 오른쪽 목록 2단(`nb-side`/`nb-main`, 모바일은 `display:contents` 로 변화 없음). 태블릿(700~999px): 목록 2열, 대시보드 '할 일 | 추천' 나란히. (대시보드의 PC 12칸 그리드는 이미 있었음)
+- **터치 영역**: 신뢰 칩·푸터 링크 44px·지도 배율 칩 40px·팝업 닫기 40px·검색창 40px·체크박스 22px 등. (언어·로그아웃 버튼은 이미 ::after 로 확대돼 있었다)
+
 ## 0-71. v6.13.9 — 날씨 × 시간대 사진 배경(16장+)
 - 사용자 첨부 4×4 그림(맑음/흐림/비·천둥/눈 × 아침/점심/오후/저녁)을 잘라 `assets/wx/<날씨>-<시간대>.webp` 18장(합계 약 140KB, 라벨 글자 부분은 제외하고 오른쪽 영역만 사용). 이전 5장(sun/cloud/storm/snow/rays)은 제거.
 - 시간대 `wxTod(w, hour)`: 해가 졌으면(`day=0`) night, 낮엔 기기 시각으로 아침(05~10)·점심(11~14)·오후(15~18)·그 외 evening/night. 그림의 Morning/Noon/Evening/Night = 아침/점심/오후/저녁.

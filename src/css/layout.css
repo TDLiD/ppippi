@@ -321,3 +321,27 @@ html.lite .boot-skel i { animation: none; }
   .topbar .trust-chip .tc-lv { display: none; }
   .topbar .trust-chip { padding: 4px 8px; gap: 4px; font-size: 12px; }
 }
+
+/* ───────── v6.14.0: PC·태블릿 2단 배치 · 터치 영역 보강 ───────── */
+.nb-side, .nb-main { display: contents; } /* 모바일: 래퍼가 없는 것과 같다 */
+@media (min-width: 1000px) {
+  .page-nearby { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: 16px 24px; align-items: start; max-width: min(1480px, 100%); }
+  .page-nearby > .page-hero { grid-column: 1 / -1; }
+  .nb-side, .nb-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .nb-side { position: sticky; top: 12px; max-height: calc(100dvh - var(--top-h, 56px) - 28px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 2px; }
+  .nb-main .list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+}
+@media (min-width: 1500px) { .nb-main .list { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); } }
+@media (min-width: 700px) and (max-width: 999px) { /* 태블릿(사이드 메뉴 옆): 목록은 2열 */
+  .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+}
+@media (pointer: coarse) { /* 작은 터치 대상 보강(보이는 크기는 그대로, 누를 수 있는 영역만 확대) */
+  .trust-chip { position: relative; } .trust-chip::after { content: ''; position: absolute; inset: -6px -2px; }
+  .site-footer .sf-links a { min-height: 44px; }
+  .ms-chip { min-height: 40px; }
+  .pop .x { min-width: 40px; min-height: 40px; }
+  .map-search-in { min-height: 40px; }
+  .chk-inline input[type='checkbox'] { width: 22px; height: 22px; }
+}
+.statusline { flex-wrap: wrap; row-gap: 8px; } /* v6.14.0: 열이 좁아져도 '1명 방금 갱신' 이 세로로 쪼개지지 않게 */
+.statusline > :first-child { flex: 1 1 150px; min-width: 120px; }

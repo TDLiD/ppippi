@@ -100,3 +100,21 @@ test('v6.13.9 날씨 배경: 날씨×시간대 사진(상단, 작고 반투명),
   assert.match(css, /\.wx-photo \{[^}]*height: min\(30vh, 230px\)[^}]*pointer-events: none/);
   assert.match(css, /\.wx-fixed \.wx-sky, \.wx-fixed \.wx-cl, \.wx-fixed \.wx-sun/);
 });
+
+test('v6.14.0 빌드·애니메이션 가드·2단 배치·터치 영역', async () => {
+  const b = read('scripts/build.mjs');
+  assert.match(b, /splitting: true/); assert.match(b, /minify: true/); assert.match(b, /__PPIPPI_BUNDLED__/);
+  assert.match(read('index.html'), /var BUNDLED = !!window\.__PPIPPI_BUNDLED__/);
+  assert.ok(!/import\.meta\.url/.test(read('src/js/ui/views/map.js').split('export const LEAFLET')[1].split('};')[0]), '지도 경로는 문서 기준(번들 호환)');
+  assert.match(read('src/js/ui/admin/browser-api.js'), /document\.baseURI/);
+  const { isLooping, startAnimGuard } = await import('../../src/js/ui/anim-guard.js');
+  assert.equal(isLooping({ effect: { getComputedTiming: () => ({ iterations: Infinity }) }, playState: 'running' }), true);
+  assert.equal(isLooping({ effect: { getComputedTiming: () => ({ iterations: 1 }) }, playState: 'running' }), false);
+  assert.equal(isLooping({ effect: { getComputedTiming: () => ({ iterations: Infinity }) }, playState: 'finished' }), false);
+  assert.equal(typeof startAnimGuard({ IO: null }).stop, 'function', 'IntersectionObserver 가 없으면 아무것도 하지 않는다');
+  assert.match(read('src/js/main.js'), /startAnimGuard\(\)/);
+  const nb = read('src/js/ui/views/nearby.js'); assert.match(nb, /class: 'nb-side'/); assert.match(nb, /class: 'nb-main'/);
+  const css = read('src/css/layout.css');
+  assert.match(css, /\.nb-side, \.nb-main \{ display: contents; \}/); assert.match(css, /\.page-nearby \{ display: grid; grid-template-columns: minmax\(300px, 360px\)/);
+  assert.match(css, /\.trust-chip::after/); assert.match(read('src/css/dashboard.css'), /태블릿 — 할 일 \| 추천/);
+});

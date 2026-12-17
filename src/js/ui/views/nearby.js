@@ -105,14 +105,17 @@ export function mount(root) {
   root.append(
     h('section', { class: 'page page-nearby' },
       pageHero('nearby'),
-      daily.el,
-      h('a', { class: 'panel ev-link', id: 'ev-link', href: '#/events' }, h('strong', { text: `🗓️ ${t('ev.title')}` }), h('span', { class: 'muted small', text: t('ev.linkSub') })),
-      h('div', { class: 'toolbar scopebar' }, scopeBar),
-      radioBar,
-      countryBar,
-      filterBar,
-      h('div', { class: 'statusline' }, statusText, ghost, modeBar, sortSel, refreshBtn),
-      errBox, pubBox, autoBox, nudge, gate, skeleton, deck.el, list, empty, onlineHead, onlineList,
+      // v6.14.0: PC(≥1000px)는 왼쪽 '오늘의 추천·필터' 열 + 오른쪽 목록 열의 2단. 모바일·태블릿 세로에서는 래퍼가 display:contents 라 예전과 똑같다
+      h('div', { class: 'nb-side' },
+        daily.el,
+        h('a', { class: 'panel ev-link', id: 'ev-link', href: '#/events' }, h('strong', { text: `🗓️ ${t('ev.title')}` }), h('span', { class: 'muted small', text: t('ev.linkSub') })),
+        h('div', { class: 'toolbar scopebar' }, scopeBar),
+        radioBar,
+        countryBar,
+        filterBar),
+      h('div', { class: 'nb-main' },
+        h('div', { class: 'statusline' }, statusText, ghost, modeBar, sortSel, refreshBtn),
+        errBox, pubBox, autoBox, nudge, gate, skeleton, deck.el, list, empty, onlineHead, onlineList),
     ),
   );
 

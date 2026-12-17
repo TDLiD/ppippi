@@ -309,3 +309,12 @@
 
 /* 모션 줄이기 */
 @media (prefers-reduced-motion: reduce) { .dh-title { animation: none; } .dash-tile, .dtd-row { transition: none; } }
+
+/* v6.14.0: 태블릿 — 할 일 | 추천 을 나란히(PC 와 같은 순서) */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .page-dash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-dash > * { grid-column: 1 / -1; min-width: 0; }
+  .page-dash > .dash-hero { order: 0; } .page-dash > .dash-tiles { order: 1; } .page-dash > .dash-quick { order: 2; } .page-dash > .dash-todo { order: 3; grid-column: span 1; } .page-dash > .dash-grid { order: 4; grid-column: span 1; } .page-dash > .dash-trio { order: 5; } .page-dash > .dash-place { order: 6; }
+  .page-dash:has(.dash-picks .daily[hidden]) > .dash-todo { grid-column: 1 / -1; }
+  .page-dash:has(.dash-picks .daily[hidden]) > .dash-grid { display: none; }
+}

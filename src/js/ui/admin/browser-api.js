@@ -15,7 +15,7 @@ const cryptoShim = {
 };
 export async function loadCore() {
   const run = (src, req) => { const mod = { exports: {} }; new Function('require', 'module', 'exports', 'process', src)(req, mod, mod.exports, { version: 'browser' }); return mod.exports; };
-  const [src, tsrc] = await Promise.all(['admin-core', 'trust-core'].map(async (n) => (await fetch(new URL(`./vendor/${n}.src.txt`, import.meta.url), { cache: 'no-cache' })).text()));
+  const [src, tsrc] = await Promise.all(['admin-core', 'trust-core'].map(async (n) => (await fetch(new URL(`src/js/ui/admin/vendor/${n}.src.txt`, document.baseURI), { cache: 'no-cache' })).text()));
   const trust = run(tsrc, (id) => { throw new Error(`NO_MODULE:${id}`); });
   return run(src, (id) => { if (id === 'node:crypto' || id === 'crypto') return cryptoShim; if (id === './trust-core') return trust; throw new Error(`NO_MODULE:${id}`); });
 }

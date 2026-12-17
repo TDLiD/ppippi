@@ -1,0 +1,29 @@
+# v6.14.0: 번들(dist)을 GitHub Pages 에 게시한다. 사용법
+#  1) 이 파일을 `.github/workflows/pages-deploy.yml` 로 복사(커밋·푸시)
+#  2) 저장소 Settings → Pages → Build and deployment → Source 를 **GitHub Actions** 로 변경
+#  3) main 에 푸시하면 테스트 → `npm run build` → dist 게시. (되돌리려면 Source 를 'Deploy from a branch / main / root' 로)
+name: pages-deploy
+on:
+  push: { branches: [main, master] }
+  workflow_dispatch: {}
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4

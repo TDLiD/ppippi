@@ -25,6 +25,7 @@ import { t, getLang, setLang } from './i18n/index.js';
 import { load } from './utils/storage.js';
 import { initInstall } from './services/install.js';
 import { startUpdateCheck } from './services/updatecheck.js';
+import { startAnimGuard } from './ui/anim-guard.js';
 
 // v5.0.0: 관리자 센터(#/admin*)는 일반 회원 앱(위치·접속·채팅 등)을 전혀 시작하지 않는 별도 앱으로 부팅한다.
 const isAdminHash = () => /^#\/admin(-login)?(\/|$|\?)/.test(location.hash);
@@ -269,6 +270,7 @@ function bootMember() {
     idle(next, { timeout: 4000 });
   });
   initInstall();
+  startAnimGuard(); // v6.14.0: 화면 밖·반복 애니메이션 일시정지(CPU·배터리 절약)
   // v6.1.0: 열어 둔 사이 새 버전이 나오면 새로고침 안내(자동 새로고침은 입력 중인 내용을 잃을 수 있어 하지 않는다)
   startUpdateCheck({ current: VERSION, onNew: () => {
     const bar = document.createElement('div'); bar.className = 'update-bar'; bar.setAttribute('role', 'status');
