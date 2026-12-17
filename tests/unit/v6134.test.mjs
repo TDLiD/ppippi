@@ -76,3 +76,10 @@ test('v6.13.6 날씨 효과: 메인·대시보드는 강하게(입자·구름·�
   // 번쩍임은 한 주기에 2번, 6.5초 주기 → 1초에 3번(WCAG) 이내
   assert.match(css, /wx-flash-strong 6\.5s/);
 });
+
+test('v6.13.7 그룹 나가기: 마지막 멤버가 나가 members 가 비어도 chats 검증이 통과해야 한다', () => {
+  const r = JSON.parse(read('firebase/database.rules.json')).rules.chats.$chatId;
+  assert.ok(!/'members'/.test(r['.validate'].split('&&')[0]), 'members 필수 검증 제거');
+  assert.match(r['.validate'], /hasChildren\(\['a', 't'\]\)/);
+  assert.match(r['.write'], /newData\.child\('members'\)\.child\(auth\.uid\)\.val\(\) === true/, '생성 시에는 여전히 본인이 멤버여야 함');
+});

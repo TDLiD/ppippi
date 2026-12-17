@@ -322,6 +322,11 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-69. v6.13.7 — 그룹 나가기 "문제가 생겼어요"(permission_denied)
+- 증상: 그룹 나가기 → `update at / failed: permission_denied`. 원인(코드·규칙 분석, 에뮬레이터 미검증): `leaveGroup` 이 `chats/{id}/members/{uid}` 를 지우는데, 마지막 멤버가 나가면 `members` 가 비어 `chats.$chatId.validate`(`hasChildren(['a','members','t'])`)가 실패해 멀티 경로 업데이트 전체가 거부됨.
+- 수정: 규칙 validate 를 `hasChildren(['a','t'])` 로 완화(생성은 write 규칙이 여전히 본인 멤버 등록을 요구). 마지막 멤버가 나간 방은 읽을 수 있는 사람이 없는 빈 껍데기로 남는다(서버 없이 삭제 불가).
+- **규칙 배포 필요**(`firebase deploy --only database`). 코드 변경은 버전 표기뿐.
+
 ## 0-68. v6.13.6 — 관리자 '회원 생성' 서버 없이 + 메인·대시보드 날씨 효과 강화
 - **회원 생성**: 브라우저 직접 모드에서도 버튼이 활성. `browser-api.js` `createMemberDirect` — 별도 Firebase 앱(`ppippi-create-…`)으로 `createUserWithEmailAndPassword`(임시 무작위 비밀번호) → 새 계정 본인 권한으로 `usernames`·`loginIds`·`emailIdx`·`accounts` 기록(일반 가입과 같은 규칙) → 관리자 세션은 유지, 보조 앱은 삭제. 실패하면 방금 만든 계정을 지운다. 관리자 이메일이 이미 Auth 에 있으면(구글 가입 등) `EMAIL_TAKEN`.
   - 가입 방식 `비밀번호 설정 링크`: Firebase 가 해당 이메일로 비밀번호 설정 메일 발송(링크 자체는 서버만 만들 수 있어 화면에 안 보임). `임시 비밀번호`: 화면에 한 번만 표시(저장·로그 없음).
