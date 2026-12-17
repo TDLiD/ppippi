@@ -1,4 +1,4 @@
-"""v6.14.3: 휴대폰에서 음악 위젯이 하단 탭바에 가려지지 않는다 · 채팅 머리글 320px · 가로 모드."""
+"""v6.14.5: 휴대폰에서 음악 위젯이 하단 탭바에 가려지지 않는다 · 채팅 머리글 320px · 가로 모드."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):
@@ -15,7 +15,7 @@ with sync_playwright() as pw:
         g=p.evaluate("(()=>{const b=document.querySelector('.bgm-wrap').getBoundingClientRect(),t=document.querySelector('#tabbar').getBoundingClientRect();return [Math.round(b.bottom),Math.round(t.top)]})()")
         check(f'{w}x{h} 음악 위젯이 탭바 위에 있음', g[0]<=g[1], str(g))
         # 가운데를 눌러 실제로 눌리는지(다른 요소가 덮고 있지 않은지)
-        top=p.evaluate("(()=>{const r=document.querySelector('.bgm-art').getBoundingClientRect();const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!e&&!!e.closest('.bgm-wrap')})()")
+        top=p.evaluate("(()=>{const r=document.querySelector('.bgm-video').getBoundingClientRect();const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!e&&!!e.closest('.bgm-wrap')})()")
         check(f'{w}x{h} 썸네일이 가려지지 않고 눌림', top)
         ctx.close()
     ctx,p=login(b,320,568)

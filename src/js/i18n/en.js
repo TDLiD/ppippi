@@ -148,6 +148,7 @@ export const en = {
   "pub.fix": "Use GPS and post my location",
   "bgm.mute": "Turn music off",
   "bgm.play": "Turn music on",
+  "bgm.view": "Full screen",
   "upd.msg": "A new version is available.",
   "upd.reload": "Reload",
   "inv.title": "Invite friends",

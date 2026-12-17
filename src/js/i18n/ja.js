@@ -148,6 +148,7 @@ export const ja = {
   "pub.fix": "GPSで位置を送信",
   "bgm.mute": "BGMをオフ",
   "bgm.play": "BGMをオン",
+  "bgm.view": "大きく表示",
   "upd.msg": "新しいバージョンがあります。",
   "upd.reload": "再読み込み",
   "inv.title": "友だちを招待",

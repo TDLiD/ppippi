@@ -148,6 +148,7 @@ export const zh = {
   "pub.fix": "用GPS上传位置",
   "bgm.mute": "关闭背景音乐",
   "bgm.play": "开启背景音乐",
+  "bgm.view": "全屏",
   "upd.msg": "有新版本可用。",
   "upd.reload": "刷新",
   "inv.title": "邀请朋友",

@@ -148,6 +148,7 @@ export const id = {
   "pub.fix": "Pakai GPS & kirim lokasi",
   "bgm.mute": "Matikan musik",
   "bgm.play": "Nyalakan musik",
+  "bgm.view": "Layar penuh",
   "upd.msg": "Versi baru tersedia.",
   "upd.reload": "Muat ulang",
   "inv.title": "Undang teman",

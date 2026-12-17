@@ -399,6 +399,6 @@ export function mount(root) {
   }
   root.append(wrap);
   if (isInviteVisit() && s.phase !== 'ready') { try { if (!sessionStorage.getItem('ppippi.invSeen')) { sessionStorage.setItem('ppippi.invSeen', '1'); setTimeout(() => toast(t('inv.welcome'), 'ok', 6000), 800); } } catch { /* 무시 */ } } // v6.1.0: 초대 링크로 온 사람에게 환영 안내
-  const bgm = createBgm(s.phase === 'ready' && s.user && s.profile?.e ? { avatar: s.profile.e, uid: s.user.uid } : {}); root.append(bgm.el); // v6.0.11: 배경음악(음원이 있을 때만 버튼 표시)
+  const bgm = createBgm({ loggedIn: s.phase === 'ready' }); root.append(bgm.el); // v6.0.11: 배경음악(음원이 있을 때만 버튼 표시)
   return { unmount() { unWx(); bgm.destroy(); try { unPgAll?.(); } catch { /* 무시 */ } clearTimeout(slowTimer); unHome?.(); unMe?.(); unMe = null; unMq?.(); unMq = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
 }

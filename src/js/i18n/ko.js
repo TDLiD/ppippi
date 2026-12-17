@@ -148,6 +148,7 @@ export const ko = {
   "pub.fix": "GPS로 내 위치 올리기",
   "bgm.mute": "배경음악 끄기",
   "bgm.play": "배경음악 켜기",
+  "bgm.view": "크게 보기",
   "upd.msg": "새 버전이 나왔어요.",
   "upd.reload": "새로고침",
   "inv.title": "친구 초대",
