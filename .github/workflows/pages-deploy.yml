@@ -1,27 +1,35 @@
-# v6.14.0: ë²ˆë“¤(dist)??GitHub Pages ??ê²Œì‹œ?œë‹¤. ?¬ìš©ë²?#  1) ???Œì¼??`.github/workflows/pages-deploy.yml` ë¡?ë³µì‚¬(ì»¤ë°‹Â·?¸ì‹œ)
-#  2) ?€?¥ì†Œ Settings ??Pages ??Build and deployment ??Source ë¥?**GitHub Actions** ë¡?ë³€ê²?#  3) main ???¸ì‹œ?˜ë©´ ?ŒìŠ¤????`npm run build` ??dist ê²Œì‹œ. (?˜ëŒë¦¬ë ¤ë©?Source ë¥?'Deploy from a branch / main / root' ë¡?
 name: pages-deploy
 on:
-  push: { branches: [main, master] }
+  push:
+    branches: [main, master]
   workflow_dispatch: {}
-permissions: { contents: read, pages: write, id-token: write }
-concurrency: { group: pages, cancel-in-progress: true }
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with:
+          node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
-        with: { path: dist }
+        with:
+          path: dist
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
     steps:
       - id: d
         uses: actions/deploy-pages@v4
