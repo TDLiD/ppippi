@@ -322,6 +322,12 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-75. v6.14.3 — 대시보드 표시를 막던 App Check SDK 다운로드를 앞당김
+- v6.14.2 재측정(시크릿 창, 대시보드): 점수 49→60, TBT 1,080→440ms, 스타일·레이아웃 2.9→1.9초, CLS 0. 그러나 실측 LCP 는 8.2초: JSON 의 네트워크 기록에서 `firebase-app-check.js`(7KB)가 1.3초에 요청돼 5.5초에야 끝남(약 4.1초) → reCAPTCHA → identitytoolkit lookup(6.2초) → 대시보드 표시.
+- 원인: createFirebaseBackend 가 app/auth/database SDK 를 다 받은 뒤에야 app-check SDK 를 요청(직렬)하고, `await startAppCheck` 이 끝나야 백엔드가 만들어져 화면이 열림.
+- 수정: app-check SDK 를 같은 Promise.all 로 동시에 받고(초기화 순서는 그대로 인증·DB 보다 먼저), index.html 의 SDK modulepreload 목록에도 'app-check' 추가. App Check 를 늦추거나 건너뛰지는 않음(Enforce 대비).
+- 남은 지연: gstatic 응답 자체가 느린 경우(사용자 망)는 이 수정으로 줄지 않음. 시간 제한을 두고 먼저 진행하는 방식은 Enforce 시 첫 요청 토큰 누락 위험이 있어 보류.
+
 ## 0-74. v6.14.2 — 대시보드 첫 화면 렌더 비용 줄이기
 - 시크릿 창 Lighthouse(모바일, 대시보드): 점수 49, TBT 1,080ms, LCP 7.3초(요소 렌더 지연 5.1초). 메인 스레드 7.0초 중 스타일·레이아웃 2.9초 + 렌더링 0.7초가 스크립트(1.1초)보다 큼. (확장 프로그램이 켜진 측정의 TBT 4.5초는 부풀려진 값)
 - `.dh-title`(lux-shimmer)·`.ph-shine` 은 background-position 애니메이션이라 매 프레임 다시 그림 → 지연 2.5~3초 + 유한 반복(2·3회)으로 첫 화면 그리기 중에는 돌지 않게 함.

@@ -16,12 +16,13 @@ const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 
 /** v6.12.1: App Check(Fraud Defense). 실패해도 앱은 그대로 동작한다(적용 여부는 콘솔의 Enforce 설정이 정한다).
  *  로컬(localhost)에서는 디버그 토큰을 쓴다: 첫 실행 때 콘솔에 출력되는 토큰을 Firebase 콘솔 → App Check → 앱 → 디버그 토큰 관리에 등록(저장소에 커밋 금지). */
-async function startAppCheck(app) {
+async function startAppCheck(app, acImport) {
   if (!appCheckSiteKey) return;
   try {
     const host = typeof location !== 'undefined' ? location.hostname : '';
     if (host === 'localhost' || host === '127.0.0.1') self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-    const AC = await import(`${SDK}firebase-app-check.js`);
+    const AC = await acImport;
+    if (!AC) throw new Error('app-check SDK 를 받지 못함');
     AC.initializeAppCheck(app, { provider: new AC.ReCaptchaEnterpriseProvider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
   } catch (e) {
     console.warn('[ppippi] App Check 초기화 실패(무시하고 계속)', e);
@@ -29,13 +30,15 @@ async function startAppCheck(app) {
 }
 
 export async function createFirebaseBackend() {
-  const [appMod, A, D] = await Promise.all([
+  // v6.14.3: App Check SDK 도 다른 SDK 와 동시에 받는다(이전엔 세 개를 다 받은 뒤에야 요청해서 대시보드 표시가 그만큼 밀렸다). 초기화 순서는 그대로(인증·DB 보다 먼저)
+  const [appMod, A, D, acMod] = await Promise.all([
     import(`${SDK}firebase-app.js`),
     import(`${SDK}firebase-auth.js`),
     import(`${SDK}firebase-database.js`),
+    appCheckSiteKey ? import(`${SDK}firebase-app-check.js`).catch(() => null) : null,
   ]);
   const app = appMod.initializeApp(firebaseConfig);
-  await startAppCheck(app);
+  await startAppCheck(app, acMod);
   // v5.2.3: getAuth() 는 시작할 때 팝업/리다이렉트 리졸버를 같이 초기화해 gapi 스크립트·인증 iframe 을 받아 온다(로그인 상태 확인이 그만큼 늦어짐, 모바일에서 수 초).
   // initializeAuth + 지속성만 지정하고, 리졸버는 팝업 로그인을 실제로 할 때만 넘긴다.
   const auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence, A.browserSessionPersistence] });
