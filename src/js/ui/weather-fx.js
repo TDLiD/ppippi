@@ -36,7 +36,25 @@ const COUNT = { rain: 46, storm: 60, snow: 34, cloud: 5, fog: 3, night: 22 };
 const COUNT_STRONG = { rain: 55, storm: 70, snow: 45, cloud: 0, fog: 0, night: 40 }; // v6.13.8: 정보가 가려지지 않게 입자는 가늘고 적게
 const CLOUDS_STRONG = {}; // v6.13.8: 돌아다니는 구름 모양 제거 → 상단 사진 배경으로 대체
 /** v6.13.8: 메인·대시보드 상단 사진 배경(작고 반투명, 아래로 갈수록 사라짐) */
-export const WX_PHOTO = { sun: 'sun', hot: 'sun', cloud: 'cloud', rain: 'storm', storm: 'storm', snow: 'snow', fog: 'rays' };
+const PH_FAMILY = { sun: 'sunny', hot: 'sunny', night: 'sunny', cloud: 'cloudy', fog: 'cloudy', rain: 'rain', storm: 'storm', snow: 'snow' };
+export const WX_TODS = ['morning', 'noon', 'evening', 'night'];
+/** 시간대: 해가 떠 있으면(day=1) 아침(~10시)·점심(11~14시)·오후(15시~) / 해가 졌으면 저녁·밤(night). hour 는 기기 현지 시각 */
+export function wxTod(w, hour = new Date().getHours()) {
+  if (w && w.day === 0) return 'night';
+  if (hour >= 5 && hour < 11) return 'morning';
+  if (hour >= 11 && hour < 15) return 'noon';
+  if (hour >= 15 && hour < 19) return 'evening';
+  return w && w.day === 1 ? 'evening' : 'night';
+}
+/** 날씨(종류)+시간대 → 상단 사진 파일 이름(assets/wx/<이름>.webp). 사진이 없는 조합은 가장 가까운 사진으로 */
+export function wxPhoto(kind, tod) {
+  const f = PH_FAMILY[kind]; if (!f) return '';
+  let t = WX_TODS.includes(tod) ? tod : 'noon';
+  if (kind === 'night') t = 'night';
+  if (f === 'storm' && t === 'morning') t = 'noon';
+  if (f === 'rain' && t === 'noon') t = 'morning';
+  return `${f}-${t}`;
+}
 export const WX_KINDS = ['sun', 'hot', 'night', 'cloud', 'rain', 'storm', 'snow', 'fog'];
 /** 주소창 ?wx=rain 처럼 효과를 미리 보기·점검용으로 강제할 수 있다(날씨 조회 없이) */
 export function wxForced() { try { const v = new URLSearchParams(location.search).get('wx'); return WX_KINDS.includes(v) ? v : ''; } catch { return ''; } }
@@ -44,10 +62,11 @@ const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.545
 const BOLT = 'M52 0 L38 46 L52 46 L30 104 L66 44 L50 44 L68 0 Z';
 
 /** 효과 레이어. soft=true(저사양)면 입자 수를 절반으로, fixed=true 면 화면 전체에 고정 */
-export function buildLayer(kind, { soft = false, fixed = false } = {}) {
+export function buildLayer(kind, { soft = false, fixed = false, tod = '' } = {}) {
   const root = h('div', { class: `wx-layer wx-${kind}${fixed ? ' wx-fixed' : ''}`, 'aria-hidden': 'true', dataset: { wx: kind } });
   const strong = fixed;
-  if (strong && WX_PHOTO[kind]) root.append(h('i', { class: `wx-photo wx-ph-${WX_PHOTO[kind]}` })); // 상단 사진 배경
+  const photo = strong ? wxPhoto(kind, tod) : '';
+  if (photo) { const ph = h('i', { class: 'wx-photo' }); ph.style.backgroundImage = `url(assets/wx/${photo}.webp)`; ph.dataset.photo = photo; root.append(ph); } // 상단 사진 배경(날씨×시간대)
   const n = Math.round(((strong ? COUNT_STRONG : COUNT)[kind] || 0) * (soft ? 0.5 : 1));
   for (let i = 0; i < n; i += 1) {
     const p = h('i', { class: 'wx-p' });
@@ -91,15 +110,15 @@ export function mountWeatherFx(host, { getMe, fetchW, fixed = false }) {
   if (!wxAllowed()) return () => {};
   let layer = null; let dead = false; let timer = 0; let tries = 0;
   const soft = document.documentElement.classList.contains('lite');
-  const show = (kind) => { if (dead || !kind || layer) return; layer = buildLayer(kind, { soft, fixed }); host.append(layer); };
-  const forced = wxForced(); if (forced) { show(forced); return () => { dead = true; layer?.remove(); }; }
+  const show = (kind, tod) => { if (dead || !kind || layer) return; layer = buildLayer(kind, { soft, fixed, tod }); host.append(layer); };
+  const forced = wxForced(); if (forced) { let ft = ''; try { ft = new URLSearchParams(location.search).get('tod') || ''; } catch { /* 무시 */ } show(forced, ft || wxTod(null)); return () => { dead = true; layer?.remove(); }; }
   // v6.13.6: 화면이 먼저 뜨고 위치가 나중에 잡히는 경우가 많아, 위치가 생길 때까지 1.5초마다(최대 약 1분) 다시 본다
   const attempt = async () => {
     if (dead || layer) return;
     const me = getMe();
     if (me && Number.isFinite(me.lat) && Number.isFinite(me.lng)) {
       const w = await fetchW(me.lat, me.lng).catch(() => null); if (dead) return;
-      if (w) { const kind = fixed ? wxScene(w) : (wxKind(w.code) || wxScene(w)); show(kind); return; }
+      if (w) { const kind = fixed ? wxScene(w) : (wxKind(w.code) || wxScene(w)); show(kind, wxTod(w)); return; }
     }
     tries += 1; if (tries < 40) timer = setTimeout(attempt, tries < 10 ? 1500 : 4000);
   };

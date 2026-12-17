@@ -84,12 +84,19 @@ test('v6.13.7 그룹 나가기: 마지막 멤버가 나가 members 가 비어도
   assert.match(r['.write'], /newData\.child\('members'\)\.child\(auth\.uid\)\.val\(\) === true/, '생성 시에는 여전히 본인이 멤버여야 함');
 });
 
-test('v6.13.8 날씨 배경: 상단 사진(작고 반투명) · 구름/해 도형 제거 · 정보 가림 없음', () => {
+test('v6.13.9 날씨 배경: 날씨×시간대 사진(상단, 작고 반투명), 구름/해 도형 없음', async () => {
+  const { wxPhoto, wxTod } = await import('../../src/js/ui/weather-fx.js');
   const w = read('src/js/ui/weather-fx.js');
-  assert.match(w, /export const WX_PHOTO = \{ sun: 'sun', hot: 'sun', cloud: 'cloud', rain: 'storm', storm: 'storm', snow: 'snow'/);
   assert.match(w, /CLOUDS_STRONG = \{\}/);
+  // 시간대: 해 지면 night, 낮에는 시각으로 아침/점심/오후
+  assert.equal(wxTod({ day: 0 }, 13), 'night'); assert.equal(wxTod({ day: 1 }, 7), 'morning'); assert.equal(wxTod({ day: 1 }, 12), 'noon'); assert.equal(wxTod({ day: 1 }, 16), 'evening');
+  assert.equal(wxTod({ day: 1 }, 20), 'evening'); assert.equal(wxTod({ day: 0 }, 22), 'night');
+  // 모든 (날씨 × 시간대) 조합이 실제 파일로 이어진다
+  for (const k of ['sun', 'hot', 'night', 'cloud', 'fog', 'rain', 'storm', 'snow']) for (const t of ['morning', 'noon', 'evening', 'night']) {
+    const n = wxPhoto(k, t); assert.ok(n, `${k}/${t}`); assert.ok(fs.existsSync(new URL(`../../assets/wx/${n}.webp`, import.meta.url)), `${k}/${t} → ${n}`);
+  }
+  assert.equal(wxPhoto('sun', 'morning'), 'sunny-morning'); assert.equal(wxPhoto('storm', 'morning'), 'storm-noon'); assert.equal(wxPhoto('rain', 'noon'), 'rain-morning'); assert.equal(wxPhoto('night', 'noon'), 'sunny-night'); assert.equal(wxPhoto('snow', 'night'), 'snow-night');
   const css = read('src/css/components.css');
-  for (const n of ['sun', 'cloud', 'storm', 'snow', 'rays']) { assert.match(css, new RegExp(`assets/wx/${n}\\.webp`)); assert.ok(fs.existsSync(new URL(`../../assets/wx/${n}.webp`, import.meta.url)), n); }
   assert.match(css, /\.wx-photo \{[^}]*height: min\(30vh, 230px\)[^}]*pointer-events: none/);
   assert.match(css, /\.wx-fixed \.wx-sky, \.wx-fixed \.wx-cl, \.wx-fixed \.wx-sun/);
 });
