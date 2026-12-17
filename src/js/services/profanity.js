@@ -29,7 +29,9 @@ const leetOf = (s) => s.replace(/[0134578@$]/g, (c) => LEET[c] || c);
 
 // 단어 목록도 입력과 같은 정규화를 거친다(호환 자모 ㅅㅂ → 조합형 등)
 const chars = (w) => [...normalize(w)].filter((c) => c !== ' ');
-const latin = (list) => list.map((w) => `(?<![a-z])${chars(w).map(esc).join(SEP)}(?:s|es|ed|er|ers|ing|in)?(?![a-z])`);
+// v6.14.8: 정규식 뒤돌아보기(lookbehind)는 iOS 16.3 이하 Safari 에서 지원되지 않아 이 모듈이 통째로 오류 → 대시보드·받은함·채팅이 안 열렸다. 지원 여부를 확인해 쓰고, 없으면 단어 경계(\b)로 대신한다.
+const NB = (() => { try { return new RegExp('(?<![a-z])a').test('a') ? '(?<![a-z])' : '\\b'; } catch { return '\\b'; } })();
+const latin = (list) => list.map((w) => `${NB}${chars(w).map(esc).join(SEP)}(?:s|es|ed|er|ers|ing|in)?(?![a-z])`);
 const cjk = (list) => list.map((w) => chars(w).map(esc).join(`[\\s.\\-_*·0-9${ZW}]{0,2}`));
 const RE_LATIN = new RegExp(latin([...EN, ...ID]).join('|'), 'g');
 const RE_CJK = new RegExp(cjk([...KO, ...JA, ...ZH]).join('|'), 'g');

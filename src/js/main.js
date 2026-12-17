@@ -255,6 +255,7 @@ function bootMember() {
   if (load('authHint', null) !== 'in') store.set({ phase: 'signedOut', early: true });
   router.start();
   startApp();
+  window.__ppippiBoot = 1; // v6.14.8: index.html 의 시작 감시에게 '여기까지 왔다'고 알린다
 
   // 6) ?debug → 성능 오버레이 (지연 로딩)
   if (new URLSearchParams(location.search).has('debug')) import('./ui/debug.js').then((m) => m.mountDebug());
@@ -287,5 +288,5 @@ function bootMember() {
     if (document.readyState === 'complete') regSw(); else addEventListener('load', regSw); // load 가 이미 지났어도 등록되게(모듈이 늦게 실행되는 경우)
   }
 }
-if (isAdminHash()) import('./ui/admin/boot.js').then((m) => m.bootAdmin()).catch((e) => { console.error('[admin] boot failed', e); document.body.textContent = 'Admin failed to load.'; });
+if (isAdminHash()) import('./ui/admin/boot.js').then((m) => { window.__ppippiBoot = 1; return m.bootAdmin(); }).catch((e) => { console.error('[admin] boot failed', e); document.body.textContent = 'Admin failed to load.'; });
 else bootMember();

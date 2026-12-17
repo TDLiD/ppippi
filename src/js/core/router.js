@@ -68,7 +68,13 @@ export function createRouter({ outlet, routes, guard, onChange, defaultPath = '/
     }
     if (tk !== token) return; // 로딩 중 다른 화면으로 이동함
     const wait = beforeMount?.(route); // v5.2.3: 뷰가 의존하는 동작이 아직 없으면(캐시 기반 즉시 부팅) 준비될 때까지 뼈대 화면을 보여 준다
-    if (wait) { if (skeleton) outlet.replaceChildren(skeleton()); await wait; if (tk !== token) return; outlet.replaceChildren(); }
+    if (wait) { // v6.14.8: 준비를 20초 넘게 못 하면(망·인증 지연) 뼈대 화면에서 영원히 기다리지 않고 안내 + 새로고침 단추
+      if (skeleton) outlet.replaceChildren(skeleton());
+      const ok = await Promise.race([wait.then(() => true), sleep(20000).then(() => false)]);
+      if (tk !== token) return;
+      if (!ok) { showFail(tk); return; }
+      outlet.replaceChildren();
+    }
     let view;
     try { view = await mod.mount(outlet, params); } catch (e) { // v6.14.6: 화면을 그리다 오류가 나도 빈 화면으로 멈추지 않고 안내
       console.error('[router] view mount failed', e);
