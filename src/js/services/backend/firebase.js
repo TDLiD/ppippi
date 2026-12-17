@@ -63,6 +63,19 @@ export async function createFirebaseBackend() {
   const cbs = new Set();
   let authBusy = false;
   const mapUser = (u) => (u ? { uid: u.uid, name: u.displayName || '', anonymous: u.isAnonymous, email: u.email || '', phone: u.phoneNumber || '', emailVerified: u.emailVerified === true } : null);
+  /** v6.13.5: 구글 등 소셜 로그인 회원의 이메일·로그인 방식을 본인 기록(socialAccounts/{uid})에 남겨 관리자 목록에 보이게 한다. 실패해도 로그인은 유지 */
+  const syncSocial = async (u) => {
+    try {
+      if (!u || u.isAnonymous || !u.email) return;
+      const pd = (u.providerData || []).map((x) => x.providerId);
+      if (pd.includes('password')) return; // 이메일 가입 회원은 accounts 에 이미 있다
+      const p = pd.find((x) => x && x !== 'password') || 'social';
+      const r = ref(`socialAccounts/${u.uid}`); const cur = (await D.get(r)).val();
+      if (cur && cur.em === u.email && cur.p === p) return;
+      await D.set(r, { em: String(u.email).slice(0, 100), p: p.slice(0, 30), c: Number(cur?.c) || Date.now() });
+    } catch (e) { console.warn('[auth] social sync', e?.code || e); }
+  };
+  A.onAuthStateChanged(auth, (u) => { if (u && !u.isAnonymous) syncSocial(u); }); // 이미 로그인된 구글 회원은 다음 접속 때 한 번 채운다
   const firstAuth = new Promise((res) => { let first = true; A.onAuthStateChanged(auth, (u) => { if (first) { first = false; res(); return; } if (!authBusy && (u?.uid || null) === (auth.currentUser?.uid || null)) cbs.forEach((cb) => cb(mapUser(u))); }); }); // 비동기로 늦게 도착하는 중간 상태(임시 익명 세션 등)는 현재 사용자와 다르면 버린다
   const emitAuth = () => cbs.forEach((cb) => cb(mapUser(auth.currentUser)));
   async function withBusy(fn) { authBusy = true; try { return await fn(); } finally { authBusy = false; } }
@@ -81,7 +94,7 @@ export async function createFirebaseBackend() {
       firstAuth.then(() => { if (cbs.has(cb) && !authBusy) cb(mapUser(auth.currentUser)); });
       return () => cbs.delete(cb);
     },
-    async signInGoogle() { await A.signInWithPopup(auth, new A.GoogleAuthProvider(), A.browserPopupRedirectResolver); },
+    async signInGoogle() { await A.signInWithPopup(auth, new A.GoogleAuthProvider(), A.browserPopupRedirectResolver); await syncSocial(auth.currentUser); },
     async signInGuest() { await A.signInAnonymously(auth); },
 
     // ───── v3.14.0: 전화 인증(현재 계정에 전화번호를 연결) ─────
@@ -336,7 +349,7 @@ export async function createFirebaseBackend() {
       const u = auth.currentUser;
       // 최근 로그인 요구: 익명(게스트) 계정은 예외. 오래된 세션이면 데이터를 지우기 전에 중단한다(부분 삭제 방지).
       if (u && !u.isAnonymous && Date.now() - Date.parse(u.metadata.lastSignInTime || 0) > 5 * 60 * 1000) throw new Error('REAUTH_REQUIRED');
-      const del = { [`accounts/${uid}`]: null, [`userChats/${uid}`]: null, [`friendRequests/${uid}`]: null, [`users/${uid}`]: null, [`locations/${uid}`]: null, [`online/${uid}`]: null, [`ipLog/${uid}`]: null, [`photos/${uid}`]: null, [`waves/${uid}`]: null, [`blocks/${uid}`]: null, [`friends/${uid}`]: null, [`shareState/${uid}`]: null, [`shares/${uid}`]: null };
+      const del = { [`accounts/${uid}`]: null, [`socialAccounts/${uid}`]: null, [`userChats/${uid}`]: null, [`friendRequests/${uid}`]: null, [`users/${uid}`]: null, [`locations/${uid}`]: null, [`online/${uid}`]: null, [`ipLog/${uid}`]: null, [`photos/${uid}`]: null, [`waves/${uid}`]: null, [`blocks/${uid}`]: null, [`friends/${uid}`]: null, [`shareState/${uid}`]: null, [`shares/${uid}`]: null };
       for (const f of friendUids) { del[`friends/${f}/${uid}`] = null; del[`shares/${f}/${uid}`] = null; }
       if (username) { del[`usernames/${username}`] = null; del[`loginIds/${username}`] = null; }
       await D.update(root, del);

@@ -225,14 +225,15 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
   async function enrich(ctx, rows) { // rows: [[uid, profile]]
     const uids = rows.map(([u]) => u);
     const reg = await regUids();
-    const [am, mods, onl, accs] = await Promise.all([authMap(uids), val('moderation'), Promise.all(uids.map((u) => val(`online/${u}/t`))), Promise.all(uids.map((u) => valSoft(`accounts/${u}`)))]);
+    const [am, mods, onl, accs, socs] = await Promise.all([authMap(uids), val('moderation'), Promise.all(uids.map((u) => val(`online/${u}/t`))), Promise.all(uids.map((u) => valSoft(`accounts/${u}`))), Promise.all(uids.map((u) => valSoft(`socialAccounts/${u}`)))]);
     const ips = await Promise.all(uids.map((u) => valSoft(`ipLog/${u}`)));
     const [atts, adjs] = await Promise.all([Promise.all(uids.map((u) => valSoft(`attend/${u}`))), Promise.all(uids.map((u) => valSoft(`attendAdj/${u}`)))]); // v6.11.3: 목록의 계급 칸 — 누적 출석일수(ad)와 관리자 최소 계급(al)
     const cutoff = now() - 10 * 60 * 1000;
     const rosterV = await valSoft('adminRoster'); const adm = new Set(rosterV && typeof rosterV === 'object' ? Object.keys(rosterV) : []);
-    return rows.map(([uid, p], i) => { const a = am[uid]; const acc = accs[i]; return {
+    return rows.map(([uid, p], i) => { const a = am[uid]; const acc = accs[i]; const soc = socs[i]; return { // v6.13.5: soc = 구글 등 소셜 로그인 회원이 앱에서 남긴 {em, p, c}(브라우저 직접 모드에서도 이메일·로그인 방식 표시)
+      
       uid, np: !p, loginId: acc?.id || '', ipCc: ips[i]?.cc || '', ipH: ips[i]?.h || '', ipT: Number(ips[i]?.t) || 0, n: p?.n || '', e: p?.e || '', u: p?.u || '', cc: p?.cc || '', gd: p?.gd || '', c: p?.c || a?.created || 0, pv: p?.pv === true,
-      email: canSeePII(ctx) ? (a?.email || acc?.em || '') : '', guest: reg.has(uid) ? false : (a ? !!a.guest : !acc), disabled: !!a?.disabled, providers: a?.providers || (acc ? ['password'] : []),
+      email: canSeePII(ctx) ? (a?.email || acc?.em || soc?.em || '') : '', guest: reg.has(uid) || soc ? false : (a ? !!a.guest : !acc), disabled: !!a?.disabled, providers: a?.providers || (acc ? ['password'] : soc ? [String(soc.p || 'social')] : []),
       lastActive: Math.max(a?.lastRefresh || 0, Number(onl[i]) || 0), online: Number(onl[i]) > cutoff, isAdmin: !!a?.isAdmin || adm.has(uid), prov: ips[i]?.p || '',
       mod: mods?.[uid]?.state || 'active', ad: atts[i] && typeof atts[i] === 'object' ? Object.keys(atts[i]).length : 0, al: Number.isInteger(adjs[i]?.lv) ? Math.max(0, Math.min(8, adjs[i].lv)) : 0 }; });
   }
@@ -311,8 +312,10 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     ]);
     if (!p && !ur) fail('not-found', 'NO_SUCH_MEMBER');
     const acc = await valSoft(`accounts/${uid}`); // 가입 시 앱이 저장한 {id, em, c} — 브라우저 직접 모드(Auth 조회 불가)에서도 아이디·이메일을 보여 준다
-    const a = authRow(ur) || (acc ? { email: acc.em || '', phone: '', verified: false, disabled: false, providers: ['password'], guest: false, created: Number(acc.c) || 0, lastSignIn: 0, lastRefresh: 0, isAdmin: false } : null);
-    if (a && !a.email && acc?.em) a.email = acc.em;
+    const soc = acc ? null : await valSoft(`socialAccounts/${uid}`); // v6.13.5: 구글 등 소셜 로그인 회원 {em, p, c}
+    const a = authRow(ur) || (acc ? { email: acc.em || '', phone: '', verified: false, disabled: false, providers: ['password'], guest: false, created: Number(acc.c) || 0, lastSignIn: 0, lastRefresh: 0, isAdmin: false }
+      : soc ? { email: soc.em || '', phone: '', verified: false, disabled: false, providers: [String(soc.p || 'social')], guest: false, created: Number(soc.c) || 0, lastSignIn: 0, lastRefresh: 0, isAdmin: false } : null);
+    if (a && !a.email && (acc?.em || soc?.em)) a.email = acc?.em || soc.em;
     const ipRec = await valSoft(`ipLog/${uid}`);
     const pii = canSeePII(ctx);
     const [reportsAgainst, reportsBy, hist, loc, onl, joins] = await Promise.all([
@@ -434,7 +437,7 @@ function createCore({ db, auth, messaging, ServerValue, now = () => Date.now(), 
     }
     const alertsAll = await db.ref('alerts').get();
     alertsAll.forEach((to) => to.forEach((a) => { if (a.val()?.from === uid) set(`alerts/${to.key}/${a.key}`); }));
-    for (const n of ['users', 'accounts', 'ipLog', 'locations', 'online', 'photos', 'photoQueue', 'photoReview', 'moderation', 'waves', 'friendRequests', 'blocks',
+    for (const n of ['users', 'accounts', 'socialAccounts', 'ipLog', 'locations', 'online', 'photos', 'photoQueue', 'photoReview', 'moderation', 'waves', 'friendRequests', 'blocks',
       'friends', 'shares', 'shareState', 'userChats', 'invites', 'alerts', 'checkins', 'pushTokens', 'callInbox', 'reportIdx']) set(`${n}/${uid}`);
     if (profile?.u) { set(`usernames/${profile.u}`); set(`loginIds/${profile.u}`); }
     if (email) set(`emailIdx/${sha256(email)}`);

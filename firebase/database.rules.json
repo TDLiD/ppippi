@@ -497,6 +497,17 @@
         }
       }
     },
+    "socialAccounts": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')))",
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        ".validate": "newData.hasChildren(['em', 'p'])",
+        "em": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "p": { ".validate": "newData.isString() && newData.val().length <= 30" },
+        "c": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
     "accounts": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || (auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')))",

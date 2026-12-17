@@ -37,3 +37,16 @@ test('v6.13.4 i18n: 5개 언어에 inbox 새 키가 모두 있다', () => {
   const keys = ['inbox.more', 'inbox.pin', 'inbox.unpin', 'inbox.pinned', 'inbox.unpinned', 'inbox.pinMax', 'inbox.rename', 'inbox.renameTitle', 'inbox.renameOrig', 'inbox.renamed', 'inbox.renameReset', 'inbox.unreadN'];
   for (const l of ['ko', 'en', 'id', 'ja', 'zh']) { const s = read(`src/js/i18n/${l}.js`); for (const k of keys) assert.ok(s.includes(`"${k}"`), `${l}:${k}`); }
 });
+
+test('v6.13.5 소셜 로그인 회원: socialAccounts 규칙·클라이언트 기록·관리자 목록 표시', () => {
+  const sa = rules.socialAccounts.$uid;
+  assert.match(sa['.write'], /auth\.uid === \$uid/);
+  assert.match(sa['.write'], /sign_in_provider !== 'anonymous'/);
+  assert.equal(sa.$other['.validate'], false);
+  assert.match(read('src/js/services/backend/firebase.js'), /socialAccounts\/\$\{u\.uid\}/);
+  const core = read('functions/lib/admin-core.js');
+  assert.match(core, /socialAccounts\/\$\{u\}/);
+  assert.match(core, /acc\?\.em \|\| soc\?\.em/);
+  assert.match(core, /'socialAccounts', 'ipLog'/, '회원 삭제 때 함께 지운다');
+  assert.equal(core, read('src/js/ui/admin/vendor/admin-core.src.txt'), '사본 일치');
+});
