@@ -1,4 +1,4 @@
-"""v6.14.5 — 'lite' 는 저사양/데이터 절약일 때만. 3g 로 추정돼도 고사양 PC 는 애니메이션 유지."""
+"""v6.14.6 — 'lite' 는 저사양/데이터 절약일 때만. 3g 로 추정돼도 고사양 PC 는 애니메이션 유지."""
 from playwright.sync_api import sync_playwright
 FAILS=[]
 def check(n, ok, extra=''):

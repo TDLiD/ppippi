@@ -265,7 +265,7 @@ function bootMember() {
     if (warmed || store.get().phase !== 'ready' || navigator.connection?.saveData || /(^|-)(2g|3g)$/.test(navigator.connection?.effectiveType || '')) return; warmed = true;
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 800));
     // v5.9.1: 하단 탭 화면을 먼저, 환영·약관 같은 공개 화면(회원은 거의 안 감)과 채팅(:id)은 미리 받지 않는다 → 불필요한 지구본·문서 코드 다운로드 제거
-    const todo = routes.filter((r) => !r.path.includes(':') && !r.public).sort((x, y) => (y.tab ? 1 : 0) - (x.tab ? 1 : 0)).map((r) => r.load);
+    const todo = routes.filter((r) => (!r.path.includes(':') || r.path === '/chat/:id') && !r.public).sort((x, y) => (y.tab ? 1 : 0) - (x.tab ? 1 : 0) || (x.path.includes(':') ? 1 : 0) - (y.path.includes(':') ? 1 : 0)).map((r) => r.load); // v6.14.6: 채팅 화면 코드도 맨 마지막에 미리 받아 둔다(채팅을 처음 열 때 망이 흔들려도 열리게)
     const next = () => { const f = todo.shift(); if (!f) return; f().catch(() => {}); idle(next, { timeout: 4000 }); };
     idle(next, { timeout: 4000 });
   });

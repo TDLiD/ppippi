@@ -403,9 +403,11 @@ export function mount(root, { id }) {
   const flush = rafOnce(() => {
     if (!queue.length) return;
     const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 90;
-    const lastMine = queue[queue.length - 1].u === meUid;
+    const lastMine = queue[queue.length - 1].u === meUid; // (아래에서 queue 를 batch 로 옮긴다)
     const frag = document.createDocumentFragment();
-    for (const m of queue) {
+    const batch = queue; queue = []; // v6.14.6: 한 건이 오류를 내도 큐가 막혀 이후 메시지가 전부 안 보이는 일이 없게 먼저 비운다
+    for (const m of batch) {
+     try {
       if (m.upd) { applyDeleted(m); continue; } // v6.13.0: 삭제 반영
       if (m.u === meUid) { // 내 메시지 에코 → 대기 중이던 말풍선 제거(중복 방지)
         const k = pending.findIndex((p) => p.text === m.x && !p.failed);
@@ -420,10 +422,10 @@ export function mount(root, { id }) {
       if (risk) frag.append(h('div', { class: 'msg-warn', role: 'note', dataset: { risk } },
         h('span', { text: `⚠️ ${t(`mg.in.${risk}`)}` }),
         !chatOf()?.g && h('button', { type: 'button', class: 'btn btn-soft btn-sm', dataset: { act: 'mg-report' }, text: t('common.report'), onclick: () => actions.report(chatOf().w, risk === 'abuse' ? 'harass' : 'scam', 'chat') })));
+     } catch (e) { console.warn('[chat] message render failed', e); }
     }
     ice.hidden = true;
-    const incoming = queue.some((m) => !m.upd && m.u !== meUid);
-    queue = [];
+    const incoming = batch.some((m) => !m.upd && m.u !== meUid);
     list.append(frag);
     paintRcpts(); if (incoming) markSoon();
     while (list.childElementCount > LIMITS.CHAT_DOM_MAX) list.firstElementChild.remove();
@@ -431,11 +433,22 @@ export function mount(root, { id }) {
   });
   let unWx = mountWeatherFx(msgsWrap, { getMe: () => store.get().me, fetchW: fetchWeather });
   const toggleWx = () => { const on = wxAllowed(); setWxPref(on ? 'off' : 'on'); unWx(); unWx = mountWeatherFx(msgsWrap, { getMe: () => store.get().me, fetchW: fetchWeather }); toast(t(on ? 'wx.offDone' : 'wx.onDone'), 'ok'); }; // v6.12.7: 내 위치 날씨 배경
-  const unsubMsgs = actions.subscribeMessages(
-    id,
-    (m) => { if (m.upd) { queue.push(m); flush(); return; } if (seen.has(m.id)) return; seen.add(m.id); if (m.u !== meUid && parsePager(m.x) && Date.now() - (Number(m.t) || 0) < 20000) pagerAlert(); queue.push(m); flush(); }, // v6.10.0: 방금 온 삐삐는 진동·소리
-    () => { notice.textContent = t('chat.cannotOpen'); send.disabled = true; },
-  );
+  // v6.14.6: 구독이 거절·끊기면(방금 만든 대화방의 참여 정보가 아직 반영 전, 일시적 망 오류 등) 바로 포기하지 않고 두 번 다시 붙여 본다.
+  const onMsg = (m) => { if (m.upd) { queue.push(m); flush(); return; } if (seen.has(m.id)) return; seen.add(m.id); if (m.u !== meUid && parsePager(m.x) && Date.now() - (Number(m.t) || 0) < 20000) pagerAlert(); queue.push(m); flush(); }; // v6.10.0: 방금 온 삐삐는 진동·소리
+  let unsubMsgs = null; let subTry = 0; let subTm = 0; let gone = false;
+  const subscribeMsgs = () => {
+    unsubMsgs = actions.subscribeMessages(id, onMsg, () => {
+      unsubMsgs?.(); unsubMsgs = null;
+      if (gone) return;
+      if (subTry < 2) { subTry += 1; clearTimeout(subTm); subTm = setTimeout(() => { if (!gone) subscribeMsgs(); }, subTry === 1 ? 1500 : 4000); return; }
+      notice.textContent = t('chat.cannotOpen'); send.disabled = true;
+    });
+  };
+  subscribeMsgs();
+  const onOnline = () => { if (!gone && !unsubMsgs) { subTry = 0; notice.textContent = t('chat.notice'); send.disabled = !chatOf(); subscribeMsgs(); } };
+  addEventListener('online', onOnline);
+  // 목록에 없는 대화방 주소(나간 방·지워진 방)로 들어오면 8초 뒤 안내
+  const missTm = setTimeout(() => { if (!chatOf() && !gone) { notice.textContent = t('chat.cannotOpen'); send.disabled = true; } }, 8000);
 
   async function deliver(text, entry) {
     if (!entry) {
@@ -628,6 +641,6 @@ export function mount(root, { id }) {
   markSoon();
 
   return {
-    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubRes(); unsubMsgs?.(); unWx(); document.removeEventListener('paste', onPasteImg); document.removeEventListener('visibilitychange', onVis); clearTimeout(markTm); if (typeof unReads === 'function') unReads(); if (typeof unReacts === 'function') unReacts(); queue = []; seen.clear(); },
+    unmount() { vv?.removeEventListener('resize', toBottom); unsubStore(); unsubRes(); gone = true; clearTimeout(subTm); clearTimeout(missTm); removeEventListener('online', onOnline); unsubMsgs?.(); unWx(); document.removeEventListener('paste', onPasteImg); document.removeEventListener('visibilitychange', onVis); clearTimeout(markTm); if (typeof unReads === 'function') unReads(); if (typeof unReacts === 'function') unReacts(); queue = []; seen.clear(); },
   };
 }
