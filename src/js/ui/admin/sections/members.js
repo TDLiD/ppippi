@@ -46,7 +46,7 @@ function list({ api, go, role }, el, query) {
   const ccSel = h('select', { class: 'ax-input', 'aria-label': T('mem.byCountry'), onchange: (e) => { qi.value = e.target.value; st.q = e.target.value; reload(); } }, h('option', { value: '', text: T('mem.byCountry') })); // 국가별 보기: 실제 가입자가 있는 국가만(캐시된 집계에서)
   api.call('dashboard', { lite: true }).then((d) => { for (const [c, n] of Object.entries(d.summary?.countries || {}).sort((a, b) => b[1] - a[1])) ccSel.append(h('option', { value: c, text: `${c} (${n})` })); }).catch(() => {});
   const bar = h('div', { class: 'ax-toolbar' }, qi, sel(FILTERS.map((f) => [f, T(`mem.f.${f}`)]), st.filter, (v) => { st.filter = v; reload(); }, T('mem.filter')), sel(SORTS.map((f) => [f, T(`mem.s.${f}`)]), st.sort, (v) => { st.sort = v; reload(); }, T('mem.sort')), ccSel,
-    h('span', { class: 'sp' }), btn(T('common.csv'), () => downloadCsv('members.csv', cols, st.rows)), role !== 'moderator' && serverBtn(api, `＋ ${T('mem.create')}`, () => go('members/new'), 'primary'));
+    h('span', { class: 'sp' }), btn(T('common.csv'), () => downloadCsv('members.csv', cols, st.rows)), role !== 'moderator' && btn(`＋ ${T('mem.create')}`, () => go('members/new'), 'primary')); // v6.13.6: 서버 없이도 생성 가능(브라우저 직접 모드)
   el.append(h('div', { class: 'ax-pagehead' }, h('h2', { text: T('nav.members') })), bar, body, more);
   const cols = [
     { k: 'n', label: T('mem.name'), render: (r) => h('span', { class: 'ax-who' }, h('b', { text: r.n || '—' }), h('small', { text: short(r.uid, 10) }), r.np && badge(T('mem.noProfile'), 'warn'), r.ipGroup > 1 && badge(T('mem.ipGroup', { n: r.ipGroup }), 'warn')), csv: (r) => r.n },
@@ -138,6 +138,7 @@ function create({ api, go }, el) {
       try {
         const r = await api.call('createMember', { loginId: f.loginId.value.trim().toLowerCase(), email: f.email.value.trim(), nickname: f.nickname.value.trim(), status: f.status.value, mode: f.mode.value, reason: ok.reason });
         if (r.tempPassword) await secretDialog(T('mem.tempPw'), T('mem.secretNote'), r.tempPassword); else if (r.resetLink) await secretDialog(T('mem.resetLink'), T('mem.secretNote'), r.resetLink);
+        else if (r.direct) await secretDialog(T(r.mailSent ? 'mem.mailSent' : 'mem.mailFail'), T(r.mailSent ? 'mem.mailSentNote' : 'mem.mailFailNote'), f.email.value.trim());
         go(`members/${r.uid}`);
       } catch (ex) { err.hidden = false; err.textContent = errText(ex); }
     } }, h('label', { class: 'ax-label' }, 'ID', f.loginId), h('label', { class: 'ax-label' }, T('mem.email'), f.email), h('label', { class: 'ax-label' }, T('mem.name'), f.nickname), h('label', { class: 'ax-label' }, T('mem.status'), f.status), h('label', { class: 'ax-label' }, T('mem.mode'), f.mode),

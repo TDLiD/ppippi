@@ -50,3 +50,29 @@ test('v6.13.5 소셜 로그인 회원: socialAccounts 규칙·클라이언트 �
   assert.match(core, /'socialAccounts', 'ipLog'/, '회원 삭제 때 함께 지운다');
   assert.equal(core, read('src/js/ui/admin/vendor/admin-core.src.txt'), '사본 일치');
 });
+
+test('v6.13.6 회원 생성: 서버 없이(브라우저 직접 모드) 보조 앱으로 계정 생성 · 버튼은 항상 활성', () => {
+  const api = read('src/js/ui/admin/browser-api.js');
+  assert.match(api, /async function createMemberDirect/);
+  assert.match(api, /createUserWithEmailAndPassword\(email, tempPw\)/);
+  assert.match(api, /fb\.initializeApp\(firebaseConfig, `ppippi-create-/, '관리자 세션을 건드리지 않는 별도 앱');
+  assert.match(api, /sec\.delete\(\)/);
+  assert.match(api, /'usernames\/\$\{loginId\}'|`usernames\/\$\{loginId\}`/);
+  assert.match(api, /if \(action === 'createMember'\)/);
+  assert.ok(!/ag:/.test(api.slice(api.indexOf('createMemberDirect'), api.indexOf('createMemberDirect') + 4000)), '관리자가 대신 나이 동의를 쓰지 않는다');
+  const m = read('src/js/ui/admin/sections/members.js');
+  assert.ok(!/serverBtn\(api, `＋/.test(m), '회원 생성 버튼은 serverBtn(비활성) 이 아니다');
+  const st = read('src/js/ui/admin/strings.js');
+  assert.equal((st.match(/"mem\.mailSent"/g) || []).length, 2);
+});
+
+test('v6.13.6 날씨 효과: 메인·대시보드는 강하게(입자·구름·번개·튀는 빗방울), ?wx= 로 미리 보기, 위치가 늦게 잡혀도 재시도', () => {
+  const w = read('src/js/ui/weather-fx.js');
+  assert.match(w, /COUNT_STRONG = \{ rain: 130, storm: 170, snow: 100/);
+  assert.match(w, /export function wxForced/);
+  assert.match(w, /tries < 40/);
+  const css = read('src/css/components.css');
+  assert.match(css, /wx-sun-roam/); assert.match(css, /wx-roam-r/); assert.match(css, /wx-flash-strong/); assert.match(css, /wx-snow-strong/); assert.match(css, /\.wx-splash/);
+  // 번쩍임은 한 주기에 2번, 6.5초 주기 → 1초에 3번(WCAG) 이내
+  assert.match(css, /wx-flash-strong 6\.5s/);
+});

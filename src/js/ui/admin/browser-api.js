@@ -48,6 +48,44 @@ export async function createBrowserApi({ firebaseConfig }) {
   const core = createCore({ db, auth: authStub, messaging: null, ServerValue: fb.database.ServerValue, config: { browserMode: true } });
   const cbs = new Set(); let sess = null;
   const err = (message, code = 'internal') => Object.assign(new Error(message), { code });
+  /** v6.13.6: 회원 생성 — 서버(Admin SDK) 없이. 별도 Firebase 앱(임시 이름)으로 새 계정을 만들어 '본인 권한'으로 가입 기록(accounts·loginIds·usernames·emailIdx)을 쓴다.
+   *  관리자 로그인 세션은 그대로 유지된다. 프로필·나이 동의는 회원이 처음 로그인할 때 직접 채운다(관리자가 대신 동의할 수 없다). 비밀번호는 저장하지 않는다. */
+  async function createMemberDirect(token, uid, d) {
+    if (!['admin', 'super'].includes(token.role)) throw err('INSUFFICIENT_ROLE', 'permission-denied');
+    const loginId = String(d.loginId || '').toLowerCase().trim(); const email = String(d.email || '').trim().toLowerCase(); const nickname = String(d.nickname || '').trim();
+    const status = d.status || 'active'; const mode = d.mode === 'temp' ? 'temp' : 'invite';
+    if (!/^[a-z0-9_]{3,20}$/.test(loginId)) throw err('BAD_ID', 'invalid-argument');
+    if (!/^[^ @]+@[^ @]+\.[^ @]{2,}$/.test(email) || email.length > 100) throw err('BAD_EMAIL', 'invalid-argument');
+    if (nickname.length < 1 || nickname.length > 20) throw err('BAD_NICKNAME', 'invalid-argument');
+    if (!['active', 'review', 'restricted'].includes(status)) throw err('BAD_STATUS', 'invalid-argument');
+    const h = sha256hex(email);
+    const taken = async (path) => (await db.ref(path).get()).exists();
+    if (await taken(`usernames/${loginId}`) || await taken(`loginIds/${loginId}`)) throw err('ID_TAKEN', 'already-exists');
+    if (await taken(`emailIdx/${h}`)) throw err('EMAIL_TAKEN', 'already-exists');
+    const pick = (s) => s[cryptoShim.randomInt(s.length)];
+    const all = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*';
+    const chars = [pick('abcdefghijkmnpqrstuvwxyz'), pick('ABCDEFGHJKLMNPQRSTUVWXYZ'), pick('23456789'), pick('!@#$%^&*')]; while (chars.length < 14) chars.push(pick(all));
+    for (let i = chars.length - 1; i > 0; i -= 1) { const j = cryptoShim.randomInt(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
+    const tempPw = chars.join('');
+    const sec = fb.initializeApp(firebaseConfig, `ppippi-create-${Date.now()}`);
+    let created = null;
+    try {
+      if (appCheckSiteKey) { try { sec.appCheck().activate(new fb.appCheck.ReCaptchaEnterpriseProvider(appCheckSiteKey), true); } catch { /* 계속 진행 */ } }
+      const sa = sec.auth(); await sa.setPersistence(fb.auth.Auth.Persistence.NONE);
+      try { created = (await sa.createUserWithEmailAndPassword(email, tempPw)).user; }
+      catch (e) { throw err(/email-already-in-use/.test(e?.code) ? 'EMAIL_TAKEN' : /weak-password/.test(e?.code) ? 'INTERNAL' : /network/.test(e?.code) ? 'NETWORK' : 'INTERNAL', /email-already-in-use/.test(e?.code) ? 'already-exists' : 'internal'); }
+      try { await created.updateProfile({ displayName: nickname }); } catch { /* 표시 이름은 선택 */ }
+      try {
+        await sec.database().ref().update({ [`usernames/${loginId}`]: created.uid, [`loginIds/${loginId}`]: { u: created.uid, e: email }, [`emailIdx/${h}`]: created.uid, [`accounts/${created.uid}`]: { id: loginId, em: email, c: Date.now() } });
+      } catch (e) { try { await created.delete(); } catch { /* 무시 */ } created = null; throw err(/PERMISSION_DENIED/i.test(String(e?.code || e?.message)) ? 'ID_TAKEN' : 'INTERNAL', /PERMISSION_DENIED/i.test(String(e?.code || e?.message)) ? 'already-exists' : 'internal'); }
+      const out = { uid: created.uid, loginId, direct: true };
+      if (mode === 'invite') { try { await sa.sendPasswordResetEmail(email); out.mailSent = true; } catch { out.mailSent = false; } } else out.tempPassword = tempPw;
+      try { await sa.signOut(); } catch { /* 무시 */ }
+      if (status !== 'active') { try { await core.call('moderate', { token, uid }, { uid: out.uid, state: status, reason: String(d.reason || 'created with restriction') }); } catch { out.modFailed = true; } }
+      try { await core.audit({ uid, id: '', role: token.role }, { a: 'member.create', tg: out.uid, rs: String(d.reason || ''), ok: true, af: { loginId, status, mode, direct: true } }); } catch { /* 기록 실패는 생성을 되돌리지 않는다 */ }
+      return out;
+    } finally { try { await sec.delete(); } catch { /* 무시 */ } }
+  }
   async function read(user) {
     if (!user) return null;
     const c = (await user.getIdTokenResult()).claims;
@@ -87,6 +125,7 @@ export async function createBrowserApi({ firebaseConfig }) {
     async call(action, data) {
       const u = auth.currentUser; if (!u) throw err('LOGIN_REQUIRED', 'unauthenticated');
       const token = (await u.getIdTokenResult()).claims;
+      if (action === 'createMember') { try { return await createMemberDirect(token, u.uid, data || {}); } catch (e) { if (e?.code && e.message) throw e; throw err(e?.message || 'INTERNAL'); } } // v6.13.6
       try { return await core.call(action, { token, uid: u.uid }, data); }
       catch (e) {
         if (e instanceof AdminError && e.message === 'SERVER_REQUIRED') import('./pc-dialog.js').then((m) => m.openPcDialog(m.pcSpec(action, data))).catch(() => {}); // v6.12.4: 오류 문구 대신 PC 명령 안내 창

@@ -32,13 +32,21 @@ export function wxAllowed() {
 }
 
 const COUNT = { rain: 46, storm: 60, snow: 34, cloud: 5, fog: 3, night: 22 };
+// v6.13.6: 메인·대시보드(fixed)는 '확실히 보이게' 입자를 훨씬 많이, 구름은 실제 구름 모양으로
+const COUNT_STRONG = { rain: 130, storm: 170, snow: 100, cloud: 0, fog: 5, night: 40 };
+const CLOUDS_STRONG = { cloud: 6, rain: 7, storm: 8 };
+export const WX_KINDS = ['sun', 'hot', 'night', 'cloud', 'rain', 'storm', 'snow', 'fog'];
+/** 주소창 ?wx=rain 처럼 효과를 미리 보기·점검용으로 강제할 수 있다(날씨 조회 없이) */
+export function wxForced() { try { const v = new URLSearchParams(location.search).get('wx'); return WX_KINDS.includes(v) ? v : ''; } catch { return ''; } }
 const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }; // 결정적 의사난수
 const BOLT = 'M52 0 L38 46 L52 46 L30 104 L66 44 L50 44 L68 0 Z';
 
 /** 효과 레이어. soft=true(저사양)면 입자 수를 절반으로, fixed=true 면 화면 전체에 고정 */
 export function buildLayer(kind, { soft = false, fixed = false } = {}) {
   const root = h('div', { class: `wx-layer wx-${kind}${fixed ? ' wx-fixed' : ''}`, 'aria-hidden': 'true', dataset: { wx: kind } });
-  const n = Math.round((COUNT[kind] || 0) * (soft ? 0.5 : 1));
+  const strong = fixed;
+  if (strong) root.append(h('i', { class: 'wx-sky' })); // 하늘 색조(어둡게/따뜻하게/차갑게)
+  const n = Math.round(((strong ? COUNT_STRONG : COUNT)[kind] || 0) * (soft ? 0.5 : 1));
   for (let i = 0; i < n; i += 1) {
     const p = h('i', { class: 'wx-p' });
     p.style.setProperty('--x', `${(rnd(i, 1) * 100).toFixed(1)}%`);
@@ -47,14 +55,26 @@ export function buildLayer(kind, { soft = false, fixed = false } = {}) {
     p.style.setProperty('--y', `${(rnd(i, 4) * 70).toFixed(0)}%`);
     root.append(p);
   }
-  if (kind === 'rain' || kind === 'storm') for (let i = 0; i < 3; i += 1) { // 위쪽을 흘러가는 먹구름
+  if (strong && CLOUDS_STRONG[kind]) { // 하늘을 가로질러 돌아다니는 구름(흐림=회색, 비·천둥=먹구름)
+    const k = Math.round(CLOUDS_STRONG[kind] * (soft ? 0.6 : 1)); const dark = kind !== 'cloud';
+    for (let i = 0; i < k; i += 1) {
+      const c = h('i', { class: `wx-cl ${dark ? 'wx-dark' : 'wx-grey'}` }, h('b'), h('u'));
+      c.style.setProperty('--t', `${(1 + ((i * 17) % 38)).toFixed(0)}%`); c.style.setProperty('--s', `${(0.8 + rnd(i, 7) * 0.9).toFixed(2)}`);
+      c.style.setProperty('--d', `${(-i * (60 / k) - rnd(i, 8) * 8).toFixed(1)}s`); c.style.setProperty('--r', i % 2 ? 'wx-roam-l' : 'wx-roam-r');
+      root.append(c);
+    }
+  }
+  if (strong && (kind === 'rain' || kind === 'storm')) for (let i = 0; i < (soft ? 8 : 16); i += 1) { // 바닥에 튀는 빗방울
+    const sp = h('i', { class: 'wx-splash' }); sp.style.setProperty('--x', `${(rnd(i, 9) * 96 + 2).toFixed(1)}%`); sp.style.setProperty('--d', `${(rnd(i, 10) * 1.2).toFixed(2)}s`); root.append(sp);
+  }
+  if (!strong && (kind === 'rain' || kind === 'storm')) for (let i = 0; i < 3; i += 1) { // 위쪽을 흘러가는 먹구름
     const c = h('i', { class: 'wx-c' }); c.style.setProperty('--x', `${i * 38 - 20}%`); c.style.setProperty('--d', `${-i * 17}s`); c.style.setProperty('--s', `${(0.9 + i * 0.25).toFixed(2)}`); root.append(c);
   }
   if (kind === 'storm') {
     root.append(h('i', { class: 'wx-flash' }));
     const ns = 'http://www.w3.org/2000/svg';
-    for (let i = 0; i < 2; i += 1) {
-      const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 100 104'); svg.setAttribute('class', 'wx-bolt'); svg.style.setProperty('--x', `${22 + i * 46}%`); svg.style.setProperty('--d', `${i * 3.4}s`);
+    for (let i = 0; i < (strong ? 3 : 2); i += 1) {
+      const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 100 104'); svg.setAttribute('class', 'wx-bolt'); svg.style.setProperty('--x', `${strong ? 12 + i * 34 : 22 + i * 46}%`); svg.style.setProperty('--d', `${(i * 2.3 + 0.4).toFixed(1)}s`);
       const path = document.createElementNS(ns, 'path'); path.setAttribute('d', BOLT); svg.append(path); root.append(svg);
     }
   }
@@ -66,13 +86,20 @@ export function buildLayer(kind, { soft = false, fixed = false } = {}) {
 /** host 안에 효과 레이어를 붙인다. 반환: 해제 함수. getMe() = {lat,lng}|null, fetchW(lat,lng) → {code,day,temp} */
 export function mountWeatherFx(host, { getMe, fetchW, fixed = false }) {
   if (!wxAllowed()) return () => {};
-  let layer = null; let dead = false;
+  let layer = null; let dead = false; let timer = 0; let tries = 0;
   const soft = document.documentElement.classList.contains('lite');
-  (async () => {
-    const me = getMe(); if (!me || !Number.isFinite(me.lat) || !Number.isFinite(me.lng)) return;
-    const w = await fetchW(me.lat, me.lng).catch(() => null); if (dead || !w) return;
-    const kind = fixed ? wxScene(w) : (wxKind(w.code) || wxScene(w)); if (!kind) return;
-    layer = buildLayer(kind, { soft, fixed }); host.append(layer);
-  })();
-  return () => { dead = true; layer?.remove(); };
+  const show = (kind) => { if (dead || !kind || layer) return; layer = buildLayer(kind, { soft, fixed }); host.append(layer); };
+  const forced = wxForced(); if (forced) { show(forced); return () => { dead = true; layer?.remove(); }; }
+  // v6.13.6: 화면이 먼저 뜨고 위치가 나중에 잡히는 경우가 많아, 위치가 생길 때까지 1.5초마다(최대 약 1분) 다시 본다
+  const attempt = async () => {
+    if (dead || layer) return;
+    const me = getMe();
+    if (me && Number.isFinite(me.lat) && Number.isFinite(me.lng)) {
+      const w = await fetchW(me.lat, me.lng).catch(() => null); if (dead) return;
+      if (w) { const kind = fixed ? wxScene(w) : (wxKind(w.code) || wxScene(w)); show(kind); return; }
+    }
+    tries += 1; if (tries < 40) timer = setTimeout(attempt, tries < 10 ? 1500 : 4000);
+  };
+  attempt();
+  return () => { dead = true; clearTimeout(timer); layer?.remove(); };
 }
