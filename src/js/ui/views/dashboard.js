@@ -285,9 +285,14 @@ export function mount(root) {
     once('ghost', `${ghost}|${getSig()}`, () => { setText(ghostBtn.querySelector('.dq-t'), ghost ? t('dash.qGhostOff') : t('dash.qGhostOn')); ghostBtn.classList.toggle('on', ghost); ghostBtn.setAttribute('aria-pressed', String(ghost)); });
   }
 
+  // v6.14.2: 처음에는 인사 영역(히어로)만 먼저 그리고, 나머지 패널은 다음 프레임에 이어서 그린다(첫 화면이 더 빨리 뜸)
+  let restOk = false;
+  const paintRest = (s) => { attCard.update(s); paintTodo(s); paintBolt(s); paintTiles(s); paintActivity(s); paintSafety(s); paintProfile(s); paintQuick(s); place.update(s); };
   const paint = rafOnce(() => {
     if (dead) return;
-    const s = store.get(); paintHero(s); attCard.update(s); paintTodo(s); paintBolt(s); paintTiles(s); paintActivity(s); paintSafety(s); paintProfile(s); paintQuick(s); place.update(s);
+    const s = store.get(); paintHero(s);
+    if (restOk) { paintRest(s); return; }
+    setTimeout(() => { if (dead) return; restOk = true; paintRest(store.get()); }, 0);
   });
 
   async function loadEvents() {

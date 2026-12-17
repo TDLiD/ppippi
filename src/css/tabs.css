@@ -13,7 +13,7 @@
 .ph-sub { margin: 5px 0 0; font-size: 13px; line-height: 1.45; color: rgb(246 239 226 / 76%); max-width: 46ch; }
 .ph-art { flex: none; width: 92px; height: 92px; margin: -6px -4px -6px 0; filter: drop-shadow(0 10px 14px rgb(0 0 0 / 45%)); transform: translateZ(30px); }
 .ph-art svg { width: 100%; height: 100%; overflow: visible; }
-.ph-shine { position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: inherit; background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 12%) 50%, transparent 62%); background-size: 260% 100%; background-position: 130% 0; animation: ph-shine 7s ease-in-out infinite; }
+.ph-shine { position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: inherit; background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 12%) 50%, transparent 62%); background-size: 260% 100%; background-position: 130% 0; animation: ph-shine 7s ease-in-out 3s 3; }
 .tone-nearby { --tone: #1e5f8f; } .tone-map { --tone: #1a6a5c; } .tone-friends { --tone: #8a2d62; } .tone-inbox { --tone: #6b3aa8; } .tone-profile { --tone: #9a6a1c; }
 @keyframes ph-shine { 0%, 55% { background-position: 130% 0; } 100% { background-position: -40% 0; } }
 @keyframes ph-twinkle { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.85; } }

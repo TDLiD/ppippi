@@ -229,7 +229,7 @@
 .dh-kicker::before { content: ''; width: 26px; height: 1px; background: linear-gradient(90deg, transparent, var(--lux-gold)); }
 .dh-title { font-size: clamp(24px, 3.2vw, 44px); line-height: 1.14; letter-spacing: -0.04em;
   background: linear-gradient(100deg, #f6dc8c 0%, #e9b949 28%, #fff4cf 50%, #e9b949 72%, #f6dc8c 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: lux-shimmer 7s ease-in-out infinite; }
+  animation: lux-shimmer 7s ease-in-out 2.5s 2; } /* v6.14.2: 첫 화면 그리기가 끝난 뒤 2번만(배경 위치 애니메이션은 매 프레임 다시 그려서 비싸다) */
 .dh-sub { font-size: clamp(13.5px, 1.25vw, 16px); max-width: 48ch; }
 .dh-chip { padding: 5px 12px; font-size: 12px; letter-spacing: 0.01em; box-shadow: 0 1px 0 rgb(255 255 255 / 10%) inset; }
 .dash-radar { max-width: 460px; }
@@ -318,3 +318,6 @@
   .page-dash:has(.dash-picks .daily[hidden]) > .dash-todo { grid-column: 1 / -1; }
   .page-dash:has(.dash-picks .daily[hidden]) > .dash-grid { display: none; }
 }
+
+/* v6.14.2: 화면 아래쪽 패널은 보일 때까지 스타일·레이아웃 계산을 미룬다(첫 화면 속도). 그림자·기울임이 잘리지 않게 여백을 둔다 */
+.page-dash > .dash-grid, .page-dash > .dash-trio, .page-dash > .dash-place { content-visibility: auto; contain-intrinsic-size: auto 320px; overflow-clip-margin: 32px; }

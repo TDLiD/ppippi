@@ -322,6 +322,13 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-74. v6.14.2 — 대시보드 첫 화면 렌더 비용 줄이기
+- 시크릿 창 Lighthouse(모바일, 대시보드): 점수 49, TBT 1,080ms, LCP 7.3초(요소 렌더 지연 5.1초). 메인 스레드 7.0초 중 스타일·레이아웃 2.9초 + 렌더링 0.7초가 스크립트(1.1초)보다 큼. (확장 프로그램이 켜진 측정의 TBT 4.5초는 부풀려진 값)
+- `.dh-title`(lux-shimmer)·`.ph-shine` 은 background-position 애니메이션이라 매 프레임 다시 그림 → 지연 2.5~3초 + 유한 반복(2·3회)으로 첫 화면 그리기 중에는 돌지 않게 함.
+- 대시보드 아래쪽 묶음(`.dash-grid`·`.dash-trio`·`.dash-place`)에 `content-visibility: auto`(+ `contain-intrinsic-size`, `overflow-clip-margin: 32px`) → 화면 밖 패널의 스타일·레이아웃 계산 지연.
+- dashboard.js: 첫 paint 는 히어로만, 나머지 패널은 `setTimeout 0` 뒤에 이어서 그림.
+- 효과는 샌드박스에서 확인 불가(실기기·시크릿 Lighthouse 재측정 필요).
+
 ## 0-73. v6.14.1 — CI 테스트 실행 방식 수정
 - GitHub Actions(Node 20)에서 `node --test "tests/unit/*.test.mjs"` 가 glob 미지원으로 실패. `scripts/test.mjs` 가 파일 목록을 직접 넘겨 Node 버전과 무관하게 실행(`npm test` 가 이를 호출).
 
