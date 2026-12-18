@@ -1,4 +1,4 @@
-"""v6.14.8 — 첫 화면 지구본: 한국은 기존 한반도 연출, 그 밖의 나라는 그 나라 도시에서 시작하는 세계 순회."""
+"""v6.14.9 — 첫 화면 지구본: 한국은 기존 한반도 연출, 그 밖의 나라는 그 나라 도시에서 시작하는 세계 순회."""
 from playwright.sync_api import sync_playwright
 BASE='http://localhost:5173/'; FAILS=[]
 def check(n, ok, extra=''):

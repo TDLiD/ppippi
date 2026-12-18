@@ -233,3 +233,16 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
 @media (max-width: 699px) { .app:has(> .tabbar:not([hidden])) .bgm-wrap { bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 10px); } } /* 하단 탭바(휴대폰) 위로 */
 @media (max-width: 639px) { .bgm-wrap { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); width: min(300px, calc(100vw - 20px)); } }
 
+/* v6.14.9: 소개 화면의 '기능 5칸 바'(.fbar)와 '그 거리, 내 근처에서'(.pstreet) 기본 스타일 — 없어서 목록 점·그림 원본 높이(655px)로 나왔다 */
+.page.welcome .fbar { grid-area: fbar; list-style: none; margin: 0; padding: 2px; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.page.welcome .fbar::-webkit-scrollbar { display: none; }
+.page.welcome .fbar li { flex: 1 0 150px; scroll-snap-align: start; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 9px 11px; border-radius: 14px; border: 1px solid rgb(255 255 255 / 12%); background: rgb(255 255 255 / 5%); }
+.page.welcome .fbar li b { grid-row: 1 / span 2; font-size: 20px; line-height: 1; }
+.page.welcome .fbar li strong { font-size: 13px; font-weight: 800; line-height: 1.25; }
+.page.welcome .fbar li small { font-size: 11.5px; line-height: 1.3; color: rgb(255 255 255 / 68%); }
+.page.welcome .pstreet { grid-area: street; position: relative; margin: 0 auto; width: min(100%, 720px); aspect-ratio: 21 / 8; max-height: clamp(150px, 26vh, 260px); border-radius: 18px; overflow: hidden; border: 1px solid rgb(255 255 255 / 14%); box-shadow: 0 8px 26px rgb(0 0 0 / 35%); background: #0c0a20; }
+.page.welcome .pstreet img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
+.page.welcome .pstreet figcaption { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 1px; padding: 26px 14px 10px; color: #fff; line-height: 1.25; background: linear-gradient(180deg, transparent, rgb(8 6 20 / 82%)); }
+.page.welcome .pstreet figcaption strong { font-size: clamp(14px, 1.2vw + 8px, 18px); font-weight: 900; color: #fff3cf; }
+.page.welcome .pstreet figcaption small { font-size: clamp(11px, .6vw + 8px, 13px); color: rgb(255 255 255 / 82%); }
+@media (max-width: 639.98px) { .page.welcome .pstreet { aspect-ratio: 16 / 8; max-height: 190px; } }

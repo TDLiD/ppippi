@@ -42,6 +42,15 @@ export function createBgm(opts = {}) {
   mini.addEventListener('click', () => { compact = !compact; save('bgmMin', compact ? 'on' : 'off'); paint(); });
   full.addEventListener('click', () => { try { if (media.requestFullscreen) media.requestFullscreen(); else if (media.webkitEnterFullscreen) media.webkitEnterFullscreen(); } catch { /* 지원 안 함 */ } });
   media.addEventListener('play', paint); media.addEventListener('pause', paint);
+  // v6.14.9: 전체 화면을 닫은 뒤 아이패드 사파리가 화면 높이(dvh)·스크롤 위치를 예전 값으로 남겨 상단 헤더가 가려지는 일이 있다 → 닫는 순간부터 몇 차례 맞춰 준다
+  const fsOpen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  const fixView = () => {
+    const run = () => { if (gone) return; try { scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; dispatchEvent(new Event('resize')); } catch { /* 무시 */ } };
+    run(); for (const ms of [120, 450, 1000]) setTimeout(run, ms);
+  };
+  const onFs = () => { if (!fsOpen()) fixView(); };
+  document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
+  media.addEventListener('webkitendfullscreen', fixView);
   const fade = (to, ms, done) => {
     clearInterval(fadeT); const from = media.volume; const t0 = performance.now();
     fadeT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); media.volume = Math.max(0, Math.min(1, from + (to - from) * k)); if (k >= 1) { clearInterval(fadeT); done?.(); } }, 50);
@@ -86,7 +95,7 @@ export function createBgm(opts = {}) {
   return {
     el,
     destroy() {
-      gone = true; disarm(); document.removeEventListener('visibilitychange', onVis); clearInterval(fadeT);
+      gone = true; disarm(); document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('webkitfullscreenchange', onFs); document.removeEventListener('visibilitychange', onVis); clearInterval(fadeT);
       const a = media;
       if (!a.paused) { fade(0, 500, () => { a.pause(); a.removeAttribute('src'); a.load(); }); setTimeout(() => { try { a.pause(); } catch { /* */ } }, 700); }
       el.remove();
