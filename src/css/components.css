@@ -781,17 +781,19 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
 .tr-lang.on, .tr-lang[aria-pressed='true'] { opacity: 1; border-color: currentColor; font-weight: 700; background: rgba(127, 127, 127, .18); }
 @media (max-width: 699px) { .tr-lang { min-height: 34px; padding: 6px 12px; } }
 
-/* v6.15.0 내 정보 상단 탭 — 휴대폰(<640px)에서만. PC·태블릿은 탭 줄을 숨기고 예전처럼 전부 보여 준다 */
-.ptabs { display: none; }
+/* v6.15.0 내 정보 상단 탭 — v6.15.1: 휴대폰·태블릿·PC 모두. 폰에서만 상단 고정(sticky) */
+.ptabs { display: flex; margin: 0 0 4px; padding: 0 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.ptab { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; border-bottom: 3px solid transparent; cursor: pointer; }
+.ptab:hover { color: var(--brand-strong); }
+.ptab.on { color: var(--brand-strong); font-weight: 800; border-bottom-color: var(--brand-2); }
+.ptab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 10px; }
+.page-profile[data-ptab-active='me'] .panel[data-ptab]:not([data-ptab='me']),
+.page-profile[data-ptab-active='safe'] .panel[data-ptab]:not([data-ptab='safe']),
+.page-profile[data-ptab-active='set'] .panel[data-ptab]:not([data-ptab='set']),
+.page-profile[data-ptab-active='act'] .panel[data-ptab]:not([data-ptab='act']) { display: none; }
 @media (max-width: 639.98px) {
-  .ptabs { display: flex; position: sticky; top: 0; z-index: 6; margin: 0 -2px; padding: 0 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
-  .ptab { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; border-bottom: 3px solid transparent; cursor: pointer; }
-  .ptab.on { color: var(--brand-strong); font-weight: 800; border-bottom-color: var(--brand-2); }
-  .ptab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 10px; }
-  .page-profile[data-ptab-active='me'] .panel[data-ptab]:not([data-ptab='me']),
-  .page-profile[data-ptab-active='safe'] .panel[data-ptab]:not([data-ptab='safe']),
-  .page-profile[data-ptab-active='set'] .panel[data-ptab]:not([data-ptab='set']),
-  .page-profile[data-ptab-active='act'] .panel[data-ptab]:not([data-ptab='act']) { display: none; }
+  .ptabs { position: sticky; top: 0; z-index: 6; margin: 0 -2px; }
+  .ptab { padding: 0 2px; font-size: 13px; }
   /* 아바타 편집기: 한 줄씩 옆으로 밀어 보게 해서 세로를 줄인다 */
   .av-editor { padding: 10px; gap: 8px; }
   .av-row { grid-template-columns: 54px minmax(0, 1fr); }

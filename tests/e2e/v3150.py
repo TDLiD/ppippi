@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     p=ctx.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
     p.goto("http://localhost:5173/?demo=1&member=1"); p.wait_for_selector("#agree"); p.check("#agree")
     p.click("text=게스트로 시작하기"); p.wait_for_selector("#pf-name"); p.fill("#pf-name","설치"); p.click("[data-gd=m]"); p.click("form button[type=submit]"); p.wait_for_selector("#tabbar",state="visible")
-    p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#app-panel")
+    p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector(".page-profile"); p.evaluate("document.querySelector(\".ptab[data-ptab='set']\")?.click()"); p.wait_for_selector("#app-panel")
     check("설치 불가 환경: 설치 버튼 숨김 + 안내", p.is_hidden("#app-install") and len(p.inner_text("#app-state"))>5)
     # beforeinstallprompt 모의 발생 → 설치 버튼 표시, 클릭 시 prompt() 호출
     p.evaluate("""()=>{const e=new Event('beforeinstallprompt'); e.prompt=()=>{window.__prompted=true;return Promise.resolve()}; e.userChoice=Promise.resolve({outcome:'accepted'}); dispatchEvent(e);}""")
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     check("알림 초기 상태 off", p.get_attribute("#app-notify","data-state")=="off")
     p.click("#app-notify"); p.wait_for_function("document.querySelector('#app-notify').dataset.state==='on'",timeout=3000)
     check("알림 켜기 → on, 테스트 버튼 표시", p.is_visible("#app-notify-test"))
-    p.reload(); p.wait_for_selector("#tabbar",state="visible"); p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#app-panel")
+    p.reload(); p.wait_for_selector("#tabbar",state="visible"); p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector(".page-profile"); p.evaluate("document.querySelector(\".ptab[data-ptab='set']\")?.click()"); p.wait_for_selector("#app-panel")
     check("새로고침 후에도 알림 on 유지", p.get_attribute("#app-notify","data-state")=="on")
     p.click("#app-notify"); p.wait_for_function("document.querySelector('#app-notify').dataset.state==='off'",timeout=3000)
     check("끄기 → off", not p.is_visible("#app-notify-test"))

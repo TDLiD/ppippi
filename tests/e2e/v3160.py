@@ -15,7 +15,7 @@ with sync_playwright() as pw:
         c=b.new_context(viewport={"width":1280,"height":900},geolocation={"latitude":-6.2,"longitude":106.8},permissions=["geolocation"],locale="ko-KR", timezone_id="Asia/Seoul")
         p=c.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e)))
         start(p,"http://localhost:5173/?demo=1&member=1"+flag)
-        p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector("#app-panel"); p.wait_for_timeout(300)
+        p.click("#tabbar a[data-tab=profile]"); p.wait_for_selector(".page-profile"); p.evaluate("document.querySelector(\".ptab[data-ptab='set']\")?.click()"); p.wait_for_selector("#app-panel"); p.wait_for_timeout(300)
         check(f"회원 앱: 관리자 패널 숨김 (flag='{flag}')", p.is_hidden("#admin-panel"))
         p.evaluate("location.hash='#/admin'"); p.wait_for_selector(".ax-login-card",timeout=8000)
         check(f"#/admin → 별도 관리자 로그인(flag='{flag}')", '#/admin-login' in p.url and p.is_hidden("#tabbar"))

@@ -16,8 +16,9 @@ test('내 정보: 패널마다 탭 그룹이 있고 탭 4개가 있다', () => {
   const bad = profile.split('\n').filter((l) => /class: 'panel[ '"]/.test(l) && !/ptab/.test(l));
   assert.deepEqual(bad, [], `그룹 없는 패널: ${bad.join(' | ')}`);
 });
-test('내 정보 탭 CSS: 폰에서만, 4그룹 모두 숨김 규칙', () => {
-  assert.match(comp, /\.ptabs \{ display: none; \}/);
+test('내 정보 탭 CSS: 모든 화면 폭에서 켜짐, 4그룹 모두 숨김 규칙', () => {
+  assert.match(comp, /\.ptabs \{ display: flex;/);
+  assert.doesNotMatch(comp, /\.ptabs \{ display: none; \}/);
   for (const k of ['me', 'safe', 'set', 'act']) assert.ok(comp.includes(`data-ptab-active='${k}'] .panel[data-ptab]:not([data-ptab='${k}'])`), k);
 });
 test('탭 이름이 5개 언어에 모두 있다', () => {

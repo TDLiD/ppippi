@@ -1,4 +1,4 @@
-"""v6.15.0: 관리자 '테스트 위치' — 나라 선택 → 회원 앱이 그 나라 도시를 내 위치로 인식, 안내 띠, 해제 (DEMO)."""
+"""v6.15.1: 관리자 '테스트 위치' — 나라 선택 → 회원 앱이 그 나라 도시를 내 위치로 인식, 안내 띠, 해제 (DEMO)."""
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):

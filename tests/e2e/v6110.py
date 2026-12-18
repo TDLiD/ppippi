@@ -26,7 +26,7 @@ with sync_playwright() as pw:
             check("8일 누적 → 사원 휘장", "사원" in p.inner_text("#dash-att .att-rank") and p.locator("#dash-att .crown-1").count() >= 1)
             p.click("#dash-att summary"); p.wait_for_timeout(300)
             check("펼침: 달력·계급표 9칸", p.locator(".att-cal-d").count() >= 28 and p.locator(".att-ladder li").count() == 9)
-            p.evaluate("location.hash='#/profile'"); p.wait_for_selector("#att-prof", timeout=6000)
+            p.evaluate("location.hash='#/profile'"); p.wait_for_selector(".page-profile"); p.evaluate("document.querySelector(\".ptab[data-ptab='act']\")?.click()"); p.wait_for_selector("#att-prof", timeout=6000)
             check("프로필: 계급 패널 + 업적 10개", p.locator("#att-prof .crown").count() == 1 and p.locator(".ach").count() == 10)
             p.screenshot(path="/tmp/att_pc_profile.png")
             p.evaluate("location.hash='#/dashboard'"); p.wait_for_selector("#dash-att"); p.wait_for_timeout(500)

@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     check("번개 카드: 곧 열리는 모임(카페 번개) 표시", "카페 번개" in t and "분 뒤" in t, t[:80])
     check("번개 카드: 자리 표시(n/m명)", "/4명" in t, t[:120])
     # 업적
-    p.evaluate("location.hash='#/profile'"); p.wait_for_selector("#ach-panel")
+    p.evaluate("location.hash='#/profile'"); p.wait_for_selector(".page-profile"); p.evaluate("document.querySelector(\".ptab[data-ptab='act']\")?.click()"); p.wait_for_selector("#ach-panel")
     check("업적: 7개 항목", p.locator(".ach").count() == 10)
     check("업적: 아직 0개 달성", "0/10" in p.inner_text("#ach-panel"))
     # 삐삐: 대화방 만들기 위해 근처 사람에게 인사→수락 대신, 데모 인사 수락 흐름 사용

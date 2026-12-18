@@ -42,7 +42,7 @@ with sync_playwright() as pw:
     ctx.close()
     ctx = b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block', locale='ko-KR', timezone_id='Asia/Seoul'); p = ctx.new_page(); errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
     signup(p); p.evaluate("location.hash='#/profile'"); p.wait_for_timeout(1500)
-    check('PC: 탭 줄 숨김, 패널 전부 보임', not p.is_visible('.ptabs') and p.evaluate(VIS) >= 9, str(p.evaluate(VIS)))
+    check('PC: 탭 줄 보임(4개), 내 프로필 탭만 열림', p.is_visible('.ptabs') and p.locator('.ptab').count()==4 and p.evaluate(VIS) < 9, str(p.evaluate(VIS)))
     p.evaluate("location.hash='#/dashboard'"); p.wait_for_selector('.dash-trio', timeout=8000); p.wait_for_timeout(1000)
     check('PC: 대시보드 3카드는 접히지 않음', p.evaluate("[...document.querySelectorAll('.dash-trio > .dash-card')].every(c=>[...c.children].filter(e=>e.tagName!=='H2').some(e=>e.offsetParent!==null))"))
     check('PC: 오류 없음', not errs, str(errs))
