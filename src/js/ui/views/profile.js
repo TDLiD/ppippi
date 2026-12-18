@@ -51,7 +51,7 @@ export function mount(root) {
   const invUrl = inviteUrl();
   const qrImg = h('img', { class: 'invite-qr', alt: 'QR', width: 168, height: 168, hidden: true });
   inviteQr(invUrl).then((u) => { qrImg.src = u; qrImg.hidden = false; }).catch(() => {});
-  const invPanel = h('div', { class: 'panel', id: 'invite-panel' },
+  const invPanel = h('div', { class: 'panel', id: 'invite-panel', dataset: { ptab: 'safe' } },
     h('h2', { text: `🎁 ${t('inv.title')}` }),
     h('p', { class: 'muted small', text: t('inv.desc') }),
     h('button', { class: 'btn btn-primary btn-block', type: 'button', id: 'invite-share', text: t('inv.share'), onclick: async () => {
@@ -61,7 +61,7 @@ export function mount(root) {
     h('button', { class: 'btn btn-soft btn-block', type: 'button', id: 'invite-copy', text: t('inv.copy'), onclick: async () => { try { await navigator.clipboard.writeText(invUrl); toast(t('inv.copied'), 'ok'); } catch { toast(invUrl); } } }),
     qrImg, h('p', { class: 'muted small', text: t('inv.qrNote') }));
 
-  const adminPanel = h('div', { class: 'panel', id: 'admin-panel', hidden: !s.isAdmin },
+  const adminPanel = h('div', { class: 'panel', id: 'admin-panel', hidden: !s.isAdmin, dataset: { ptab: 'set' } },
     h('h2', { text: `🛡️ ${t('adm.title')}` }),
     h('p', { class: 'muted small', text: t('adm.desc') }),
     h('a', { class: 'btn btn-soft btn-block', href: '#/admin', id: 'admin-link', text: t('adm.open') }));
@@ -145,7 +145,7 @@ export function mount(root) {
   const acct = s.user?.anonymous ? t('prof.guest') : s.user?.name || t('prof.loggedIn');
   const accountRows = buildAccountRows(s);
   let achievementsPanel = buildAchievementsPanel(s);
-  const rankPanel = h('div', { class: 'panel att-prof-panel', id: 'att-prof' });
+  const rankPanel = h('div', { class: 'panel att-prof-panel', id: 'att-prof', dataset: { ptab: 'act' } });
   const paintRank = () => {
     const c = store.get(); const a = summarize(c.attend.days, undefined, c.attend.adj);
     rankPanel.replaceChildren(h('h2', { text: `👑 ${t('att.profile')}` }),
@@ -154,50 +154,65 @@ export function mount(root) {
   };
   const unsubAtt = store.subscribe(['attend'], paintRank);
 
+  // v6.15.0: 휴대폰(<640px)에서는 내 정보를 상단 탭 4개로 나눠 한 번에 보이는 길이를 줄인다(PC·태블릿은 전부 그대로)
+  const PTABS = [['me', 'prof.tabMe'], ['safe', 'prof.tabSafe'], ['set', 'prof.tabSet'], ['act', 'prof.tabAct']];
+  let ptab = 'me';
+  try { const v = sessionStorage.getItem('ppippi.ptab'); if (PTABS.some(([k]) => k === v)) ptab = v; } catch { /* 저장소 없음 */ }
+  const ptabBtns = PTABS.map(([k, key]) => h('button', { class: `ptab${k === ptab ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === ptab), dataset: { ptab: k }, text: t(key), onclick: () => setPtab(k, true) }));
+  const ptabBar = h('div', { class: 'ptabs', role: 'tablist', 'aria-label': t('prof.myProfile') }, ptabBtns);
+  const setPtab = (k, top) => {
+    ptab = k;
+    const pg = root.querySelector('.page-profile'); if (pg) pg.dataset.ptabActive = k;
+    for (const b of ptabBtns) { const on = b.dataset.ptab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+    try { sessionStorage.setItem('ppippi.ptab', k); } catch { /* 무시 */ }
+    if (top) { try { root.scrollTop = 0; } catch { /* 무시 */ } }
+  };
+
   root.append(
-    h('section', { class: 'page page-profile' },
+    h('section', { class: 'page page-profile', dataset: { ptabActive: ptab } },
       pageHero('profile'),
-      h('div', { class: 'panel' },
+      ptabBar,
+      h('div', { class: 'panel', dataset: { ptab: 'me' } },
         h('h2', { text: t('prof.myProfile') }),
         h('button', { class: 'btn btn-soft btn-block', type: 'button', id: 'quiz-open', text: t('quiz.open'), onclick: () => startQuiz() }),
         createProfileForm({ initial: s.profile ?? {}, submitLabel: t('common.save'), onSubmit: (p) => actions.saveProfile(p) }),
       ),
-      h('div', { class: 'panel', id: 'phone-panel' },
+      h('div', { class: 'panel', id: 'phone-panel', dataset: { ptab: 'safe' } },
         h('h2', { text: `✔ ${t('phone.title')}` }),
         h('p', { class: 'muted small', text: t('phone.desc') }),
         phoneState, h('p', { class: 'muted small phone-perks', text: t('phone.perks') }), stepSend, stepCode, phoneMsg,
         h('div', { id: 'phone-recaptcha' })),
       adminPanel,
-      h('div', { class: 'panel', id: 'safety-panel' },
+      h('div', { class: 'panel', id: 'safety-panel', dataset: { ptab: 'safe' } },
         h('h2', { text: `🛡️ ${t('sf.title')}` }),
         h('p', { class: 'muted small', text: t('sf.desc') }),
         h('a', { class: 'btn btn-soft btn-block', href: '#/safety', id: 'safety-link', text: t('sf.open') })),
       invPanel,
-      h('div', { class: 'panel', id: 'app-panel' },
+      h('div', { class: 'panel', id: 'app-panel', dataset: { ptab: 'set' } },
         h('h2', { text: `📲 ${t('app.title')}` }),
         h('p', { class: 'muted small', text: t('app.desc') }),
         appState, installBtn, notifyBtn, notifyMsg, testBtn,
         h('p', { class: 'muted small', text: t('app.notifyNote') })),
-      h('div', { class: 'panel' },
+      h('div', { class: 'panel', dataset: { ptab: 'set' } },
         h('h2', { text: `🔒 ${t('scope.title')}` }),
         h('label', { class: 'switch-row', for: 'vis' }, h('div', null, h('strong', { text: t('scope.near') }), visHint), toggle),
         h('label', { class: 'switch-row', for: 'scope-ghost' }, h('div', null, h('strong', { text: `🕶️ ${t('scope.ghost')}` }), ghostHint), ghostSw),
         h('div', { class: 'switch-row', id: 'scope-friends' }, h('div', null, h('strong', { text: `🔗 ${t('scope.friends')}` }), h('div', null, friendsHint, h('a', { href: '#/friends', text: t('scope.friendsGo') })))),
         h('p', { class: 'muted small', text: t('prof.privacyNote') }),
       ),
-      h('div', { class: 'panel' },
+      h('div', { class: 'panel', dataset: { ptab: 'set' } },
         h('h2', { text: t('settings.language') }), langSel,
         h('h2', { class: 'sub-h', text: t('settings.theme') }), themeSel,
         h('h2', { class: 'sub-h', text: t('disp.fs') }), fsSel,
         h('label', { class: 'switch-row', for: 'mask-bad' }, h('div', null, h('strong', { text: t('mask.title') }), h('p', { class: 'muted small', text: t('mask.desc') })), maskBox),
         h('label', { class: 'switch-row', for: 'simple-mode' }, h('div', null, h('strong', { text: t('disp.simple') }), h('p', { class: 'muted small', text: t('disp.simpleDesc') })), simpleBox),
       ),
-      h('div', { class: 'panel' },
+      h('div', { class: 'panel', dataset: { ptab: 'act' } },
         h('h2', { text: `🏅 ${t('trust.title')}` }),
         h('p', { class: 'muted small', text: t('trust.profNote') }),
         h('a', { class: 'btn btn-soft btn-block', id: 'prof-rep', href: '#/reputation', text: t('trust.myRep') })),
       rankPanel, achievementsPanel,
-      h('div', { class: 'panel' },
+      h('div', { class: 'panel', dataset: { ptab: 'set' } },
         h('h2', { text: t('prof.account') }),
         h('p', { class: 'muted', text: `${acct}${s.backendKind === 'demo' ? t('prof.demoMode') : ''}` }),
         accountRows,
@@ -285,7 +300,7 @@ function buildAccountRows(s) {
 function buildAchievementsPanel(s) {
   const list = buildAchievements(achievementCtx({ friends: s.friends, chats: s.chats, profile: s.profile, user: s.user, goals: parseM(s.profile?.m).goals.length, pager: load('ach.pager', false), att: summarize(s.attend.days, undefined, s.attend.adj) }));
   const n = list.filter((x) => x.done).length;
-  return h('div', { class: 'panel', id: 'ach-panel' },
+  return h('div', { class: 'panel', id: 'ach-panel', dataset: { ptab: 'act' } },
     h('h2', { text: `🏆 ${t('ach.title')}` }),
     h('p', { class: 'muted small', text: `${t('ach.sub')} · ${t('ach.count', { n, m: list.length })}` }),
     h('div', { class: 'ach-grid' }, list.map((a) => h('div', { class: `ach${a.done ? ' on' : ''}`, dataset: { ach: a.id, done: String(a.done) } },

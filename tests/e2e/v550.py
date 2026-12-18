@@ -45,7 +45,7 @@ with sync_playwright() as pw:
         prev = p.inner_text('body')
         chk(f'{name}: 받은 편지함 미리보기도 별표 처리', '씨발 테스트' not in prev and '내가 쓴 **' in prev, prev[:200])
         # 설정에서 끄면 원문 표시
-        p.goto('http://localhost:5173/?member=1&demo=60#/profile'); p.wait_for_selector('#mask-bad'); 
+        p.goto('http://localhost:5173/?member=1&demo=60#/profile'); p.wait_for_selector('.page-profile'); p.evaluate("document.querySelector(\".ptab[data-ptab='set']\")?.click()"); p.wait_for_selector('#mask-bad'); 
         chk(f'{name}: 설정 기본 켜짐', p.is_checked('#mask-bad'))
         p.locator('label[for=mask-bad]').click(); p.wait_for_timeout(300)
         chk(f'{name}: 끄면 저장됨', p.evaluate("JSON.parse(localStorage.getItem('ppippi:prefs')||localStorage.getItem('prefs')||'{}').maskBad") is False or not p.is_checked('#mask-bad'))

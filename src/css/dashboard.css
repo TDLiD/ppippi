@@ -321,3 +321,39 @@
 
 /* v6.14.2: 화면 아래쪽 패널은 보일 때까지 스타일·레이아웃 계산을 미룬다(첫 화면 속도). 그림자·기울임이 잘리지 않게 여백을 둔다 */
 .page-dash > .dash-grid, .page-dash > .dash-trio, .page-dash > .dash-place { content-visibility: auto; contain-intrinsic-size: auto 320px; overflow-clip-margin: 32px; }
+
+/* v6.15.0 휴대폰(<640px): 대시보드를 한눈에 — 히어로·통계는 작게, 할 일·번개는 위 2줄, 아래 세 카드는 접어 둔다 */
+@media (max-width: 639.98px) {
+  .page-dash { gap: 10px; padding: 10px 10px 20px; }
+  .dash-hero { display: grid; grid-template-columns: minmax(0, 1fr) 112px; align-items: center; gap: 6px; padding: 14px 12px 12px 14px; border-radius: 22px; }
+  .dh-text { gap: 6px; }
+  .dh-title { font-size: 21px; }
+  .dh-sub { font-size: 12.5px; line-height: 1.4; }
+  .dh-chips { gap: 5px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .dh-chips::-webkit-scrollbar { display: none; }
+  .dh-chip { flex: none; font-size: 11.5px; padding: 4px 9px; }
+  .dash-radar { max-width: 112px; margin: 0; }
+  .dr-label { display: none; }
+  .dash-tiles { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding: 2px; }
+  .dash-tiles::-webkit-scrollbar { display: none; }
+  .dash-tile { flex: 0 0 104px; scroll-snap-align: start; padding: 8px 10px; border-radius: 16px; gap: 6px; }
+  .dash-tile .dt-note { display: none; }
+  .dash-tile .dt-ico { width: 30px; height: 30px; font-size: 15px; }
+  .dash-tile .dt-num { font-size: 20px; }
+  .dash-todo .dtd-row:nth-child(n+3), .dash-bolt .dtd-row:nth-child(n+3) { display: none; }
+  .dash-todo, .dash-bolt { padding: 12px; }
+  .dash-bolt > p.muted { display: none; }
+  .dtd-list .dtd-row:first-child { padding-block: 10px; }
+  .att-card { padding: 12px; gap: 8px; }
+  .att-crown { width: 48px; height: 48px; border-radius: 14px; }
+  .att-ladder, .att-stats, .att-bar { display: none; }
+  .daily-card { flex-basis: 168px; padding: 8px; }
+  .daily-card .bio, .daily-card .tags { display: none; }
+  .dash-trio { gap: 8px; }
+  .dash-trio > .dash-card { height: auto; padding: 0 14px; }
+  .dash-trio > .dash-card > h2 { display: flex; align-items: center; justify-content: flex-start; text-align: left; min-height: 50px; margin: 0; cursor: pointer; }
+  .dash-trio > .dash-card > h2::after { content: ''; margin-left: auto; width: 9px; height: 9px; margin-right: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform 0.2s; flex: none; }
+  .dash-trio > .dash-card.open > h2::after { transform: rotate(-135deg); }
+  .dash-trio > .dash-card:not(.open) > :not(h2) { display: none; }
+  .dash-trio > .dash-card.open { padding-bottom: 12px; }
+}

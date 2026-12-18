@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     # 2) 로그인 후 프로필의 초대 카드 + QR
     ctx=b.new_context(viewport={'width':390,'height':844},locale='ko-KR',timezone_id='Asia/Seoul',service_workers='block'); p=ctx.new_page(); errs=[]; p.on('pageerror',lambda e:errs.append(str(e)))
     p.goto('http://localhost:5173/?demo=1&member=1'); p.wait_for_selector('#agree'); p.check('#agree'); p.click('text=게스트로 시작하기'); p.wait_for_selector('#pf-name'); p.fill('#pf-name','소다'); p.click('[data-gd=f]'); p.click('form button[type=submit]'); p.wait_for_selector('#tabbar',state='attached',timeout=15000)
-    p.evaluate("location.hash='#/profile'"); p.wait_for_selector('#invite-panel'); p.wait_for_selector('.invite-qr:visible',timeout=5000)
+    p.evaluate("location.hash='#/profile'"); p.wait_for_selector('.page-profile'); p.evaluate("document.querySelector(\".ptab[data-ptab='safe']\")?.click()"); p.wait_for_selector('#invite-panel'); p.wait_for_selector('.invite-qr:visible',timeout=5000)
     check('프로필에 초대 카드와 QR 표시', p.locator('.invite-qr').get_attribute('src').startswith('data:image/gif'))
     check('초대 버튼 2개', p.locator('#invite-share').count()==1 and p.locator('#invite-copy').count()==1)
     p.locator('#invite-panel').screenshot(path='/tmp/invite.png')

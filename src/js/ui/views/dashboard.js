@@ -136,6 +136,21 @@ export function mount(root) {
     ghostBtn,
     qa('🗺️', t('dash.qMap'), () => { location.hash = '#/map'; }, 'dq-map'));
 
+  // v6.15.0: 휴대폰(<640px)에서는 활동·안전 서클·프로필 완성도를 제목 한 줄로 접어 두고, 눌러서 펼친다(CSS 가 접힘을 처리)
+  const mqPhone = matchMedia('(max-width: 639.98px)');
+  const foldCards = [actCard, safeCard, profCard];
+  const foldHeads = foldCards.map((c) => c.querySelector('h2'));
+  foldHeads.forEach((hd, i) => {
+    const toggle = (e) => { if (!mqPhone.matches) return; e.preventDefault(); const c = foldCards[i]; const on = c.classList.toggle('open'); hd.setAttribute('aria-expanded', String(on)); };
+    hd.addEventListener('click', toggle);
+    hd.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') toggle(e); });
+  });
+  const paintFold = () => foldHeads.forEach((hd, i) => {
+    if (mqPhone.matches) { hd.tabIndex = 0; hd.setAttribute('role', 'button'); hd.setAttribute('aria-expanded', String(foldCards[i].classList.contains('open'))); }
+    else { hd.removeAttribute('tabindex'); hd.removeAttribute('role'); hd.removeAttribute('aria-expanded'); }
+  });
+  paintFold(); mqPhone.addEventListener?.('change', paintFold);
+
   const verifyBar = createVerifyBanner(); // v6.12.0: 이메일 가입 후 인증 전에만 보이는 안내 띠
   page.append(verifyBar.el, hero, attCard.el, todoCard, boltCard, tiles, quick, h('div', { class: 'dash-grid' }, picksBox), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard), place.el); // v5.3.1: 날씨·뉴스 카드는 맨 아래
 
@@ -312,5 +327,5 @@ export function mount(root) {
   paint(); loadEvents(); actions.attendLoad();
   const tick = setInterval(() => { sigs.greet = ''; sigs.act = ''; paint(); }, 60000); // 인사말(시간대)·'n분 전' 표기 갱신
   const unLoc = store.subscribe(['me'], () => loadEvents());
-  return { unmount() { unWx(); dead = true; clearInterval(tick); un(); unAtt(); verifyBar.destroy(); unLoc(); picks.destroy?.(); place.destroy(); } };
+  return { unmount() { unWx(); mqPhone.removeEventListener?.('change', paintFold); dead = true; clearInterval(tick); un(); unAtt(); verifyBar.destroy(); unLoc(); picks.destroy?.(); place.destroy(); } };
 }
