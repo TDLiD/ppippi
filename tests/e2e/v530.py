@@ -54,7 +54,7 @@ with sync_playwright() as p:
         sel = pg.evaluate("[...document.querySelectorAll('#pf-plan .chip[aria-pressed=true]')].map(c=>c.textContent.trim())")
         chk(f'{name}: 퀴즈 결과가 프로필 폼에 반영', any('산책' in x for x in sel) and any('저녁' in x for x in sel), sel)
         # 공개 범위
-        pg.evaluate("document.querySelector(\".ptab[data-ptab='set']\")?.click()")  # v6.15.1 폰: 공개·설정 탭
+        pg.evaluate("document.querySelector(\".ptab[data-ptab='set']\")?.click()")  # v6.15.2 폰: 공개·설정 탭
         chk(f'{name}: 위치 공개 범위 패널', pg.locator('#scope-ghost').count() == 1 and pg.locator('#scope-friends').count() == 1)
         pg.set_checked('#scope-ghost', True); pg.wait_for_timeout(400)
         gh = pg.evaluate("document.querySelector('#scope-ghost').checked")

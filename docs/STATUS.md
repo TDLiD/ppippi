@@ -322,6 +322,12 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-84 (v6.15.2) 대시보드 인사 창에 매일 바뀌는 무료 배경 사진
+
+- 요청: "좋은 아침이에요," 히어로 창 배경을 무료 사진으로, 매일 새로 보이게. `dashboard.js` `dailyBgUrl()` = `https://picsum.photos/seed/ppippi-<현지 YYYY-MM-DD>/1200/600.webp`(Picsum, 사진은 Unsplash 라이선스, API 키 불필요, CSP 없음). 같은 날은 같은 사진(캐시), 날짜가 바뀌면 새 사진.
+- 안전장치: 로드 실패 시 `<img>` 제거(기존 그라데이션 유지), `navigator.connection.saveData` 면 받지 않음, 글자 쪽 어둡게(`.dh-scrim`), 우하단 출처 링크(`.dh-credit`), 서버·키·개인정보 전송 없음(`referrerpolicy=no-referrer`).
+- 테스트: tests/unit/v6152.test.mjs. 미검증: 샌드박스는 외부 호스트 차단이라 실제 사진 로드·구도·글자 가독성은 실제 화면에서 확인 필요.
+
 ## 0-83 (v6.15.1) 내 정보 상단 탭을 PC·태블릿에도 적용
 
 - 요청: 내 정보 상단 탭을 PC·태블릿 화면에도. `components.css` 의 `.ptabs` 와 4개 숨김 규칙을 media query 밖으로 꺼냄(모든 폭에서 켜짐). 상단 고정(sticky)과 아바타 편집기 압축은 휴대폰 전용으로 유지. 대시보드·홈 압축은 그대로 휴대폰 전용.

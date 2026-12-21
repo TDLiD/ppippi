@@ -357,3 +357,12 @@
   .dash-trio > .dash-card:not(.open) > :not(h2) { display: none; }
   .dash-trio > .dash-card.open { padding-bottom: 12px; }
 }
+
+/* v6.15.2 히어로 배경 사진(매일 바뀜): 글자 쪽은 어둡게 눌러 가독성 유지, 로드 실패하면 기존 그라데이션 */
+.dh-bg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.9s ease; pointer-events: none; }
+.dh-bg.on { opacity: 0.55; }
+.dh-scrim { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgb(10 9 24 / 82%) 0%, rgb(10 9 24 / 55%) 55%, rgb(10 9 24 / 25%) 100%), linear-gradient(0deg, rgb(10 9 24 / 55%), transparent 45%); }
+.dh-credit { position: absolute; right: 14px; bottom: 6px; z-index: 4; font-size: 10px; letter-spacing: 0.02em; color: rgb(246 239 226 / 55%); text-decoration: none; }
+.dh-credit:hover, .dh-credit:focus-visible { color: #fff; text-decoration: underline; }
+@media (max-width: 639.98px) { .dh-scrim { background: linear-gradient(0deg, rgb(10 9 24 / 78%), rgb(10 9 24 / 45%)); } .dh-credit { right: 10px; bottom: 4px; } }
+@media (prefers-reduced-motion: reduce) { .dh-bg { transition: none; } }

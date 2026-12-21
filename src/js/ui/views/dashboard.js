@@ -42,6 +42,11 @@ function spread(pts, MIN = 0.24) {
   }
   return p;
 }
+// v6.15.2: 히어로 배경 — 매일 바뀌는 무료 사진(Picsum = Unsplash 라이선스, 키 불필요). 날짜(현지)를 seed 로 쓰므로 하루 동안은 같은 사진, 다음 날 새 사진.
+export const dailyBgUrl = (d = new Date()) => {
+  const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return `https://picsum.photos/seed/ppippi-${ymd}/1200/600.webp`;
+};
 const greetKey = () => { const hr = new Date().getHours(); return hr < 5 ? 'night' : hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'; };
 
 /** 숫자 카운트업(처음 한 번만). 모션 줄이기면 즉시 표시 */
@@ -78,9 +83,18 @@ export function mount(root) {
   const disc = h('div', { class: 'dr-disc', 'aria-hidden': 'true' },
     h('i', { class: 'dr-ring r1' }), h('i', { class: 'dr-ring r2' }), h('i', { class: 'dr-ring r3' }), h('i', { class: 'dr-axis' }), h('i', { class: 'dr-sweep' }), h('i', { class: 'dr-me' }));
   const radar = h('div', { class: 'dash-radar', role: 'group' }, h('div', { class: 'dr-stage' }, disc, pins), h('div', { class: 'dr-label' }, radarCount, radarCap));
+  const bgImg = h('img', { class: 'dh-bg', alt: '', 'aria-hidden': 'true', decoding: 'async', referrerpolicy: 'no-referrer' });
+  const saveData = !!(navigator.connection && navigator.connection.saveData); // 데이터 절약 모드면 사진을 받지 않는다
+  if (!saveData) {
+    bgImg.addEventListener('load', () => bgImg.classList.add('on'));
+    bgImg.addEventListener('error', () => bgImg.remove()); // 오프라인·차단: 기존 그라데이션 그대로
+    bgImg.src = dailyBgUrl();
+  }
+  const bgCredit = h('a', { class: 'dh-credit', href: 'https://picsum.photos', target: '_blank', rel: 'noopener noreferrer', text: 'Photo · Picsum/Unsplash', 'aria-label': 'Daily background photo credit' });
   const hero = h('header', { class: 'dash-hero', 'data-tilt': '' },
+    saveData ? null : bgImg, saveData ? null : h('i', { class: 'dh-scrim', 'aria-hidden': 'true' }),
     h('div', { class: 'dh-text' }, h('span', { class: 'dh-kicker', text: 'PPIPPI · TODAY' }), greet, sub, chips, cta),
-    radar, h('span', { class: 'ph-shine', 'aria-hidden': 'true' }));
+    radar, h('span', { class: 'ph-shine', 'aria-hidden': 'true' }), saveData ? null : bgCredit);
 
   // ───────── 지금 할 일 (v5.3.0): 통계보다 먼저 '다음 행동'을 보여 준다 ─────────
   const todoList = h('div', { class: 'dtd-list' });
