@@ -1,12 +1,12 @@
-// v6.14.5: 메인(로그인) 페이지 배경음악 = 가사가 들어 있는 영상(assets/audio/bgm.mp4)을 작은 창으로 바로 재생한다.
+// v6.14.5: 메인(로그인) 페이지 배경음악 = 가사가 들어 있는 영상(assets/audio/bgm2.mp4)을 작은 창으로 바로 재생한다.
 // 영상 파일이 있을 때만 나타난다. 브라우저 자동재생 제한: 소리 있는 재생이 막히면 소리 없이 먼저 재생하고, 첫 터치/클릭/키 입력에서 소리를 켠다.
 // 영상을 누르면 소리 켜기/끄기, ⤢ 는 전체화면, – 는 작은 썸네일로 줄이기. 선택(켜기/끄기·작게)은 기억한다. 페이지를 떠나면 서서히 줄이며 멈춘다.
 import { h } from '../../utils/dom.js';
 import { t } from '../../i18n/index.js';
 import { load, save } from '../../utils/storage.js';
 
-export const BGM_SRC = 'assets/audio/bgm.mp4';
-export const BGM_POSTER = 'assets/audio/bgm-poster.webp';
+export const BGM_SRC = 'assets/audio/bgm2.mp4';
+export const BGM_POSTER = 'assets/audio/bgm2-poster.webp';
 const VOL = 0.5;
 export const BGM_TITLE = '삐삐에서 친구를 보아요';
 

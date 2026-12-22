@@ -609,3 +609,6 @@
 - 내 정보 화면 진입 때마다 document paste 리스너가 남아 DOM 약 1,390개·리스너 약 257개가 누적되던 누수 수정 (`profile-form.js` activePaste 단일화 + `form._destroy`, `profile.js` unmount 에서 호출). 96회 탭 이동 후 노드 1,262→1,295, 리스너 212→212 로 평탄.
 - 터치 대상 보강(보이는 크기 불변, 눌림 영역만 확대): 신뢰 칩, 사진 출처 링크, 내 정보 탭.
 - 테스트: tests/unit/v6170.test.mjs
+
+## 0-87 (v6.17.1) 배경음악 교체
+- 메인 BGM 영상을 `assets/audio/bgm2.mp4`(신나는 댄스풍, 3분 14초, 1920×1080, 약 10MB)로 교체. 대표 화면은 `bgm2-poster.webp`. 기존 `bgm.mp4`는 보존(되돌리려면 bgm.js 의 BGM_SRC/BGM_POSTER 만 되돌림).

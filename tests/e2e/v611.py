@@ -1,11 +1,11 @@
-"""v6.17.0: 메인 페이지 배경음악(영상) — 영상이 없으면 버튼 없음, 있으면 버튼 표시·토글·선택 기억."""
+"""v6.17.1: 메인 페이지 배경음악(영상) — 영상이 없으면 버튼 없음, 있으면 버튼 표시·토글·선택 기억."""
 import os, subprocess, shutil
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):
     print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
     if not ok: fails.append(n)
-F='assets/audio/bgm.mp4'; had=os.path.exists(F)
+F='assets/audio/bgm2.mp4'; had=os.path.exists(F)
 def run(expect_btn):
     with sync_playwright() as pw:
         b=pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])

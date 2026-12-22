@@ -1,11 +1,11 @@
-"""v6.17.0: 가사 영상이 작은 창으로 바로 재생된다 — 크기(가사가 읽힘)·자동 재생(소리 없이라도)·누르면 소리 켜기/끄기·작게/크게."""
+"""v6.17.1: 가사 영상이 작은 창으로 바로 재생된다 — 크기(가사가 읽힘)·자동 재생(소리 없이라도)·누르면 소리 켜기/끄기·작게/크게."""
 import os
 from playwright.sync_api import sync_playwright
 fails=[]
 def check(n,ok,d=''):
     print(('PASS ' if ok else 'FAIL ')+n, d if not ok else '')
     if not ok: fails.append(n)
-assert os.path.exists('assets/audio/bgm.mp4'), 'assets/audio/bgm.mp4 가 필요합니다'
+assert os.path.exists('assets/audio/bgm2.mp4'), 'assets/audio/bgm2.mp4 가 필요합니다'
 URL=os.environ.get('PPIPPI_URL','http://localhost:5173/')
 with sync_playwright() as pw:
     # 자동재생이 막힌 일반 브라우저처럼(소리 있는 재생 거부) 열어서, 소리 없는 재생으로 넘어가는지 본다

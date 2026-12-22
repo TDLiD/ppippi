@@ -42,7 +42,7 @@ with sync_playwright() as p:
     # 언어 전환: 한국어 문구
     pg.click('.lang-switch button[data-lang=ko]'); pg.wait_for_selector('#agree'); pg.wait_for_timeout(300)
     t = pg.inner_text('.globe-fig strong')
-    check('한국어 제목', ('전국' in t) or ('전 세계' in t), t)  # v6.17.0: 시간대가 한국이 아니면 세계 모드 캡션
+    check('한국어 제목', ('전국' in t) or ('전 세계' in t), t)  # v6.17.1: 시간대가 한국이 아니면 세계 모드 캡션
     # 라우트를 바꾸면 캔버스/루프 정리(오류 없음)
     pg.evaluate("() => { location.hash = '#/privacy'; }"); pg.wait_for_timeout(500)
     check('다른 화면으로 이동해도 오류 없음', not errs, str(errs[:3]))
@@ -63,7 +63,7 @@ with sync_playwright() as p:
     for w, hh in [(1920, 1080), (1680, 1050), (1440, 900), (1366, 768)]:  # v4.1.0: 1280x720·1024x768 은 스크롤 레이아웃(제목이 가려지지 않게) — v410b 참고
         d = b.new_page(viewport={'width': w, 'height': hh}); d.goto(BASE + '?member=1#/welcome'); d.wait_for_selector('.globe-fig canvas'); d.wait_for_timeout(400)
         m = d.evaluate("() => { const v=document.querySelector('.view'); const imgs=['.globe-fig','.promo','.panel'].map(s=>{const r=document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)];}); return {sh:v.scrollHeight, ch:v.clientHeight, imgs}; }")
-        # v6.17.0: 시안은 푸터까지 한 화면이 아니라 '제목·세 열·기능 카드 5장'이 첫 화면에 보이는 것이 기준(왼쪽 메뉴가 있는 로그인 상태는 ≥1400px 에서 3단)
+        # v6.17.1: 시안은 푸터까지 한 화면이 아니라 '제목·세 열·기능 카드 5장'이 첫 화면에 보이는 것이 기준(왼쪽 메뉴가 있는 로그인 상태는 ≥1400px 에서 3단)
         if w >= 1440 and hh >= 900: check(f'PC {w}x{hh}: 기능 카드까지 첫 화면에', d.evaluate("document.querySelector('.fbar').getBoundingClientRect().bottom <= innerHeight + 2"), str(m))
         d.click('#go-signup') if False else None
         d.close()

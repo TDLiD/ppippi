@@ -14,7 +14,7 @@ with sync_playwright() as p:
         pg.click('text=게스트로 시작하기' if lang == 'ko' else 'text=Start as guest'); pg.wait_for_selector('#pf-name'); pg.fill('#pf-name', 'Tab'); pg.click('[data-gd=m]'); pg.click('form button[type=submit]')
         pg.wait_for_selector('#tabbar a[data-tab=nearby]', state='attached'); pg.wait_for_timeout(600)
         bad = []
-        for tab in ['nearby', 'friends', 'inbox']:  # v6.17.0: 내 정보는 '나의 명함'+탭 고정 막대(.prof-dock)로 대체
+        for tab in ['nearby', 'friends', 'inbox']:  # v6.17.1: 내 정보는 '나의 명함'+탭 고정 막대(.prof-dock)로 대체
             pg.evaluate(f"location.hash='#/{tab}'"); pg.wait_for_timeout(700)
             r = pg.evaluate("() => { const e=document.querySelector('.page-hero'); const v=document.querySelector('.view'); if(!e) return null; const b=e.getBoundingClientRect(); return {t:e.querySelector('.ph-title').textContent.length, art:!!e.querySelector('svg'), w:b.width, ov:v.scrollWidth-v.clientWidth, in:b.right<=innerWidth+1}; }")
             if not r or r['t'] < 2 or not r['art'] or r['ov'] > 1 or not r['in']: bad.append((tab, r))
