@@ -322,9 +322,25 @@ export async function startApp() {
     try { return await fn(); } catch (e) { console.warn('[action]', e); toast(failMsg || e.message || t('err.generic'), 'error'); return undefined; }
   };
 
+  /** v6.18.0: 소셜 로그인 공통 — 팝업을 닫은 경우는 조용히 넘기고, 같은 이메일이 다른 방식으로 가입돼 있으면 안내한다 */
+  let socialBusy = false;
+  const socialSignIn = async (fn) => {
+    if (socialBusy) return undefined; // v6.18.1: 팝업이 열려 있는 동안 또 눌러도 두 번째 팝업을 열지 않는다(Firebase 내부 오류 방지)
+    socialBusy = true;
+    save('consentAt', Date.now());
+    try { return await fn(); } catch (e) {
+      const c = String(e?.code || e?.message || '');
+      console.warn('[action]', e);
+      if (/popup-closed-by-user|cancelled-popup-request|user-cancelled/.test(c)) return undefined;
+      toast(/account-exists-with-different-credential/.test(c) ? t('err.signin.other') : /operation-not-allowed/.test(c) ? t('err.signin.off') : t('err.signin'), 'error');
+      return undefined;
+    } finally { socialBusy = false; }
+  };
+
   Object.assign(actions, {
     // 동의 체크 후 시작하는 모든 경로(Google/게스트/회원가입)는 동의 시각을 기록해 두었다가 프로필 생성 시 users/{uid}/ag 로 저장한다
-    signInGoogle() { save('consentAt', Date.now()); return safe(() => backend.signInGoogle(), t('err.signin')); },
+    signInGoogle() { return socialSignIn(() => backend.signInGoogle()); },
+    signInFacebook() { return socialSignIn(() => backend.signInFacebook()); },
     signInGuest() { save('consentAt', Date.now()); return safe(() => backend.signInGuest(), t('err.guest')); },
     // 이메일 계정: 성공 시 null, 실패 시 메시지 문자열 반환(폼 안에 표시)
     /** 이메일 중복 확인: 'ok' | 'taken' | 'bad' | 'error' */

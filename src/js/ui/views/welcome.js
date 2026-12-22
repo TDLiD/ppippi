@@ -180,6 +180,7 @@ export function mount(root) {
       const agree = h('input', { type: 'checkbox', id: 'agree' });
       let guestBusy = false;
       const google = h('button', { class: 'btn btn-primary btn-block', type: 'button', disabled: true, text: t('wel.google'), onclick: () => actions.signInGoogle() }); // 팝업은 사용자 탭 직후에만 열 수 있어 대기열에 넣지 않는다
+      const facebook = h('button', { class: 'btn btn-fb btn-block', type: 'button', disabled: true, text: t('wel.facebook'), onclick: () => actions.signInFacebook() });
       const guest = h('button', { class: 'btn btn-soft btn-block', type: 'button', disabled: true, text: t('wel.guest'), onclick: async () => {
         if (guestBusy || !agree.checked) return;
         guestBusy = true; guest.disabled = true; guest.textContent = isEarly() ? t('wel.connecting') : t('auth.working');
@@ -189,14 +190,14 @@ export function mount(root) {
       const signupBtn = h('button', { class: 'btn btn-outline', type: 'button', id: 'go-signup', text: t('auth.signup'), disabled: true, onclick: () => go('signup', { agreed: true }) });
       const note = h('p', { class: 'conn-note muted small', role: 'status', hidden: true, text: t('wel.connecting') });
       function sync() { // 로그인은 기존 계정이므로 동의 없이도 가능. Google 은 서버 연결 후에만(팝업 제약)
-        google.disabled = !agree.checked || isEarly(); guest.disabled = !agree.checked || guestBusy; signupBtn.disabled = !agree.checked;
-        google.textContent = isEarly() && agree.checked ? t('wel.connecting') : t('wel.google'); note.hidden = !isEarly();
+        google.disabled = !agree.checked || isEarly(); facebook.disabled = google.disabled; guest.disabled = !agree.checked || guestBusy; signupBtn.disabled = !agree.checked;
+        google.textContent = isEarly() && agree.checked ? t('wel.connecting') : t('wel.google'); facebook.textContent = isEarly() && agree.checked ? t('wel.connecting') : t('wel.facebook'); note.hidden = !isEarly();
       }
       agree.addEventListener('change', sync);
       unHome = store.subscribe(['early'], sync); sync();
       return [
         h('label', { class: 'check', for: 'agree' }, agree, h('span', { text: t('wel.agree') })),
-        google, guest, note,
+        google, facebook, guest, note,
         h('div', { class: 'or-sep', text: t('auth.or') }),
         h('div', { class: 'auth-pair' }, loginBtn, signupBtn),
         s.backendKind === 'demo' ? h('p', { class: 'note', text: t('wel.demoNote') }) : null,

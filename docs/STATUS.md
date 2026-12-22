@@ -612,3 +612,15 @@
 
 ## 0-87 (v6.17.1) 배경음악 교체
 - 메인 BGM 영상을 `assets/audio/bgm2.mp4`(신나는 댄스풍, 3분 14초, 1920×1080, 약 10MB)로 교체. 대표 화면은 `bgm2-poster.webp`. 기존 `bgm.mp4`는 보존(되돌리려면 bgm.js 의 BGM_SRC/BGM_POSTER 만 되돌림).
+
+## 0-88 (v6.18.0) Facebook 로그인 추가
+- 시작 화면에 'Facebook으로 계속하기' 버튼(Google 버튼 아래). 동의 체크 후에만 활성, Firebase 팝업 방식(`signInFacebook`), 이메일 범위 요청. 데모 모드는 게스트와 동일.
+- 같은 이메일이 다른 방식으로 가입돼 있으면(account-exists-with-different-credential) 안내 문구, 팝업을 닫으면 조용히 무시.
+- 로그인 방식 분류는 기존 규칙 그대로 'other' 로 기록(규칙 변경 없음 → DB 규칙 배포 불필요).
+- 필요 설정(콘솔): Firebase Authentication 의 Facebook 제공업체 활성화(앱 ID/시크릿은 콘솔에만), Meta 앱의 유효한 OAuth 리디렉션 URI. 앱 시크릿은 저장소에 두지 않는다.
+- 일반 공개: Meta 앱을 '라이브'로 전환해야 테스트 계정 외 사용자가 로그인 가능.
+
+## 0-89 (v6.18.1) Facebook 로그인 보강
+- 소셜 로그인 팝업 중복 클릭 방지(두 번째 팝업이 첫 팝업을 취소하며 Firebase 내부 오류가 나던 문제).
+- 같은 이메일이 Google/이메일로 이미 가입돼 있어 Facebook 이 막히면(account-exists-with-different-credential), 인증 정보를 메모리에만 잠깐 보관했다가 이어지는 Google 로그인 직후 같은 이메일일 때 같은 계정에 연결. 안내 문구도 그 순서를 알려 준다.
+- Meta 앱의 email 권한 추가가 필요했음(Invalid Scopes: email) — 콘솔 설정 사항.

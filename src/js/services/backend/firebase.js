@@ -86,6 +86,7 @@ export async function createFirebaseBackend() {
   async function ensureSession() { if (auth.currentUser) return false; await A.signInAnonymously(auth); return true; }
   async function releaseTemp(created) { if (!created) return; const u = auth.currentUser; try { await A.deleteUser(u); } catch { try { await A.signOut(auth); } catch { /* 무시 */ } } }
   let phoneConf = null; let phoneVerifier = null;
+  let pendingFb = null; // v6.18.1: 메모리에만 잠깐 보관(저장하지 않음)
   const authError = (code) => Object.assign(new Error(code), { code });
 
   return {
@@ -97,7 +98,22 @@ export async function createFirebaseBackend() {
       firstAuth.then(() => { if (cbs.has(cb) && !authBusy) cb(mapUser(auth.currentUser)); });
       return () => cbs.delete(cb);
     },
-    async signInGoogle() { await A.signInWithPopup(auth, new A.GoogleAuthProvider(), A.browserPopupRedirectResolver); await syncSocial(auth.currentUser); },
+    async signInGoogle() {
+      await A.signInWithPopup(auth, new A.GoogleAuthProvider(), A.browserPopupRedirectResolver);
+      // v6.18.1: 직전에 Facebook 로그인이 '같은 이메일의 다른 방식 계정' 때문에 막혔다면, Google 로그인 직후 그 Facebook 을 같은 계정에 연결한다(이메일이 같을 때만)
+      const pc = pendingFb; pendingFb = null;
+      if (pc && auth.currentUser && !auth.currentUser.isAnonymous && String(auth.currentUser.email || '').toLowerCase() === pc.email) { try { await A.linkWithCredential(auth.currentUser, pc.cred); } catch (e) { console.warn('[auth] fb link', e?.code || e); } }
+      await syncSocial(auth.currentUser);
+    },
+    /** v6.18.0: Facebook 로그인(Firebase 콘솔에서 Facebook 제공업체 활성화 필요). 이메일이 없는 계정도 허용 — syncSocial 은 이메일이 없으면 건너뛴다 */
+    async signInFacebook() {
+      const p = new A.FacebookAuthProvider(); p.addScope('email');
+      try { await A.signInWithPopup(auth, p, A.browserPopupRedirectResolver); } catch (e) {
+        if (e?.code === 'auth/account-exists-with-different-credential') { const cred = A.FacebookAuthProvider.credentialFromError(e); const email = String(e?.customData?.email || '').toLowerCase(); pendingFb = cred && email ? { cred, email } : null; }
+        throw e;
+      }
+      await syncSocial(auth.currentUser);
+    },
     async signInGuest() { await A.signInAnonymously(auth); },
 
     // ───── v3.14.0: 전화 인증(현재 계정에 전화번호를 연결) ─────
