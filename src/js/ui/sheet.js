@@ -46,10 +46,12 @@ export function confirmSheet({ title, message, confirmLabel = t('common.confirm'
 }
 
 /** v6.13.4: 한 줄 글자 입력 시트. 확인하면 입력한 글자(빈 값 가능), 취소하면 null */
-export function promptSheet({ title, message, value = '', placeholder = '', max = 20, confirmLabel = t('common.confirm') }) {
+export function promptSheet({ title, message, value = '', placeholder = '', max = 20, confirmLabel = t('common.confirm'), type = 'text', autocomplete = 'off' }) {
   return new Promise((resolve) => {
     let done = false;
-    const input = h('input', { class: 'input', type: 'text', value, placeholder, maxlength: String(max), 'aria-label': title || '' });
+    const isPw = type === 'password'; // v6.19.0: 비밀번호 칸은 공백을 지우지 않고 그대로 돌려준다
+    const val = () => (isPw ? input.value : input.value.trim()).slice(0, max);
+    const input = h('input', { class: 'input', type, value, placeholder, maxlength: String(max), autocomplete, 'aria-label': title || '' });
     const finish = (v) => { if (done) return; done = true; resolve(v); dlg.close(); };
     const dlg = h('dialog', { class: 'sheet' },
       h('div', { class: 'sheet-body' },
@@ -57,11 +59,11 @@ export function promptSheet({ title, message, value = '', placeholder = '', max 
         message && h('p', { class: 'sheet-msg', text: message }),
         input,
         h('div', { class: 'sheet-actions' },
-          h('button', { class: 'btn btn-primary btn-block', type: 'button', dataset: { act: 'prompt-ok' }, text: confirmLabel, onclick: () => finish(input.value.trim().slice(0, max)) }),
+          h('button', { class: 'btn btn-primary btn-block', type: 'button', dataset: { act: 'prompt-ok' }, text: confirmLabel, onclick: () => finish(val()) }),
           h('button', { class: 'btn btn-plain btn-block', type: 'button', text: t('common.cancel'), onclick: () => finish(null) }))));
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(input.value.trim().slice(0, max)); } });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(val()); } });
     dlg.addEventListener('close', () => { if (!done) { done = true; resolve(null); } dlg.remove(); });
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-    document.body.append(dlg); dlg.showModal(); input.focus(); input.select();
+    document.body.append(dlg); dlg.showModal(); input.focus(); if (!isPw) input.select();
   });
 }

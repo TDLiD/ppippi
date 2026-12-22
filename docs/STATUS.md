@@ -627,3 +627,15 @@
 
 ## 0-90 (v6.18.2) 소셜 로그인 안내를 직접 닫을 때까지 표시
 - toast(message, type, 0) = 닫기(✕)·메시지 터치·Esc 로 닫는 고정 안내. 소셜 로그인 오류 안내(같은 이메일 다른 방식 등)에 적용. 다른 토스트는 기존처럼 자동 사라짐.
+
+## 0-91 (v6.19.1) 회원 탈퇴: 이름·안내·본인 확인
+- 버튼을 '회원 탈퇴(내 데이터 삭제)'로 변경, 확인창에 삭제 범위·되돌릴 수 없음·'위치 숨기기' 대안·Facebook 연결 해제 안내 추가(5개 언어).
+- 삭제 전 본인 확인: 이메일 회원=비밀번호 입력(promptSheet type=password), Google/Facebook 회원=팝업 재로그인(reauthenticateWithPopup), 게스트=생략. 성공 후 4분 안에만 삭제 허용(reauthAt, 메모리). 비밀번호는 저장·로그하지 않는다.
+- 개인정보 처리방침(ko/en/id)에 '회원 탈퇴 및 데이터 삭제 방법' 구체 안내 추가 — Meta '데이터 삭제 안내 URL'(#/privacy) 요구 대응.
+
+## 0-92 (v6.19.1) 회원 탈퇴 PERMISSION_DENIED 수정(DB 규칙)
+- 원인(추정, 규칙 정독으로 확인): 탈퇴가 `accounts/uid`·`userChats/uid`·`friendRequests/uid`·`friends/uid`·`waves/uid`·`shares/uid` 같은 '부모 노드'를 한 번에 삭제하는데, 이 경로들은 하위 항목에만 .write 가 있어 거부됨(멀티패스 update 는 하나라도 거부되면 전체 실패 → 부분 삭제 없음).
+- 수정: 해당 5개 부모 노드에 '본인만, 삭제만' .write 추가. socialAccounts 는 게스트도 삭제 가능, usernames/loginIds 는 없는 항목 삭제(null)도 허용. 코드는 변경 없음 — **규칙 배포 필요**.
+
+## 0-93 (v6.19.2) 탈퇴 진단 강화
+- 일괄 삭제가 PERMISSION_DENIED 이면 경로별로 재시도해 거부된 경로를 콘솔에 `[delete] 규칙이 거부한 경로`로 출력. 허용 경로는 지워지며 재시도해도 안전. 계정(Auth) 삭제는 모든 경로 성공 후에만.

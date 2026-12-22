@@ -2,7 +2,7 @@
 // ⚠ 초안입니다. 서비스를 공개하기 전에 한국·인도네시아 법률 전문가의 검토를 받아야 합니다.
 import { COMPANY } from './company.js';
 
-export const LEGAL_UPDATED = '2026-12-16';
+export const LEGAL_UPDATED = '2026-12-22';
 export const LEGAL_DOCS = ['privacy', 'terms', 'location'];
 const C = COMPANY.name;
 const WA = COMPANY.whatsappLabel;
@@ -13,7 +13,7 @@ const ko = {
     ['2. 이용 목적', ['근처 사람 찾기와 추천, 대화·친구 기능 제공, 부정 이용 방지와 안전 관리(신고·차단·제한), 서비스 개선.']],
     ['3. 보관 기간', ['위치: 15분 이상 갱신되지 않은 위치는 목록에 표시되지 않으며, "내 위치 숨기기"를 켜거나 로그아웃·데이터 삭제 시 즉시 삭제합니다.', '프로필·대화: 회원 탈퇴(내 데이터 삭제) 시 삭제합니다. 대화 상대가 이미 받은 메시지는 상대 기기에 남을 수 있습니다.', '신고·차단 기록: 안전과 분쟁 대응을 위해 필요한 기간 보관합니다.', '법령에서 보관을 요구하는 정보는 그 기간 동안 보관합니다.', '방문 기록: 최대 90일 보관 후 삭제합니다.']],
     ['4. 제3자 제공과 처리 위탁', ['법령에 따른 요청이 있는 경우를 제외하고 동의 없이 개인정보를 제3자에게 제공하지 않습니다.', '서비스 운영을 위해 Google Firebase(인증·데이터베이스·저장소)를 사용합니다. 서버는 싱가포르(asia-southeast1) 등 해외에 있을 수 있습니다.']],
-    ['5. 이용자의 권리', ['언제든지 프로필 > "내 데이터 삭제"에서 계정과 데이터를 삭제할 수 있습니다.', '위치 공유는 "내 위치 숨기기"로 즉시 끌 수 있고, 기기 설정에서 위치 권한을 철회할 수 있습니다(동의 철회).', `열람·정정·삭제 요청: WhatsApp ${WA} 로 문의해 주세요.`]],
+    ['5. 이용자의 권리', ['회원 탈퇴 및 데이터 삭제 방법: ppippi 앱에 로그인 → 하단 "내 정보" → "설정" 탭 맨 아래 "회원 탈퇴(내 데이터 삭제)"를 누르고 본인 확인(비밀번호 입력 또는 Google·Facebook 재로그인)을 마치면 프로필, 위치, 친구·대화 기록, 사진과 로그인 계정이 즉시 삭제됩니다. 게스트는 확인 절차 없이 삭제됩니다.', 'Facebook·Google 로 가입한 경우 각 서비스 설정에서 ppippi 연결을 따로 해제할 수 있습니다. 앱에 접속할 수 없을 때는 WhatsApp 으로 삭제를 요청할 수 있습니다.', '위치 공유는 "내 위치 숨기기"로 즉시 끌 수 있고, 기기 설정에서 위치 권한을 철회할 수 있습니다(동의 철회).', `열람·정정·삭제 요청: WhatsApp ${WA} 로 문의해 주세요.`]],
     ['6. 아동', ['만 18세 미만은 가입할 수 없습니다. 가입 시 만 18세 이상임을 확인합니다.']],
     ['7. 문의', [`${C} · WhatsApp ${WA}`]],
   ] },
@@ -42,7 +42,7 @@ const en = {
     ['2. How we use it', ['To find and recommend people nearby, provide chat and friends, prevent abuse and keep people safe (reports, blocks, limits), and improve the service.']],
     ['3. Retention', ['Location: entries not refreshed for 15 minutes are not shown, and are deleted when you turn on "Hide my location", sign out or delete your data.', 'Profile & chats: deleted when you delete your account data. Messages already received may remain on the other person\'s device.', 'Reports and blocks: kept as long as needed for safety and disputes.', 'Anything the law requires us to keep is kept for that period.', 'Visit log: deleted after 90 days at most.']],
     ['4. Sharing and processors', ['We do not give personal data to third parties without consent, except when required by law.', 'We use Google Firebase (authentication, database, storage). Servers may be located overseas, e.g. Singapore (asia-southeast1).']],
-    ['5. Your rights', ['Delete your account and data any time: Profile → "Delete my data".', 'Stop sharing location instantly with "Hide my location", or revoke the permission in your device settings (withdraw consent).', `Access, correction or deletion requests: WhatsApp ${WA}.`]],
+    ['5. Your rights', ['How to delete your account and data: sign in to ppippi → "My info" at the bottom → "Settings" tab → "Delete account (delete my data)" at the bottom, then confirm it is you (enter your password, or sign in again with Google/Facebook). Your profile, location, friends and chats, photos and login account are deleted immediately. Guests are deleted without the confirmation step.', 'If you signed up with Facebook or Google, you can also remove the ppippi connection in that service\'s settings. If you cannot open the app, you can request deletion via WhatsApp.', 'Stop sharing location instantly with "Hide my location", or revoke the permission in your device settings (withdraw consent).', `Access, correction or deletion requests: WhatsApp ${WA}.`]],
     ['6. Children', ['You must be at least 18 to use ppippi. We ask you to confirm this when you sign up.']],
     ['7. Contact', [`${C} · WhatsApp ${WA}`]],
   ] },
@@ -71,7 +71,7 @@ const id = {
     ['2. Tujuan penggunaan', ['Mencari dan merekomendasikan orang terdekat, menyediakan obrolan dan teman, mencegah penyalahgunaan dan menjaga keamanan (laporan, blokir, pembatasan), serta meningkatkan layanan.']],
     ['3. Masa penyimpanan', ['Lokasi: data yang tidak diperbarui selama 15 menit tidak ditampilkan, dan dihapus saat Anda mengaktifkan "Sembunyikan lokasi saya", keluar, atau menghapus data.', 'Profil & obrolan: dihapus saat Anda menghapus data akun. Pesan yang sudah diterima dapat tetap ada di perangkat lawan bicara.', 'Laporan dan blokir: disimpan selama diperlukan untuk keamanan dan penyelesaian sengketa.', 'Data yang wajib disimpan menurut hukum disimpan selama jangka waktu tersebut.', 'Catatan kunjungan: dihapus paling lama setelah 90 hari.']],
     ['4. Pembagian dan pemroses data', ['Kami tidak memberikan data pribadi kepada pihak ketiga tanpa persetujuan, kecuali diwajibkan hukum.', 'Kami memakai Google Firebase (autentikasi, basis data, penyimpanan). Server dapat berada di luar negeri, misalnya Singapura (asia-southeast1).']],
-    ['5. Hak Anda', ['Hapus akun dan data kapan saja: Profil → "Hapus data saya".', 'Hentikan berbagi lokasi seketika dengan "Sembunyikan lokasi saya", atau cabut izin di pengaturan perangkat (penarikan persetujuan).', `Permintaan akses, koreksi atau penghapusan: WhatsApp ${WA}.`]],
+    ['5. Hak Anda', ['Cara menghapus akun dan data: masuk ke ppippi → "Info saya" di bawah → tab "Pengaturan" → "Hapus akun (hapus data saya)" di bagian bawah, lalu konfirmasi bahwa ini Anda (masukkan kata sandi, atau masuk ulang dengan Google/Facebook). Profil, lokasi, teman dan obrolan, foto, serta akun login dihapus seketika. Tamu dihapus tanpa langkah konfirmasi.', 'Jika mendaftar dengan Facebook atau Google, Anda juga dapat memutus koneksi ppippi di pengaturan layanan tersebut. Jika tidak bisa membuka aplikasi, Anda dapat meminta penghapusan lewat WhatsApp.', 'Hentikan berbagi lokasi seketika dengan "Sembunyikan lokasi saya", atau cabut izin di pengaturan perangkat (penarikan persetujuan).', `Permintaan akses, koreksi atau penghapusan: WhatsApp ${WA}.`]],
     ['6. Anak-anak', ['Anda harus berusia minimal 18 tahun untuk memakai ppippi. Kami meminta konfirmasi ini saat pendaftaran.']],
     ['7. Kontak', [`${C} · WhatsApp ${WA}`]],
   ] },

@@ -1016,6 +1016,18 @@ export async function startApp() {
     },
     _sharing: sharing,
 
+    reauthKind() { return backend.reauthKind?.() ?? 'anonymous'; },
+    /** v6.19.0: 탈퇴 전 본인 확인. 성공하면 null, 실패하면 사용자에게 보일 문구 */
+    async reauth(password) {
+      try { await backend.reauthenticate?.(password); return null; } catch (e) {
+        const c = String(e?.code || e?.message || ''); console.warn('[auth] reauth', c);
+        if (/popup-closed-by-user|cancelled-popup-request/.test(c)) return t('err.reauthCancel');
+        if (/invalid-credential|wrong-password|invalid-login/.test(c)) return t('err.reauthPw');
+        if (/too-many-requests/.test(c)) return t('auth.err.tooMany');
+        if (/user-mismatch/.test(c)) return t('err.reauthMismatch');
+        return t('err.reauthFail');
+      }
+    },
     async deleteMyData() {
       const st = store.get();
       const uid = st.user.uid;

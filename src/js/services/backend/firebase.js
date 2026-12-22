@@ -86,6 +86,7 @@ export async function createFirebaseBackend() {
   async function ensureSession() { if (auth.currentUser) return false; await A.signInAnonymously(auth); return true; }
   async function releaseTemp(created) { if (!created) return; const u = auth.currentUser; try { await A.deleteUser(u); } catch { try { await A.signOut(auth); } catch { /* 무시 */ } } }
   let phoneConf = null; let phoneVerifier = null;
+  let reauthAt = 0; // v6.19.0: 마지막 본인 확인 시각(메모리)
   let pendingFb = null; // v6.18.1: 메모리에만 잠깐 보관(저장하지 않음)
   const authError = (code) => Object.assign(new Error(code), { code });
 
@@ -364,14 +365,37 @@ export async function createFirebaseBackend() {
       if (isNew) { data.c = ts(); if (p.ag) { data.ag = p.ag; data.a18 = true; } if (p.u) data.u = p.u; } // 동의 시각·만 18세 확인·(이메일 가입) 아이디
       await D.update(ref(`users/${uid}`), data);
     },
+    /** v6.19.0: 탈퇴 전 본인 확인 방식. anonymous(게스트: 불필요) | password | google | facebook | other */
+    reauthKind() {
+      const u = auth.currentUser; if (!u || u.isAnonymous) return 'anonymous';
+      const ids = (u.providerData || []).map((x) => x.providerId);
+      return ids.includes('password') ? 'password' : ids.includes('google.com') ? 'google' : ids.includes('facebook.com') ? 'facebook' : 'other';
+    },
+    /** 비밀번호 회원은 비밀번호로, Google/Facebook 회원은 팝업으로 다시 로그인해 '최근 로그인' 상태를 만든다. 잘못된 비밀번호는 auth/invalid-credential 등으로 던진다 */
+    async reauthenticate(password = '') {
+      const u = auth.currentUser; const kind = this.reauthKind();
+      if (kind === 'anonymous') return;
+      if (kind === 'password') await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, password));
+      else if (kind === 'google') await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider(), A.browserPopupRedirectResolver);
+      else if (kind === 'facebook') await A.reauthenticateWithPopup(u, new A.FacebookAuthProvider(), A.browserPopupRedirectResolver);
+      else throw Object.assign(new Error('REAUTH_REQUIRED'), { code: 'auth/requires-recent-login' });
+      reauthAt = Date.now();
+    },
     async deleteMyData(uid, { friendUids = [], username = '' } = {}) {
       const u = auth.currentUser;
-      // 최근 로그인 요구: 익명(게스트) 계정은 예외. 오래된 세션이면 데이터를 지우기 전에 중단한다(부분 삭제 방지).
-      if (u && !u.isAnonymous && Date.now() - Date.parse(u.metadata.lastSignInTime || 0) > 5 * 60 * 1000) throw new Error('REAUTH_REQUIRED');
+      // 최근 로그인 요구: 익명(게스트) 계정은 예외. 오래된 세션이면 데이터를 지우기 전에 중단한다(부분 삭제 방지). 방금 본인 확인(reauthenticate)을 했다면 통과.
+      if (u && !u.isAnonymous && Date.now() - reauthAt > 4 * 60 * 1000 && Date.now() - Date.parse(u.metadata.lastSignInTime || 0) > 5 * 60 * 1000) throw new Error('REAUTH_REQUIRED');
       const del = { [`accounts/${uid}`]: null, [`socialAccounts/${uid}`]: null, [`userChats/${uid}`]: null, [`friendRequests/${uid}`]: null, [`users/${uid}`]: null, [`locations/${uid}`]: null, [`online/${uid}`]: null, [`ipLog/${uid}`]: null, [`photos/${uid}`]: null, [`waves/${uid}`]: null, [`blocks/${uid}`]: null, [`friends/${uid}`]: null, [`shareState/${uid}`]: null, [`shares/${uid}`]: null };
       for (const f of friendUids) { del[`friends/${f}/${uid}`] = null; del[`shares/${f}/${uid}`] = null; }
       if (username) { del[`usernames/${username}`] = null; del[`loginIds/${username}`] = null; }
-      await D.update(root, del);
+      try { await D.update(root, del); } catch (e) {
+        if (!/PERMISSION_DENIED/i.test(String(e?.code || e?.message))) throw e;
+        // 일괄 삭제가 규칙에 막히면 경로별로 다시 시도해 '어느 경로가 거부됐는지' 알아낸다(허용된 경로는 지워진다 — 재시도해도 안전).
+        const keys = Object.keys(del);
+        const rs = await Promise.allSettled(keys.map((k) => D.set(ref(k), null)));
+        const bad = keys.filter((_, i) => rs[i].status === 'rejected');
+        if (bad.length) { console.warn('[delete] 규칙이 거부한 경로(DB 규칙 배포 확인):', bad.map((k) => k.replace(uid, '<uid>'))); throw e; }
+      }
       await A.deleteUser(auth.currentUser); // 실패 시 예외 → 호출자는 '삭제 완료'를 표시하지 않는다
     },
 

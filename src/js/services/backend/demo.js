@@ -208,6 +208,8 @@ export function createDemoBackend({ count = 24 } = {}) {
     },
     async signInGoogle() { return this.signInGuest(); },
     async signInFacebook() { return this.signInGuest(); },
+    reauthKind() { return 'anonymous'; },
+    async reauthenticate() { /* 데모: 본인 확인 불필요 */ },
     async signInGuest() {
       remove('demo.account');
       // 데모 전용: ?member=1 이면 게스트 로그인도 '회원' 으로 취급(자동 테스트가 대화 기능을 쓸 수 있게)

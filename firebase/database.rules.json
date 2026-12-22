@@ -140,6 +140,7 @@
     },
     "waves": {
       "$to": {
+        ".write": "auth != null && auth.uid === $to && !newData.exists()",
         ".read": "auth != null && auth.uid === $to",
         "$from": {
           ".write": "auth != null && ((auth.uid === $from && !newData.exists()) || (auth.uid === $from && (root.child('settings').child('public').child('maint').val() !== true && (root.child('moderation').child(auth.uid).child('state').val() !== 'suspended' || root.child('moderation').child(auth.uid).child('exp').val() <= now) && (root.child('moderation').child(auth.uid).child('state').val() !== 'banned' || root.child('moderation').child(auth.uid).child('exp').val() <= now) && (root.child('moderation').child(auth.uid).child('state').val() !== 'muted' || root.child('moderation').child(auth.uid).child('exp').val() <= now) && (root.child('moderation').child(auth.uid).child('state').val() !== 'restricted' || root.child('moderation').child(auth.uid).child('exp').val() <= now)) && !root.child('blocks').child($to).child($from).exists() && (!data.exists() || now - data.child('t').val() > 600000)) || auth.uid === $to)",
@@ -257,6 +258,7 @@
     },
     "userChats": {
       "$uid": {
+        ".write": "auth != null && auth.uid === $uid && !newData.exists()",
         ".indexOn": [
           "t"
         ],
@@ -381,7 +383,7 @@
     "usernames": {
       ".read": "auth != null",
       "$name": {
-        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
+        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()) || (!data.exists() && !newData.exists()))",
         ".validate": "$name.matches(/^[a-z0-9_]{3,20}$/) && newData.isString()"
       }
     },
@@ -404,7 +406,7 @@
             ".validate": false
           }
         },
-        ".write": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')"
+        ".write": "(auth != null && auth.uid === $to && !newData.exists()) || (auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super'))"
       },
       ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')"
     },
@@ -430,7 +432,7 @@
             ".validate": false
           }
         },
-        ".write": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')"
+        ".write": "(auth != null && auth.uid === $uid && !newData.exists()) || (auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super'))"
       },
       ".read": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')"
     },
@@ -459,7 +461,7 @@
             ".validate": false
           }
         },
-        ".write": "auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')"
+        ".write": "(auth != null && auth.uid === $viewer && !newData.exists()) || (auth != null && auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super'))"
       }
     },
     "shareState": {
@@ -484,7 +486,7 @@
     "loginIds": {
       "$id": {
         ".read": "auth != null",
-        ".write": "auth != null && ((!data.exists() && newData.child('u').val() === auth.uid) || (data.child('u').val() === auth.uid && !newData.exists()))",
+        ".write": "auth != null && ((!data.exists() && newData.child('u').val() === auth.uid) || (data.child('u').val() === auth.uid && !newData.exists()) || (!data.exists() && !newData.exists()))",
         ".validate": "$id.matches(/^[a-z0-9_]{3,20}$/) && newData.hasChildren(['u', 'e'])",
         "u": {
           ".validate": "newData.isString()"
@@ -500,7 +502,7 @@
     "socialAccounts": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || (auth.token.admin === true && auth.token.mustChange !== true && root.child('adminRoster').child(auth.uid).exists() && (auth.token.role === 'admin' || auth.token.role === 'super')))",
-        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        ".write": "auth != null && auth.uid === $uid && (auth.token.firebase.sign_in_provider !== 'anonymous' || !newData.exists())",
         ".validate": "newData.hasChildren(['em', 'p'])",
         "em": { ".validate": "newData.isString() && newData.val().length <= 100" },
         "p": { ".validate": "newData.isString() && newData.val().length <= 30" },

@@ -6,7 +6,7 @@ import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
 import { VERSION, BUILD_DATE, CODENAME } from '../../config/version.js';
 import { createProfileForm } from '../components/profile-form.js';
-import { confirmSheet } from '../sheet.js';
+import { confirmSheet, promptSheet } from '../sheet.js';
 import { t, LANGS, getLang, setLang } from '../../i18n/index.js';
 import { passwordChecks } from '../../utils/validate.js';
 import { summarize } from '../../services/attendance.js';
@@ -222,7 +222,17 @@ export function mount(root) {
         h('div', { class: 'stack' },
           h('button', { class: 'btn btn-soft btn-block', type: 'button', text: t('prof.signOut'), onclick: () => actions.signOut() }),
           h('button', { class: 'btn btn-danger btn-block', type: 'button', text: t('prof.deleteData'), onclick: async () => {
-            if (await confirmSheet({ title: t('prof.deleteTitle'), message: t('prof.deleteMsg'), confirmLabel: t('common.delete'), danger: true })) actions.deleteMyData();
+            if (!(await confirmSheet({ title: t('prof.deleteTitle'), message: t('prof.deleteMsg'), confirmLabel: t('prof.deleteGo'), danger: true }))) return;
+            // v6.19.0: 본인 확인 — 이메일 회원은 비밀번호를, Google/Facebook 회원은 팝업 재로그인을 거친 뒤에만 삭제한다(게스트는 생략)
+            const kind = actions.reauthKind();
+            if (kind === 'password') {
+              const pw = await promptSheet({ title: t('prof.deletePwTitle'), message: t('prof.deletePwMsg'), type: 'password', max: 128, autocomplete: 'current-password', confirmLabel: t('prof.deleteGo') });
+              if (pw === null) return;
+              const err = await actions.reauth(pw); if (err) { toast(err, 'error', 0); return; }
+            } else if (kind !== 'anonymous') {
+              const err = await actions.reauth(); if (err) { toast(err, 'error', 0); return; }
+            }
+            actions.deleteMyData();
           } }),
         ),
       ),
