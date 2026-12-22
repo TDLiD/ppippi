@@ -648,3 +648,10 @@
 - 신규 `functions/scripts/push-worker.js` + `docs/ops/push-worker.yml`: Blaze 없이 GitHub Actions 가 15분마다 '안 읽은 새 메시지·새 인사'를 사용자별 1건으로 FCM 발송(본문 미포함). 실시간 아님. 켜려면 VAPID 키(constants.js PUSH.VAPID_KEY) + 워크플로 복사 필요. 테스트 tests/functions/push-worker.test.cjs.
 - 초대: 장소·모임 이름표(`?c=`, 영문·숫자·하이픈 24자) 입력 → QR/링크 갱신, '포스터 만들기·인쇄'(대형 QR, 인쇄 CSS). 방문 기록에 `sr` 필드(규칙 추가 — **DB 규칙 배포 필요**, 미배포면 이름표 달린 방문 기록만 조용히 실패).
 - App Check: 코드 변경 없음. 콘솔 '모니터링 → 강제 적용' 절차는 답변으로 안내.
+
+## 0-96 (v6.20.1) iPhone 소셜 로그인(Google/Facebook) 수정
+- 원인(추정 — 실기기 미검증): ① Safari/iOS 는 '탭 직후'가 아니면 팝업을 막는데, Firebase 가 로그인 창 준비(iframe)를 클릭 뒤에 시작함(v5.2.3 에서 시작 속도를 위해 리졸버 선초기화를 뺀 것이 영향). ② 카카오톡 등 앱 안 브라우저는 Google OAuth 자체를 거부.
+- 수정: Safari 계열에서만 `initializeAuth(..., { popupRedirectResolver })` 로 선초기화(시작이 조금 느려지는 대신 팝업이 열림). 앱 안 브라우저에서 Google 은 시도하지 않고 'Safari로 열기' 안내, `auth/popup-blocked` 는 팝업 허용 안내(고정 토스트). `utils/browser.js` 신설, 문구 5개 언어.
+
+## 0-97 (v6.20.2) 로그인 실패 토스트에 오류 코드
+- 일반 실패 문구 뒤에 `(auth/…)` 코드를 붙임(원인 진단용), `web-storage-unsupported`/`operation-not-supported-in-this-environment` → 저장소·사생활 보호 안내, `unauthorized-domain` → 관리자 안내. 5개 언어.

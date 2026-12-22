@@ -11,6 +11,7 @@ import { GEO, LIMITS, PUSH } from '../../config/constants.js';
 import { coverPrefixes, queryWithSplit } from '../../utils/geohash.js';
 import { pairId } from '../../utils/geo.js';
 import { load, save } from '../../utils/storage.js';
+import { isSafariLike } from '../../utils/browser.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 
@@ -41,7 +42,8 @@ export async function createFirebaseBackend() {
   await startAppCheck(app, acMod);
   // v5.2.3: getAuth() 는 시작할 때 팝업/리다이렉트 리졸버를 같이 초기화해 gapi 스크립트·인증 iframe 을 받아 온다(로그인 상태 확인이 그만큼 늦어짐, 모바일에서 수 초).
   // initializeAuth + 지속성만 지정하고, 리졸버는 팝업 로그인을 실제로 할 때만 넘긴다.
-  const auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence, A.browserSessionPersistence] });
+  // v6.20.1: Safari/iPhone 은 팝업이 '탭 직후'가 아니면 차단된다. 리졸버를 initializeAuth 에 넘기면 Firebase 가 로그인 창 준비를 시작 때 미리 끝내 둔다(Safari 한정 — 시작이 조금 느려지는 대신 로그인이 열린다).
+  const auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence, A.browserSessionPersistence], ...(isSafariLike() ? { popupRedirectResolver: A.browserPopupRedirectResolver } : {}) });
   const db = D.getDatabase(app);
   D.onValue(D.ref(db, '.info/connected'), () => {}); // 소켓 선연결: 인증 확인과 병렬로 WebSocket 핸드셰이크를 끝내 둔다
   startVisitLog({ D, db, auth, lang: getLang }); // v6.12.6: 익명 방문 기록(비로그인 포함, 실패해도 무시)

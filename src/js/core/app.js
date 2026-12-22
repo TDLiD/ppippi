@@ -41,6 +41,7 @@ import { spamOk, spamUndo } from '../utils/spam.js';
 import { simInfo, clearSim, SIM_EVENT } from '../services/locsim.js';
 import { toast } from '../ui/toast.js';
 import { noticeSheet } from '../ui/sheet.js';
+import { isInAppBrowser } from '../utils/browser.js';
 import { noteText, restrictionText, canMessage, activeRes } from '../services/trust.js';
 
 /** Firebase/데모 인증 오류 → 사용자 메시지 키 (계정 존재 여부를 구분하지 않는 일반 문구를 쓴다) */
@@ -330,17 +331,28 @@ export async function startApp() {
     socialBusy = true;
     save('consentAt', Date.now());
     try { return await fn(); } catch (e) {
+      const c0 = String(e?.code || e?.message || '');
+      if (/popup-blocked/.test(c0)) { console.warn('[action]', e); toast(isInAppBrowser() ? t('err.signin.inapp') : t('err.signin.popup'), 'error', 0); return undefined; }
       const c = String(e?.code || e?.message || '');
       console.warn('[action]', e);
       if (/popup-closed-by-user|cancelled-popup-request|user-cancelled/.test(c)) return undefined;
-      toast(/account-exists-with-different-credential/.test(c) ? t('err.signin.other') : /operation-not-allowed/.test(c) ? t('err.signin.off') : t('err.signin'), 'error', 0); // 0 = 직접 닫을 때까지 표시(v6.18.2)
+      // v6.20.2: 일반 실패 문구에 오류 코드를 붙여 원인을 알 수 있게 하고, Safari 에서 흔한 저장소 차단은 따로 안내한다. 0 = 직접 닫을 때까지 표시(v6.18.2)
+      const code = (c.match(/auth\/[a-z-]+/) || [])[0] || '';
+      const msg = /account-exists-with-different-credential/.test(c) ? t('err.signin.other') : /operation-not-allowed/.test(c) ? t('err.signin.off')
+        : /web-storage-unsupported|operation-not-supported-in-this-environment/.test(c) ? t('err.signin.storage')
+        : /unauthorized-domain/.test(c) ? t('err.signin.domain') : t('err.signin');
+      toast(code ? `${msg} (${code})` : msg, 'error', 0);
       return undefined;
     } finally { socialBusy = false; }
   };
 
   Object.assign(actions, {
     // 동의 체크 후 시작하는 모든 경로(Google/게스트/회원가입)는 동의 시각을 기록해 두었다가 프로필 생성 시 users/{uid}/ag 로 저장한다
-    signInGoogle() { return socialSignIn(() => backend.signInGoogle()); },
+    signInGoogle() {
+      // v6.20.1: 앱 안 브라우저(카카오톡 등)에서는 Google 이 로그인을 거부한다 — 시도하지 않고 외부 브라우저로 안내
+      if (isInAppBrowser()) { toast(t('err.signin.inapp'), 'error', 0); return undefined; }
+      return socialSignIn(() => backend.signInGoogle());
+    },
     signInFacebook() { return socialSignIn(() => backend.signInFacebook()); },
     signInGuest() { save('consentAt', Date.now()); return safe(() => backend.signInGuest(), t('err.guest')); },
     // 이메일 계정: 성공 시 null, 실패 시 메시지 문자열 반환(폼 안에 표시)
