@@ -33,6 +33,17 @@ export function openSheet({ title, message, actions = [] }) {
   return dlg;
 }
 
+/** v6.19.3: 확인 버튼 하나만 있는 안내 팝업(body 에 붙으므로 로그아웃·화면 전환 뒤에도 남는다) */
+export function noticeSheet({ title, message, okLabel = t('common.confirm') }) {
+  const dlg = h('dialog', { class: 'sheet' }, h('div', { class: 'sheet-body' },
+    title && h('h3', { class: 'sheet-title', text: title }),
+    message && h('p', { class: 'sheet-msg', text: message }),
+    h('div', { class: 'sheet-actions' }, h('button', { class: 'btn btn-soft btn-block', type: 'button', text: okLabel, onclick: () => dlg.close() }))));
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg); dlg.showModal();
+  return dlg;
+}
+
 export function confirmSheet({ title, message, confirmLabel = t('common.confirm'), danger = false }) {
   return new Promise((resolve) => {
     let done = false;

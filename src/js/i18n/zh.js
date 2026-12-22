@@ -512,6 +512,8 @@ export const zh = {
   "err.remove": "删除失败。",
   "err.shareStart": "无法开始共享。",
   "ok.dataDeleted": "已删除你的数据。",
+  "ok.deletedTitle": "账号已注销",
+  "ok.deletedMsg": "资料、位置、好友与聊天记录、照片以及登录账号均已删除。感谢你使用 ppippi。",
   "interest.cafe": "咖啡",
   "interest.run": "跑步",
   "interest.hike": "登山",

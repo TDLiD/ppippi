@@ -40,6 +40,7 @@ import { load, save, remove } from '../utils/storage.js';
 import { spamOk, spamUndo } from '../utils/spam.js';
 import { simInfo, clearSim, SIM_EVENT } from '../services/locsim.js';
 import { toast } from '../ui/toast.js';
+import { noticeSheet } from '../ui/sheet.js';
 import { noteText, restrictionText, canMessage, activeRes } from '../services/trust.js';
 
 /** Firebase/데모 인증 오류 → 사용자 메시지 키 (계정 존재 여부를 구분하지 않는 일반 문구를 쓴다) */
@@ -1040,7 +1041,7 @@ export async function startApp() {
         return false; // 실제로 완료된 경우에만 성공 알림
       }
       remove('pendingCleanup');
-      toast(t('ok.dataDeleted'), 'ok');
+      noticeSheet({ title: t('ok.deletedTitle'), message: t('ok.deletedMsg') }); // 로그아웃돼도 남는 완료 팝업(확인을 눌러야 닫힘)
       return true;
     },
   });

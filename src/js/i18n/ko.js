@@ -512,6 +512,8 @@ export const ko = {
   "err.remove": "삭제하지 못했어요.",
   "err.shareStart": "공유를 시작하지 못했어요.",
   "ok.dataDeleted": "내 데이터를 삭제했어요.",
+  "ok.deletedTitle": "회원 탈퇴가 완료되었어요",
+  "ok.deletedMsg": "프로필, 위치, 친구·대화 기록, 사진과 로그인 계정이 모두 삭제되었어요. 그동안 ppippi를 이용해 주셔서 감사합니다.",
   "interest.cafe": "카페",
   "interest.run": "러닝",
   "interest.hike": "등산",

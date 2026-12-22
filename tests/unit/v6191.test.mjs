@@ -12,3 +12,8 @@ test('삭제 대상 경로는 모두 본인 노드(남의 데이터는 건드리
   const s=fs.readFileSync('src/js/services/backend/firebase.js','utf8'); const m=s.match(/const del = \{[^\n]+/)[0];
   for (const k of m.match(/`[a-zA-Z]+\/\$\{uid\}`/g)) assert.ok(k.includes('${uid}'));
 });
+test('v6.19.3 탈퇴 완료 팝업', () => {
+  const a = fs.readFileSync('src/js/core/app.js', 'utf8'); assert.match(a, /noticeSheet\(\{ title: t\('ok\.deletedTitle'\)/);
+  assert.match(fs.readFileSync('src/js/ui/sheet.js', 'utf8'), /export function noticeSheet/);
+  for (const l of ['ko', 'en', 'id', 'ja', 'zh']) { const s = fs.readFileSync(`src/js/i18n/${l}.js`, 'utf8'); assert.ok(s.includes('"ok.deletedTitle"') && s.includes('"ok.deletedMsg"'), l); }
+});

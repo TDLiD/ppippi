@@ -512,6 +512,8 @@ export const id = {
   "err.remove": "Tidak dapat menghapus.",
   "err.shareStart": "Tidak dapat memulai berbagi.",
   "ok.dataDeleted": "Data Anda telah dihapus.",
+  "ok.deletedTitle": "Akun Anda telah dihapus",
+  "ok.deletedMsg": "Profil, lokasi, teman dan obrolan, foto, serta akun login Anda telah dihapus semua. Terima kasih telah menggunakan ppippi.",
   "interest.cafe": "Kafe",
   "interest.run": "Lari",
   "interest.hike": "Mendaki",

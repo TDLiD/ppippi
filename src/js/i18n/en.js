@@ -512,6 +512,8 @@ export const en = {
   "err.remove": "Couldn't delete.",
   "err.shareStart": "Couldn't start sharing.",
   "ok.dataDeleted": "Your data was deleted.",
+  "ok.deletedTitle": "Your account has been deleted",
+  "ok.deletedMsg": "Your profile, location, friends and chats, photos and login account have all been deleted. Thank you for using ppippi.",
   "interest.cafe": "Cafes",
   "interest.run": "Running",
   "interest.hike": "Hiking",

@@ -512,6 +512,8 @@ export const ja = {
   "err.remove": "削除できませんでした。",
   "err.shareStart": "共有を開始できませんでした。",
   "ok.dataDeleted": "データを削除しました。",
+  "ok.deletedTitle": "退会が完了しました",
+  "ok.deletedMsg": "プロフィール、位置、友だち・会話、写真、ログインアカウントをすべて削除しました。ppippiをご利用いただきありがとうございました。",
   "interest.cafe": "カフェ",
   "interest.run": "ランニング",
   "interest.hike": "登山",
