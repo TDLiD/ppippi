@@ -28,6 +28,7 @@ export function mount(root) {
   let stopOrbit = null;
   let slowTimer = 0;
   let unPgAll = null;
+  let unPgType = null;
   let idleH = null; let unHome = null; let unMe = null; let unMq = null;
   const wrap = h('section', { class: 'page welcome' });
   if (s.phase === 'ready') wrap.classList.add('has-nav'); // 로그인 상태에선 왼쪽 메뉴(232px)가 본문 폭을 줄이므로 3단은 더 넓은 화면부터
@@ -87,41 +88,26 @@ export function mount(root) {
       h('figcaption', null, globeTitleEl, h('small', { text: t('wel.globeSub') })));
     // 열 래퍼(.wl): 모바일/태블릿에서는 display: contents 로 사라지고 grid-area 로 배치, PC 에서는 3열(소개 | 지구본 | 로그인)
     // v6.9.0 PC 시안: 왼쪽 아래 삐삐 단말기(장식) · 하단 기능 바 5칸 · 오른쪽 아래 거리 사진 카드. 모바일·태블릿에서는 CSS 로 숨긴다(기존 카드 궤도 갤러리 유지)
-    const pager = h('div', { class: 'pager', 'aria-hidden': 'true' }); pager.innerHTML = `<svg viewBox="0 0 360 252" xmlns="http://www.w3.org/2000/svg" focusable="false">
-<defs>
-<linearGradient id="pgBody" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#6b6e75"/><stop offset=".25" stop-color="#43454b"/><stop offset=".7" stop-color="#2a2b30"/><stop offset="1" stop-color="#17181b"/></linearGradient>
-<linearGradient id="pgRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a9da5"/><stop offset=".3" stop-color="#4b4d53"/><stop offset="1" stop-color="#0d0d10"/></linearGradient>
-<linearGradient id="pgBezel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050506"/><stop offset="1" stop-color="#17181b"/></linearGradient>
-<linearGradient id="pgLcd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6f07a"/><stop offset=".55" stop-color="#7fd548"/><stop offset="1" stop-color="#5fb534"/></linearGradient>
-<linearGradient id="pgBtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4c52"/><stop offset=".5" stop-color="#2d2e33"/><stop offset="1" stop-color="#1b1c1f"/></linearGradient>
-<linearGradient id="pgClip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55575d"/><stop offset="1" stop-color="#1b1c1f"/></linearGradient>
-<linearGradient id="pgGlass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
-<clipPath id="pgLcdClip"><rect x="50" y="54" width="260" height="78" rx="7"/></clipPath>
-</defs>
-<path d="M44 20 L210 10 Q222 9 222 20 L222 30 L44 34 Z" fill="url(#pgClip)" stroke="#0b0b0d" stroke-width="1.5"/>
-<rect x="8" y="22" width="344" height="222" rx="36" fill="url(#pgRim)"/>
-<rect x="11" y="24" width="338" height="214" rx="34" fill="url(#pgBody)" stroke="#0b0b0d" stroke-width="1.2"/>
-<path d="M30 40 Q40 27 62 27 L300 27" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" stroke-linecap="round"/>
-<rect x="30" y="40" width="300" height="110" rx="18" fill="url(#pgBezel)" stroke="#000" stroke-width="2"/>
-<rect x="30" y="40" width="300" height="110" rx="18" fill="none" stroke="#fff" stroke-opacity=".08"/>
-<rect x="50" y="54" width="260" height="78" rx="7" fill="url(#pgLcd)"/>
-<g clip-path="url(#pgLcdClip)" class="pg-lcd" font-family="'Courier New',monospace" fill="#173a1a">
-<circle cx="66" cy="68" r="4" fill="none" stroke="#173a1a" stroke-opacity=".55" stroke-width="1.4"/><path d="M80 65 l8 0 l-4 7 z" fill="#173a1a" fill-opacity=".55"/><path d="M96 66 h4 l6 -4 v12 l-6 -4 h-4 z" fill="none" stroke="#173a1a" stroke-opacity=".55" stroke-width="1.2"/>
-<text x="196" y="74" font-size="15" font-weight="700" fill-opacity=".45">88:88</text><path d="M276 63 l9 5 l-9 5 z" fill="#173a1a" fill-opacity=".7"/>
-<text x="180" y="108" text-anchor="middle" font-size="29" font-weight="700" letter-spacing="1.5">7942-8282</text>
-<text x="180" y="124" text-anchor="middle" font-size="11" font-weight="700" fill-opacity=".7" letter-spacing="2">ppippi  ♥</text>
-<path d="M50 54 H210 L130 132 H50 Z" fill="url(#pgGlass)" opacity=".55"/>
-</g>
-<rect x="50" y="54" width="260" height="78" rx="7" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="1.5"/>
-<g stroke="#0a0a0c" stroke-width="1.5">
-<rect x="36" y="162" width="64" height="38" rx="15" fill="url(#pgBtn)"/><rect x="108" y="162" width="64" height="38" rx="15" fill="url(#pgBtn)"/><rect x="188" y="162" width="64" height="38" rx="15" fill="url(#pgBtn)"/><rect x="262" y="162" width="64" height="38" rx="15" fill="url(#pgBtn)"/>
-</g>
-<g stroke="#fff" stroke-opacity=".12" fill="none"><path d="M46 168 H90"/><path d="M118 168 H162"/><path d="M198 168 H242"/><path d="M272 168 H316"/></g>
-<path d="M54 182 L82 173 L82 191 Z" fill="#f2c41b"/><path d="M130 176 L152 181 L130 186 Z" fill="#f2c41b"/><path d="M220 174 L234 192 L206 192 Z" fill="#e5473f"/>
-<circle cx="294" cy="182" r="9" fill="none" stroke="#2fd16a" stroke-width="3"/><path d="M294 171 V181" stroke="#2fd16a" stroke-width="3" stroke-linecap="round"/>
-<path d="M110 214 Q112 206 124 206 H236 Q248 206 250 214 L256 240 H104 Z" fill="url(#pgClip)" stroke="#0b0b0d" stroke-width="1.2"/>
-<path d="M118 211 H242" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/>
-</svg>`;
+    // v6.16.0: 삐삐 = 실제 단말기 사진(누끼) + 화면(LCD) 위에 숫자가 타이핑되는 SVG 오버레이. 좌우로 살살 흔들린다. (원본 사진의 상표 로고는 지워서 썼다)
+    const PG_MSG = ['7942-8282', '1004', '8282', '486'];
+    const pager = h('div', { class: 'pager', 'aria-hidden': 'true' }); pager.innerHTML = `<img class="pager-img" src="assets/img/pager-photo.webp" width="424" height="303" alt="" decoding="async" draggable="false">
+<svg class="pager-ov" viewBox="0 0 424 303" xmlns="http://www.w3.org/2000/svg" focusable="false"><g transform="matrix(0.9 -0.108 0.183 0.95 112 105)"><text class="pg-type" x="120" y="42" font-size="33" font-weight="700" text-anchor="middle" font-family="'Courier New',ui-monospace,monospace" fill="#0d3b2a"></text></g></svg>`;
+    const pgType = pager.querySelector('.pg-type'); let pgTimer = 0;
+    const pgReduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (pgReduce) pgType.textContent = PG_MSG[0];
+    else { // 타이핑 → 잠깐 멈춤 → 지움 → 다음 숫자
+      let mi = 0; let n = 0; let dir = 1;
+      const tick = () => {
+        pgTimer = 0;
+        if (document.hidden) { pgTimer = setTimeout(tick, 1000); return; }
+        const msg = PG_MSG[mi]; n += dir; pgType.textContent = msg.slice(0, n);
+        let wait = dir > 0 ? 170 : 70;
+        if (dir > 0 && n >= msg.length) { dir = -1; wait = 2200; } else if (dir < 0 && n <= 0) { dir = 1; mi = (mi + 1) % PG_MSG.length; wait = 450; }
+        pgTimer = setTimeout(tick, wait);
+      };
+      pgTimer = setTimeout(tick, 600);
+    }
+    unPgType = () => clearTimeout(pgTimer);
     // v6.10.1: 삐삐를 카드로 감싸 상태 칩 + (회원만) 실제 접속자·주변 인원 타일을 붙인다 — 시안의 왼쪽 열
     const pgSub = h('small', { text: t('wel.pgSubOff') });
     const pgChip = h('div', { class: 'pg-chip', role: 'status' }, h('i', { class: 'dot', 'aria-hidden': 'true' }), h('b', { text: t('wel.pgTitle') }), pgSub);
@@ -400,5 +386,5 @@ export function mount(root) {
   root.append(wrap);
   if (isInviteVisit() && s.phase !== 'ready') { try { if (!sessionStorage.getItem('ppippi.invSeen')) { sessionStorage.setItem('ppippi.invSeen', '1'); setTimeout(() => toast(t('inv.welcome'), 'ok', 6000), 800); } } catch { /* 무시 */ } } // v6.1.0: 초대 링크로 온 사람에게 환영 안내
   const bgm = createBgm({ loggedIn: s.phase === 'ready' }); root.append(bgm.el); // v6.0.11: 배경음악(음원이 있을 때만 버튼 표시)
-  return { unmount() { unWx(); bgm.destroy(); try { unPgAll?.(); } catch { /* 무시 */ } clearTimeout(slowTimer); unHome?.(); unMe?.(); unMe = null; unMq?.(); unMq = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
+  return { unmount() { unWx(); bgm.destroy(); try { unPgAll?.(); unPgType?.(); } catch { /* 무시 */ } clearTimeout(slowTimer); unHome?.(); unMe?.(); unMe = null; unMq?.(); unMq = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
 }

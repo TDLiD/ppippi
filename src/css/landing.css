@@ -262,3 +262,11 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
   .page.welcome .fbar li strong { font-size: 10.5px; line-height: 1.25; overflow-wrap: anywhere; }
   .page.welcome .fbar li small { display: none; }
 }
+
+/* v6.16.0 삐삐 사진(누끼) + 화면 숫자 타이핑 + 좌우 흔들림 */
+.page.welcome .pager { position: relative; display: block; width: 100%; max-width: 360px; margin-inline: auto; transform-origin: 50% 85%; animation: pagerSway 5.2s ease-in-out infinite; filter: drop-shadow(0 14px 14px rgb(0 0 0 / 35%)); }
+.page.welcome .pager-img { display: block; width: 100%; height: auto; }
+.page.welcome .pager-ov { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.page.welcome .pg-type { text-shadow: 0 0 6px rgb(120 255 190 / 35%); }
+@keyframes pagerSway { 0%, 100% { transform: translateX(-9px) rotate(-1.6deg); } 50% { transform: translateX(9px) rotate(1.6deg); } }
+@media (prefers-reduced-motion: reduce) { .page.welcome .pager { animation: none; } }

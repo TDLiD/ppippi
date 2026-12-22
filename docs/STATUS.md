@@ -322,6 +322,13 @@
 - 데모 시드에 '저녁 전 카페 번개'(45분 뒤) 추가.
 - 테스트: tests/unit/v6100.test.mjs, tests/e2e/v6100.py(13항목). 미검증: 실제 기기의 삐삐 소리·진동, 실제 Firebase.
 
+## 0-85 (v6.16.0) 내 정보 고정 막대 · 삐삐 사진/타이핑/흔들림
+
+- 내 정보: '나의 명함'(구 pageHero)과 탭 4개를 `.prof-dock` 한 줄(폰 40px·PC 46px)로 합치고 `position: sticky` 로 스크롤해도 앱 헤더 바로 아래에 고정. PC·태블릿·폰 모두.
+- 메인 삐삐: SVG 그림 → 사용자 첨부 사진에서 단말기만 누끼(GrabCut+수동 다각형, `assets/img/pager-photo.webp` ≈27KB). **사진 속 MOTOROLA·FLEX 로고는 지움**(상표). 화면(LCD)에 SVG 오버레이(`.pager-ov`, 사진의 기울기에 맞춘 affine)로 숫자(7942-8282·1004·8282·486)가 타이핑→멈춤→지움 반복(setTimeout, 탭 숨김이면 멈춤, `prefers-reduced-motion` 이면 정지 표시). `.pager` 가 좌우 ±9px·±1.6° 로 5.2초 주기 흔들림(모션 줄이기면 정지). unmount 에서 타이머 정리.
+- 사진 원본 저작권은 사용자 확인 필요(제조사 홍보 사진일 수 있음). 미검증: 실제 아이폰·아이패드.
+- 테스트: tests/unit/v6160.test.mjs.
+
 ## 0-84 (v6.15.2) 대시보드 인사 창에 매일 바뀌는 무료 배경 사진
 
 - 요청: "좋은 아침이에요," 히어로 창 배경을 무료 사진으로, 매일 새로 보이게. `dashboard.js` `dailyBgUrl()` = `https://picsum.photos/seed/ppippi-<현지 YYYY-MM-DD>/1200/600.webp`(Picsum, 사진은 Unsplash 라이선스, API 키 불필요, CSP 없음). 같은 날은 같은 사진(캐시), 날짜가 바뀌면 새 사진.

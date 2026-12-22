@@ -13,7 +13,6 @@ import { summarize } from '../../services/attendance.js';
 import { crownEl } from '../components/crown.js';
 import { buildAchievements, achievementCtx } from '../../services/achievements.js';
 import { load, save } from '../../utils/storage.js';
-import { pageHero } from '../components/page-hero.js';
 import { openQuiz } from '../components/quiz-sheet.js';
 import { toast } from '../toast.js';
 import { parseM } from '../../services/plan.js';
@@ -160,6 +159,10 @@ export function mount(root) {
   try { const v = sessionStorage.getItem('ppippi.ptab'); if (PTABS.some(([k]) => k === v)) ptab = v; } catch { /* 저장소 없음 */ }
   const ptabBtns = PTABS.map(([k, key]) => h('button', { class: `ptab${k === ptab ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === ptab), dataset: { ptab: k }, text: t(key), onclick: () => setPtab(k, true) }));
   const ptabBar = h('div', { class: 'ptabs', role: 'tablist', 'aria-label': t('prof.myProfile') }, ptabBtns);
+  // v6.16.0: '나의 명함' 배너와 탭을 한 줄짜리 얇은 고정 막대로 묶는다(스크롤해도 맨 위에 붙어 있음)
+  const profDock = h('div', { class: 'prof-dock' },
+    h('div', { class: 'pd-title' }, h('span', { class: 'pd-ico', 'aria-hidden': 'true', text: '🪪' }), h('b', { text: t('hero.profile.t') }), h('small', { class: 'pd-sub', text: t('hero.profile.s') })),
+    ptabBar);
   const setPtab = (k, top) => {
     ptab = k;
     const pg = root.querySelector('.page-profile'); if (pg) pg.dataset.ptabActive = k;
@@ -170,8 +173,7 @@ export function mount(root) {
 
   root.append(
     h('section', { class: 'page page-profile', dataset: { ptabActive: ptab } },
-      pageHero('profile'),
-      ptabBar,
+      profDock,
       h('div', { class: 'panel', dataset: { ptab: 'me' } },
         h('h2', { text: t('prof.myProfile') }),
         h('button', { class: 'btn btn-soft btn-block', type: 'button', id: 'quiz-open', text: t('quiz.open'), onclick: () => startQuiz() }),

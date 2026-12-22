@@ -14,11 +14,13 @@ with sync_playwright() as p:
         pg.click('text=게스트로 시작하기' if lang == 'ko' else 'text=Start as guest'); pg.wait_for_selector('#pf-name'); pg.fill('#pf-name', 'Tab'); pg.click('[data-gd=m]'); pg.click('form button[type=submit]')
         pg.wait_for_selector('#tabbar a[data-tab=nearby]', state='attached'); pg.wait_for_timeout(600)
         bad = []
-        for tab in ['nearby', 'friends', 'inbox', 'profile']:
+        for tab in ['nearby', 'friends', 'inbox']:  # v6.16.0: 내 정보는 '나의 명함'+탭 고정 막대(.prof-dock)로 대체
             pg.evaluate(f"location.hash='#/{tab}'"); pg.wait_for_timeout(700)
             r = pg.evaluate("() => { const e=document.querySelector('.page-hero'); const v=document.querySelector('.view'); if(!e) return null; const b=e.getBoundingClientRect(); return {t:e.querySelector('.ph-title').textContent.length, art:!!e.querySelector('svg'), w:b.width, ov:v.scrollWidth-v.clientWidth, in:b.right<=innerWidth+1}; }")
             if not r or r['t'] < 2 or not r['art'] or r['ov'] > 1 or not r['in']: bad.append((tab, r))
-        check(f'{lang} {vp["width"]}px: 4개 탭 히어로 + 가로 넘침 없음', not bad, str(bad))
+        check(f'{lang} {vp["width"]}px: 3개 탭 히어로 + 가로 넘침 없음', not bad, str(bad))
+        pg.evaluate("location.hash='#/profile'"); pg.wait_for_timeout(900)
+        check(f'{lang} {vp["width"]}px: 내 정보 고정 막대', pg.locator('.prof-dock').count() == 1 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"))
         pg.evaluate("location.hash='#/map'"); pg.wait_for_timeout(900)
         check(f'{lang} {vp["width"]}px: 지도 배지', pg.locator('.map-titlechip').count() == 1)
         check(f'{lang} {vp["width"]}px: 오류 없음', not errs, str(errs[:2])); c.close()

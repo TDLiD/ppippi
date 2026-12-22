@@ -792,7 +792,6 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
 .page-profile[data-ptab-active='set'] .panel[data-ptab]:not([data-ptab='set']),
 .page-profile[data-ptab-active='act'] .panel[data-ptab]:not([data-ptab='act']) { display: none; }
 @media (max-width: 639.98px) {
-  .ptabs { position: sticky; top: 0; z-index: 6; margin: 0 -2px; }
   .ptab { padding: 0 2px; font-size: 13px; }
   /* 아바타 편집기: 한 줄씩 옆으로 밀어 보게 해서 세로를 줄인다 */
   .av-editor { padding: 10px; gap: 8px; }
@@ -801,4 +800,20 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
   .av-opts::-webkit-scrollbar { display: none; }
   .av-opt { flex: none; }
   .av-editor .av-gallery { max-height: 168px; }
+}
+
+/* v6.16.0 '나의 명함' + 탭 = 한 줄짜리 얇은 고정 막대. 스크롤해도 맨 위에 붙어 있다 */
+.prof-dock { position: sticky; top: 0; z-index: 7; display: flex; align-items: center; gap: 8px; padding: 3px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.pd-title { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px 0 4px; border-right: 1px solid var(--line); min-height: 36px; }
+.pd-title b { font-size: 15px; font-weight: 900; letter-spacing: -0.02em; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; }
+.pd-ico { font-size: 18px; line-height: 1; }
+.pd-sub { display: none; }
+@media (min-width: 1100px) { .pd-sub { display: inline; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); } }
+.prof-dock .ptabs { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; position: static; }
+.prof-dock .ptab { min-height: 38px; font-size: 14px; }
+@media (max-width: 519.98px) {
+  .prof-dock { gap: 2px; padding: 2px 4px; }
+  .pd-title { min-height: 34px; padding: 0 6px 0 2px; gap: 3px; }
+  .pd-title b { font-size: 12px; } .pd-ico { font-size: 15px; }
+  .prof-dock .ptab { min-height: 34px; font-size: 12.5px; padding: 0 1px; letter-spacing: -0.03em; }
 }
