@@ -17,7 +17,7 @@ import { openQuiz } from '../components/quiz-sheet.js';
 import { toast } from '../toast.js';
 import { parseM } from '../../services/plan.js';
 import { PHONE } from '../../config/constants.js';
-import { inviteUrl, inviteQr } from '../../services/invite.js';
+import { inviteUrl, inviteQr, cleanTag } from '../../services/invite.js';
 import { installState, promptInstall, onInstallChange, notifyState, enableNotifications, disableNotifications, showLocalNotification } from '../../services/install.js';
 
 export function mount(root) {
@@ -47,9 +47,23 @@ export function mount(root) {
   const unsubApp = onInstallChange(paintApp);
 
   // v6.1.0: 친구 초대(링크 · QR) — 개인 정보 없는 앱 주소만 공유
-  const invUrl = inviteUrl();
+  let invUrl = inviteUrl();
   const qrImg = h('img', { class: 'invite-qr', alt: 'QR', width: 168, height: 168, hidden: true });
-  inviteQr(invUrl).then((u) => { qrImg.src = u; qrImg.hidden = false; }).catch(() => {});
+  const paintQr = () => inviteQr(invUrl).then((u) => { qrImg.src = u; qrImg.hidden = false; }).catch(() => {});
+  paintQr();
+  // v6.20.0: 장소·모임 이름표 + 포스터 인쇄 — 한 동네·한 모임에 QR 을 뿌리고 어디서 왔는지 세기 위한 도구
+  const tagIn = h('input', { class: 'input', id: 'invite-tag', type: 'text', maxlength: '24', inputmode: 'latin', autocomplete: 'off', placeholder: t('inv.tagPh'), 'aria-label': t('inv.tagLabel') });
+  tagIn.addEventListener('input', () => { const c = cleanTag(tagIn.value); if (tagIn.value !== c) tagIn.value = c; invUrl = inviteUrl(undefined, c); paintQr(); });
+  const posterBtn = h('button', { class: 'btn btn-soft btn-block', type: 'button', id: 'invite-poster', text: `🖨 ${t('inv.poster')}`, onclick: async () => {
+    const big = await inviteQr(invUrl, 10);
+    const dlg = h('dialog', { class: 'poster-dlg' }, h('div', { class: 'poster' },
+      h('h1', { text: t('inv.posterTitle') }), h('p', { class: 'poster-sub', text: t('inv.posterSub') }),
+      h('img', { class: 'poster-qr', src: big, alt: 'QR' }), h('p', { class: 'poster-url', text: invUrl.replace(/^https?:\/\//, '') }),
+      h('div', { class: 'poster-actions' },
+        h('button', { class: 'btn btn-primary', type: 'button', text: t('inv.print'), onclick: () => window.print() }),
+        h('button', { class: 'btn btn-soft', type: 'button', text: t('common.close'), onclick: () => dlg.close() }))));
+    dlg.addEventListener('close', () => dlg.remove()); document.body.append(dlg); dlg.showModal();
+  } });
   const invPanel = h('div', { class: 'panel', id: 'invite-panel', dataset: { ptab: 'safe' } },
     h('h2', { text: `🎁 ${t('inv.title')}` }),
     h('p', { class: 'muted small', text: t('inv.desc') }),
@@ -58,7 +72,8 @@ export function mount(root) {
       try { await navigator.clipboard.writeText(invUrl); toast(t('inv.copied'), 'ok'); } catch { toast(invUrl); }
     } }),
     h('button', { class: 'btn btn-soft btn-block', type: 'button', id: 'invite-copy', text: t('inv.copy'), onclick: async () => { try { await navigator.clipboard.writeText(invUrl); toast(t('inv.copied'), 'ok'); } catch { toast(invUrl); } } }),
-    qrImg, h('p', { class: 'muted small', text: t('inv.qrNote') }));
+    qrImg, h('p', { class: 'muted small', text: t('inv.qrNote') }),
+    h('label', { class: 'field-label small', for: 'invite-tag', text: t('inv.tagLabel') }), tagIn, posterBtn);
 
   const adminPanel = h('div', { class: 'panel', id: 'admin-panel', hidden: !s.isAdmin, dataset: { ptab: 'set' } },
     h('h2', { text: `🛡️ ${t('adm.title')}` }),

@@ -642,3 +642,9 @@
 
 ## 0-94 (v6.19.3) 회원 탈퇴 완료 팝업
 - 탈퇴가 끝나 로그아웃돼도 남는 안내 팝업(noticeSheet: body 에 붙는 dialog, 확인 버튼)으로 '회원 탈퇴가 완료되었어요' 표시. 기존 토스트는 로그아웃 전환 중 사라져 제거. i18n ok.deletedTitle/ok.deletedMsg 5개 언어.
+
+## 0-95 (v6.20.0) 푸시 워커 · 초대 이름표/포스터 (Spark 유지)
+- 점검 결과: 푸시 클라이언트(알림 토글·`registerPush`·sw.js push/click), App Check 클라이언트(`startAppCheck`, 사이트 키 설정됨), 채팅 사진 1장 보내기(`k:'img'`, ≤70KB JPEG), 초대 링크·QR 은 이미 구현돼 있었음 → 새로 만들지 않음.
+- 신규 `functions/scripts/push-worker.js` + `docs/ops/push-worker.yml`: Blaze 없이 GitHub Actions 가 15분마다 '안 읽은 새 메시지·새 인사'를 사용자별 1건으로 FCM 발송(본문 미포함). 실시간 아님. 켜려면 VAPID 키(constants.js PUSH.VAPID_KEY) + 워크플로 복사 필요. 테스트 tests/functions/push-worker.test.cjs.
+- 초대: 장소·모임 이름표(`?c=`, 영문·숫자·하이픈 24자) 입력 → QR/링크 갱신, '포스터 만들기·인쇄'(대형 QR, 인쇄 CSS). 방문 기록에 `sr` 필드(규칙 추가 — **DB 규칙 배포 필요**, 미배포면 이름표 달린 방문 기록만 조용히 실패).
+- App Check: 코드 변경 없음. 콘솔 '모니터링 → 강제 적용' 절차는 답변으로 안내.

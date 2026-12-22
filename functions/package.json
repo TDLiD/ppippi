@@ -19,6 +19,7 @@
     "approve-existing-photos": "node scripts/approve-existing-photos.js",
     "trust-sweep": "node scripts/trust-sweep.js",
     "snapshot-stats": "node scripts/snapshot-stats.js",
+    "push-worker": "node scripts/push-worker.js",
     "admin-server": "node scripts/admin-server.js",
     "set-admin-password": "node scripts/set-admin-password.js",
     "sync-core": "node scripts/sync-core.js"

@@ -1013,6 +1013,9 @@
           "au": {
             ".validate": "newData.isString() && newData.val().matches(/^[ngm]$/)"
           },
+          "sr": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9-]{1,24}$/)"
+          },
           "n": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
           },
