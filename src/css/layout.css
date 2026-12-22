@@ -345,3 +345,11 @@ html.lite .boot-skel i { animation: none; }
 }
 .statusline { flex-wrap: wrap; row-gap: 8px; } /* v6.14.0: 열이 좁아져도 '1명 방금 갱신' 이 세로로 쪼개지지 않게 */
 .statusline > :first-child { flex: 1 1 150px; min-width: 120px; }
+
+/* v6.17.0 터치 대상 보강 — 보이는 크기는 그대로, 눌리는 영역만 넓힘 */
+@media (pointer: coarse) {
+  .dh-credit::after, #trust-chip::after { content: ''; position: absolute; inset: -10px -8px; }
+  #trust-chip { position: relative; }
+  .prof-dock .ptab { min-height: 40px; }
+  .ptab, .lang-switch button, .logout-btn { -webkit-tap-highlight-color: transparent; }
+}

@@ -171,13 +171,14 @@ export function mount(root) {
     if (top) { try { root.scrollTop = 0; } catch { /* 무시 */ } }
   };
 
+  const profForm = createProfileForm({ initial: s.profile ?? {}, submitLabel: t('common.save'), onSubmit: (p) => actions.saveProfile(p) });
   root.append(
     h('section', { class: 'page page-profile', dataset: { ptabActive: ptab } },
       profDock,
       h('div', { class: 'panel', dataset: { ptab: 'me' } },
         h('h2', { text: t('prof.myProfile') }),
         h('button', { class: 'btn btn-soft btn-block', type: 'button', id: 'quiz-open', text: t('quiz.open'), onclick: () => startQuiz() }),
-        createProfileForm({ initial: s.profile ?? {}, submitLabel: t('common.save'), onSubmit: (p) => actions.saveProfile(p) }),
+        profForm,
       ),
       h('div', { class: 'panel', id: 'phone-panel', dataset: { ptab: 'safe' } },
         h('h2', { text: `✔ ${t('phone.title')}` }),
@@ -241,7 +242,7 @@ export function mount(root) {
   if (/[?&]quiz=1\b/.test(location.hash)) setTimeout(startQuiz, 0);
 
   paintRank(); actions.attendLoad();
-  return { unmount() { unsubAtt(); unsubScope(); unsub(); unsubPhone(); unsubApp(); unsubAdm(); } };
+  return { unmount() { profForm._destroy?.(); unsubAtt(); unsubScope(); unsub(); unsubPhone(); unsubApp(); unsubAdm(); } };
 }
 
 

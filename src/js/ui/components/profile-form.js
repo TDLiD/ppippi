@@ -17,6 +17,8 @@ import { checkPhotoFile, resizePhoto } from '../../utils/image.js';
 import { store } from '../../core/state.js';
 
 /** 프로필 생성/수정 공용 폼. onSubmit({n,e,b,i}) → Promise<boolean> */
+// v6.17.0: document 의 paste 리스너가 화면을 나가도 남아 폼 DOM(아바타 갤러리 ≈1,400노드)을 계속 붙잡던 누수 수정 — 한 번에 하나만 두고, 화면이 사라질 때 form._destroy() 로 제거
+let activePaste = null;
 export function createProfileForm({ initial = {}, submitLabel = t('common.save'), onSubmit }) {
   const state = {
     e: initial.e || '',
@@ -98,7 +100,8 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
     if (!f) return;
     e.preventDefault(); usePhotoFile(f, true);
   };
-  document.addEventListener('paste', onPaste);
+  if (activePaste) document.removeEventListener('paste', activePaste);
+  activePaste = onPaste; document.addEventListener('paste', onPaste);
   // 사진 빼기 → 성별에 맞는 인물 아바타로 복귀
   rmBtn.addEventListener('click', () => { photoMode = false; photoUri = undefined; state.e = randomPortraitCode(state.gd || tab); paintAvatar(); });
 
@@ -247,5 +250,6 @@ export function createProfileForm({ initial = {}, submitLabel = t('common.save')
       submit.disabled = false;
     }
   });
+  form._destroy = () => { document.removeEventListener('paste', onPaste); if (activePaste === onPaste) activePaste = null; };
   return form;
 }

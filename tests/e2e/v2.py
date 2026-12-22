@@ -32,8 +32,8 @@ def run():
         p.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errs.append(f"console: {m.text}"))
         p.goto(BASE + "?member=1&demo=10#/friends")
         p.wait_for_selector("#share-card", timeout=8000)
-        check("버전 v6.16.0 (version.js)", p.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "6.16.0")
-        check("탭 6개(v6.16.0: 모임 탭 추가)", p.locator("#tabbar a").count() == 6)
+        check("버전 v6.17.0 (version.js)", p.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "6.17.0")
+        check("탭 6개(v6.17.0: 모임 탭 추가)", p.locator("#tabbar a").count() == 6)
         p.wait_for_function("window.__ppippi.store.get().me && window.__ppippi.store.get().me.source==='gps'", timeout=8000)
 
         # 친구 없이 공유 시도 → 거부(상태 off 유지)
@@ -140,7 +140,7 @@ def run():
 
         # 언어 변경
         p.goto(BASE + "?member=1&demo=10#/profile")
-        p.wait_for_selector(".page-profile"); p.evaluate("document.querySelector(\".ptab[data-ptab='set']\")?.click()")  # v6.16.0 폰: 공개·설정 탭
+        p.wait_for_selector(".page-profile"); p.evaluate("document.querySelector(\".ptab[data-ptab='set']\")?.click()")  # v6.17.0 폰: 공개·설정 탭
         p.wait_for_selector("#lang-select")
         p.select_option("#lang-select", "en")
         p.wait_for_selector("#tabbar a[data-tab=inbox] span:has-text('Messages')", timeout=5000)
