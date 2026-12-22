@@ -332,7 +332,7 @@ export async function startApp() {
       const c = String(e?.code || e?.message || '');
       console.warn('[action]', e);
       if (/popup-closed-by-user|cancelled-popup-request|user-cancelled/.test(c)) return undefined;
-      toast(/account-exists-with-different-credential/.test(c) ? t('err.signin.other') : /operation-not-allowed/.test(c) ? t('err.signin.off') : t('err.signin'), 'error');
+      toast(/account-exists-with-different-credential/.test(c) ? t('err.signin.other') : /operation-not-allowed/.test(c) ? t('err.signin.off') : t('err.signin'), 'error', 0); // 0 = 직접 닫을 때까지 표시(v6.18.2)
       return undefined;
     } finally { socialBusy = false; }
   };

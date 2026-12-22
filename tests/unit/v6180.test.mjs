@@ -12,3 +12,7 @@ test('v6.18.1 중복 팝업 방지·Google 로그인 시 Facebook 연결',()=>{
   assert.match(r('src/js/core/app.js'),/socialBusy/);
   assert.match(r('src/js/services/backend/firebase.js'),/pendingFb[\s\S]{0,600}linkWithCredential/);
 });
+test('v6.18.2 닫기 버튼이 있는 안내(toast ms=0)',()=>{
+  assert.match(r('src/js/ui/toast.js'),/toast-x/); assert.match(r('src/js/ui/toast.js'),/sticky/);
+  assert.match(r('src/js/core/app.js'),/'error', 0\)/);
+});

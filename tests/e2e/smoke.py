@@ -40,7 +40,7 @@ def run():
         # 1) 최초 로드: 버전 표시
         page.goto(BASE + "?member=1&demo=60&debug")
         page.wait_for_selector("#app-quote")
-        check("상단에는 요일 글귀(버전 없음), version.js v6.18.1", page.locator("#app-version").count() == 0 and len(page.inner_text("#app-quote").strip()) > 5 and page.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "6.18.1")
+        check("상단에는 요일 글귀(버전 없음), version.js v6.18.2", page.locator("#app-version").count() == 0 and len(page.inner_text("#app-quote").strip()) > 5 and page.evaluate("import('./src/js/config/version.js').then(m => m.VERSION)") == "6.18.2")
         check("DEMO 배지 표시", page.is_visible("#mode-pill"))
         page.wait_for_selector("#agree")
         check("로그인 전: 동의 전에는 버튼 비활성", page.is_disabled("text=게스트로 시작하기"))
@@ -113,11 +113,11 @@ def run():
 
         # 6) 프로필/설정
         page.click("#tabbar a[data-tab=profile]")
-        page.wait_for_selector(".page-profile"); page.evaluate("document.querySelector(\".ptab[data-ptab='set']\")?.click()")  # v6.18.1: 폰에서는 공개 스위치가 '공개·설정' 탭에 있다
+        page.wait_for_selector(".page-profile"); page.evaluate("document.querySelector(\".ptab[data-ptab='set']\")?.click()")  # v6.18.2: 폰에서는 공개 스위치가 '공개·설정' 탭에 있다
         page.wait_for_selector("#vis")
         page.locator("#vis").uncheck()
         check("숨김 모드 전환", page.evaluate("window.__ppippi.store.get().visible === false"))
-        check("프로필 화면에 버전 정보", "v6.18.1" in page.inner_text(".about"))
+        check("프로필 화면에 버전 정보", "v6.18.2" in page.inner_text(".about"))
         page.screenshot(path=f"{OUT}/5-profile.png")
 
         # 7) 부하: 사용자 1500명 → 화면/메모리 상한 유지

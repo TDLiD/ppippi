@@ -823,3 +823,9 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
 .btn-fb:hover:not(:disabled) { background: #166fe0; }
 .btn-fb:disabled { background: #1877f2; opacity: .5; }
 .btn-fb::before { content: 'f'; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; background: #fff; color: #1877f2; font: 900 15px/1 Arial, sans-serif; }
+
+/* v6.18.2 직접 닫는 안내(toast ms=0): 말풍선 대신 둥근 사각형, 오른쪽에 ✕ */
+.toast-sticky { display: flex; align-items: flex-start; gap: 10px; border-radius: 16px; padding: 12px 10px 12px 16px; line-height: 1.45; cursor: pointer; }
+.toast-sticky .toast-msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toast-x { flex: none; width: 32px; height: 32px; margin: -4px 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / 22%); color: inherit; font-size: 15px; font-weight: 800; line-height: 1; cursor: pointer; }
+.toast-x:hover, .toast-x:focus-visible { background: rgb(255 255 255 / 38%); outline: none; }
