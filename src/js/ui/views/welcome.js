@@ -10,6 +10,7 @@ import { startOrbit } from '../components/promo-orbit.js';
 import { flagOf, detectCountry, detectCountryByTz } from '../../utils/country.js';
 import { countryName, fetchWeather } from '../../services/placeinfo.js';
 import { mountWeatherFx } from '../weather-fx.js';
+import { preloadSocial } from '../../services/social-sdk.js';
 import { resolveGlobeTarget, buildTour } from '../../utils/globe-target.js';
 import { buildRegion, pinsFor, zoomable } from '../../utils/region-map.js';
 import { loadLand } from '../../utils/land-loader.js';
@@ -177,6 +178,7 @@ export function mount(root) {
     const backBtn = (go) => h('button', { class: 'link-btn', type: 'button', text: t('auth.back'), onclick: () => go('home') });
 
     function home() {
+      preloadSocial(); // v6.20.3: 소셜 로그인 SDK 를 미리 받아 둔다
       const agree = h('input', { type: 'checkbox', id: 'agree' });
       let guestBusy = false;
       const google = h('button', { class: 'btn btn-primary btn-block', type: 'button', disabled: true, text: t('wel.google'), onclick: () => actions.signInGoogle() }); // 팝업은 사용자 탭 직후에만 열 수 있어 대기열에 넣지 않는다

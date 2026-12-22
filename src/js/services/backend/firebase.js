@@ -12,6 +12,7 @@ import { coverPrefixes, queryWithSplit } from '../../utils/geohash.js';
 import { pairId } from '../../utils/geo.js';
 import { load, save } from '../../utils/storage.js';
 import { isSafariLike } from '../../utils/browser.js';
+import { googleAccessToken, facebookAccessToken } from '../social-sdk.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 
@@ -102,7 +103,10 @@ export async function createFirebaseBackend() {
       return () => cbs.delete(cb);
     },
     async signInGoogle() {
-      await A.signInWithPopup(auth, new A.GoogleAuthProvider(), A.browserPopupRedirectResolver);
+      // v6.20.3: 토큰을 직접 받는 방식(iPhone 에서 빠름). SDK/설정이 없으면 null → 기존 Firebase 팝업. 첫 줄은 클릭과 같은 틱이어야 하므로 await 앞에서 호출한다
+      const tp = googleAccessToken();
+      if (tp) await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(null, await tp));
+      else await A.signInWithPopup(auth, new A.GoogleAuthProvider(), A.browserPopupRedirectResolver);
       // v6.18.1: 직전에 Facebook 로그인이 '같은 이메일의 다른 방식 계정' 때문에 막혔다면, Google 로그인 직후 그 Facebook 을 같은 계정에 연결한다(이메일이 같을 때만)
       const pc = pendingFb; pendingFb = null;
       if (pc && auth.currentUser && !auth.currentUser.isAnonymous && String(auth.currentUser.email || '').toLowerCase() === pc.email) { try { await A.linkWithCredential(auth.currentUser, pc.cred); } catch (e) { console.warn('[auth] fb link', e?.code || e); } }
@@ -111,7 +115,8 @@ export async function createFirebaseBackend() {
     /** v6.18.0: Facebook 로그인(Firebase 콘솔에서 Facebook 제공업체 활성화 필요). 이메일이 없는 계정도 허용 — syncSocial 은 이메일이 없으면 건너뛴다 */
     async signInFacebook() {
       const p = new A.FacebookAuthProvider(); p.addScope('email');
-      try { await A.signInWithPopup(auth, p, A.browserPopupRedirectResolver); } catch (e) {
+      const tp = facebookAccessToken(); // v6.20.3: Facebook JS SDK 로 토큰을 직접 받는다(없으면 null → Firebase 팝업)
+      try { if (tp) await A.signInWithCredential(auth, A.FacebookAuthProvider.credential(await tp)); else await A.signInWithPopup(auth, p, A.browserPopupRedirectResolver); } catch (e) {
         if (e?.code === 'auth/account-exists-with-different-credential') { const cred = A.FacebookAuthProvider.credentialFromError(e); const email = String(e?.customData?.email || '').toLowerCase(); pendingFb = cred && email ? { cred, email } : null; }
         throw e;
       }

@@ -655,3 +655,9 @@
 
 ## 0-97 (v6.20.2) 로그인 실패 토스트에 오류 코드
 - 일반 실패 문구 뒤에 `(auth/…)` 코드를 붙임(원인 진단용), `web-storage-unsupported`/`operation-not-supported-in-this-environment` → 저장소·사생활 보호 안내, `unauthorized-domain` → 관리자 안내. 5개 언어.
+
+## 0-98. v6.20.3 — iPhone 소셜 로그인: Firebase 중간 도메인 우회(토큰 직접 방식)
+- 원인(가설): 팝업이 tdlid.github.io → firebaseapp.com → Google/Facebook → firebaseapp.com 으로 사이트를 여러 번 오가며, iPhone Safari 의 사이트 간 저장소 차단(ITP)으로 느리거나 실패.
+- 변경: Google(GIS 토큰 클라이언트)·Facebook(JS SDK)에서 토큰을 직접 받아 `signInWithCredential`. 설정 `src/js/config/social.js`(공개 값만, 비어 있으면 기존 팝업 방식 유지). 로그인 화면에서 SDK 선로딩(`preloadSocial`).
+- 사용자 작업: googleClientId/facebookAppId 입력, Google Cloud '승인된 JavaScript 원본'과 Meta '허용된 도메인'에 https://tdlid.github.io 추가.
+- 미검증: 샌드박스에서 실제 Google/Facebook/iPhone 테스트 불가.
