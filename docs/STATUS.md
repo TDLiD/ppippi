@@ -661,3 +661,8 @@
 - 변경: Google(GIS 토큰 클라이언트)·Facebook(JS SDK)에서 토큰을 직접 받아 `signInWithCredential`. 설정 `src/js/config/social.js`(공개 값만, 비어 있으면 기존 팝업 방식 유지). 로그인 화면에서 SDK 선로딩(`preloadSocial`).
 - 사용자 작업: googleClientId/facebookAppId 입력, Google Cloud '승인된 JavaScript 원본'과 Meta '허용된 도메인'에 https://tdlid.github.io 추가.
 - 미검증: 샌드박스에서 실제 Google/Facebook/iPhone 테스트 불가.
+
+## 0-99. v6.20.4 — 시작 화면 '연결 준비 중' 단축(iPhone)
+- 원인: v6.20.1 에서 Safari 에 한해 initializeAuth 에 팝업 리졸버를 넘겨, 인증 상태 확인이 firebaseapp.com 의 gapi·iframe 로딩이 끝나야 완료됨 → 'early' 상태가 길어짐.
+- 변경: Google·Facebook 토큰 방식이 모두 설정(social.js)된 경우에는 리졸버를 시작 때 넘기지 않는다. 하나라도 비어 있으면 기존대로(팝업 대체 경로 유지).
+- 미검증: 실제 iPhone 속도.

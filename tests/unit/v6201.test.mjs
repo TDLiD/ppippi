@@ -8,7 +8,7 @@ test('v6.20.1 환경 판별', () => {
   assert.equal(isSafariLike(S, 'iPhone', 5), true); assert.equal(isSafariLike(A, 'Linux armv8l', 5), false);
 });
 test('v6.20.1 Safari 는 리졸버를 initializeAuth 에 넘기고, 인앱·차단 안내가 있다', () => {
-  const f = fs.readFileSync('src/js/services/backend/firebase.js', 'utf8'); assert.match(f, /isSafariLike\(\) \? \{ popupRedirectResolver: A\.browserPopupRedirectResolver \}/);
+  const f = fs.readFileSync('src/js/services/backend/firebase.js', 'utf8'); assert.match(f, /isSafariLike\(\) && !tokenLogin \? \{ popupRedirectResolver: A\.browserPopupRedirectResolver \}/);
   const a = fs.readFileSync('src/js/core/app.js', 'utf8'); assert.match(a, /isInAppBrowser\(\)\) \{ toast\(t\('err\.signin\.inapp'\)/); assert.match(a, /popup-blocked/);
   for (const l of ['ko', 'en', 'id', 'ja', 'zh']) { const s = fs.readFileSync(`src/js/i18n/${l}.js`, 'utf8'); assert.ok(s.includes('"err.signin.inapp"') && s.includes('"err.signin.popup"'), l); }
 });

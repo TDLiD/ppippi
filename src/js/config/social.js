@@ -7,7 +7,7 @@
 // facebookAppId   : Meta 개발자 앱 대시보드의 앱 ID (숫자)
 //                   + Meta 앱 → Facebook 로그인 → 설정 → '자바스크립트 SDK 로 로그인' 켜기, '허용된 도메인'에 https://tdlid.github.io 추가
 export const SOCIAL = {
-  googleClientId: '',
+  googleClientId: '767734553847-es361la957e4km5h99idnbdrq3q6jasq.apps.googleusercontent.com',
   facebookAppId: '',
   facebookApiVersion: 'v24.0',
 };
