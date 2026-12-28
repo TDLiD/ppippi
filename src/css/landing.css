@@ -50,7 +50,7 @@ body:has(.page.welcome)::before {
   .page.welcome:not(.has-nav) .features, .page.welcome:not(.has-nav) .promo, .page.welcome:not(.has-nav) .pstreet, .page.welcome:not(.has-nav) .hero .eyebrow, .page.welcome:not(.has-nav) .hero .eras { display: none; }
   .page.welcome:not(.has-nav) .hero h1 { font-size: clamp(34px, 3.3vw, 58px); }
   .page.welcome:not(.has-nav) .hero .lead { font-size: clamp(15px, 1.25vw, 19px); max-width: 64ch; }
-  .page.welcome:not(.has-nav) .globe-fig { width: clamp(300px, calc(100vh - 400px), 620px); max-width: 100%; min-width: 0; }
+  .page.welcome:not(.has-nav) .globe-fig { width: clamp(250px, calc(100vh - 640px), 470px); max-width: 100%; min-width: 0; }
   .page.welcome:not(.has-nav) .globe-canvas { inset: 3.2vh 0 0; height: calc(100% - 3.2vh); }
   .page.welcome:not(.has-nav) .neon { top: 0; }
   .page.welcome:not(.has-nav) .panel { align-self: center; position: static; }
@@ -61,7 +61,7 @@ body:has(.page.welcome)::before {
   .page.welcome.has-nav .features, .page.welcome.has-nav .promo, .page.welcome.has-nav .pstreet, .page.welcome.has-nav .hero .eyebrow, .page.welcome.has-nav .hero .eras { display: none; }
   .page.welcome.has-nav .hero h1 { font-size: clamp(34px, 3.3vw, 58px); }
   .page.welcome.has-nav .hero .lead { font-size: clamp(15px, 1.25vw, 19px); max-width: 64ch; }
-  .page.welcome.has-nav .globe-fig { width: clamp(300px, calc(100vh - 400px), 620px); max-width: 100%; min-width: 0; }
+  .page.welcome.has-nav .globe-fig { width: clamp(250px, calc(100vh - 640px), 470px); max-width: 100%; min-width: 0; }
   .page.welcome.has-nav .globe-canvas { inset: 3.2vh 0 0; height: calc(100% - 3.2vh); }
   .page.welcome.has-nav .neon { top: 0; }
   .page.welcome.has-nav .panel { align-self: center; position: static; }
@@ -75,7 +75,7 @@ body:has(.page.welcome)::before {
   body:has(.page.welcome) .bgm-fs { position: static; width: 28px; height: 28px; flex: none; background: transparent; }
 }
 /* 아주 큰 모니터는 지구본을 조금 더 키운다 */
-@media (min-width: 1700px) and (min-height: 900px) { .page.welcome:not(.has-nav) .globe-fig, .page.welcome.has-nav .globe-fig { width: clamp(340px, calc(100vh - 420px), 680px); } }
+@media (min-width: 1700px) and (min-height: 900px) { .page.welcome:not(.has-nav) .globe-fig, .page.welcome.has-nav .globe-fig { width: clamp(250px, calc(100vh - 640px), 470px); } }
 @media (max-height: 480px) and (orientation: landscape) { .welcome .promo { display: none; } }
 
 /* ───────── 소개 문구 ───────── */
@@ -325,3 +325,34 @@ html.lite .step-in { opacity: 1 !important; transform: none !important; animatio
 html.lite .steps *, html.lite .steps .step-arrow { animation: none !important; }
 .page.welcome .steps .steps-h { text-align: center; padding: 0; border: 0; }
 .page.welcome .steps .steps-h::before, .page.welcome .steps .steps-h::after { display: none; }
+
+/* v6.20.6b 4단계 카드 컴팩트화 — 한 화면(footer 까지)에 들어오도록 세로 크기를 줄인다 */
+.step-art { aspect-ratio: 380 / 400; border-radius: 22px 22px 0 0; }
+.step-art svg { height: 100%; }
+.step-tx { padding: 4px 10px 12px; column-gap: 8px; row-gap: 2px; }
+.step-no { width: 26px; height: 26px; font-size: 14px; box-shadow: 0 0 12px rgb(255 79 163 / 70%), inset 0 2px 0 rgb(255 255 255 / 50%); }
+.step-tx h3 { font-size: clamp(19px, 5vw, 24px); letter-spacing: 0; }
+.step-tx p { font-size: clamp(11.5px, 3.1vw, 13.5px); line-height: 1.4; }
+.step-in { border-radius: 22px; }
+.steps-h { margin-bottom: 10px; font-size: clamp(16px, 2vw + 8px, 24px); }
+/* 모바일(<640px): 2×2 */
+@media (max-width: 639.98px) {
+  .step-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 100%; }
+  .step-arrow { display: none; }
+}
+/* 태블릿(640~1099px): 한 줄 4칸 */
+@media (min-width: 640px) {
+  .step-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; max-width: 100%; }
+  .step-tx { padding: 6px 12px 14px; }
+}
+/* PC(≥1100px): 그림 왼쪽 · 글 오른쪽의 가로형 카드 + 화살표 → 카드 높이 약 190px */
+@media (min-width: 1100px) {
+  .step-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px; max-width: 1480px; }
+  .step-in { flex-direction: row; align-items: center; }
+  .step-art { flex: 0 0 46%; border-radius: 22px 0 0 22px; }
+  .step-tx { display: block; padding: 8px 12px 8px 10px; }
+  .step-no { margin-bottom: 4px; }
+  .step-tx h3 { font-size: clamp(20px, 1.2vw + 6px, 28px); margin-bottom: 3px; }
+  .step-tx p { font-size: clamp(12px, .5vw + 6px, 15px); margin: 0; }
+}
+.page.welcome .steps .steps-h { display: block; width: 100%; text-align: center; }

@@ -101,8 +101,9 @@ export function mount(root) {
     // v6.20.6: 메인 하단 '발견→연결→대화→만남' 4단계 3D 카드. 스크롤로 보이면 차례로 펼쳐지고, 카드·그림은 CSS 3D 로 떠다닌다(포인터 기울기는 PC 만)
     const stepsEl = h('section', { class: 'steps', 'aria-labelledby': 'stepsH' });
     const defsEl = h('span', { class: 'steps-defs', 'aria-hidden': 'true' }); defsEl.innerHTML = `<svg width="0" height="0" focusable="false">${STEPS_DEFS}</svg>`;
+    const STEP_VB = ['0 26 380 405', '0 62 380 395', '0 34 380 420', '0 24 380 450']; // 카드마다 여백을 잘라 세로를 줄임
     const stepCards = [1, 2, 3, 4].map((n) => {
-      const art = h('div', { class: 'step-art' }); art.innerHTML = `<svg viewBox="0 0 380 500" role="img" aria-label="${t('stp.a' + n)}" focusable="false">${STEPS_ART[n - 1]}</svg>`;
+      const art = h('div', { class: 'step-art' }); art.innerHTML = `<svg viewBox="${STEP_VB[n - 1]}" role="img" aria-label="${t('stp.a' + n)}" focusable="false">${STEPS_ART[n - 1]}</svg>`;
       return h('article', { class: 'step', dataset: { n: String(n) }, style: `--k:${n - 1}` },
         h('div', { class: 'step-in' }, art,
           h('div', { class: 'step-tx' }, h('span', { class: 'step-no', 'aria-hidden': 'true', text: String(n) }), h('h3', { text: t('stp.t' + n) }), h('p', { text: t('stp.d' + n) }))));
