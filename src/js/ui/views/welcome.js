@@ -5,8 +5,7 @@ import { actions } from '../../core/actions.js';
 import { createProfileForm } from '../components/profile-form.js';
 import { t, getLang } from '../../i18n/index.js';
 import { createGlobe } from '../components/globe.js';
-import { PROMO_ART } from '../promo-art.js';
-import { startOrbit } from '../components/promo-orbit.js';
+import { STEPS_DEFS, STEPS_ART } from '../steps-art.js';
 import { flagOf, detectCountry, detectCountryByTz } from '../../utils/country.js';
 import { countryName, fetchWeather } from '../../services/placeinfo.js';
 import { mountWeatherFx } from '../weather-fx.js';
@@ -30,7 +29,7 @@ export function mount(root) {
   let slowTimer = 0;
   let unPgAll = null;
   let unPgType = null;
-  let idleH = null; let unHome = null; let unMe = null; let unMq = null;
+  let idleH = null; let unHome = null; let unMe = null; let unMq = null; let unSteps = null;
   const wrap = h('section', { class: 'page welcome' });
   if (s.phase === 'ready') wrap.classList.add('has-nav'); // 로그인 상태에선 왼쪽 메뉴(232px)가 본문 폭을 줄이므로 3단은 더 넓은 화면부터
   // v5.2.2: 백엔드(Firebase)가 준비되기 전에도 체크·입력은 즉시 가능하고, 서버가 필요한 동작은 준비되는 순간 이어서 실행한다(예전엔 화면이 잠겨 탭이 무시됐다)
@@ -60,26 +59,6 @@ export function mount(root) {
       h('p', { class: 'lead', text: t('wel.lead') }),
       h('ul', { class: 'eras', 'aria-hidden': 'true' },
         h('li', { text: '📼 ' + t('wel.era1') }), h('li', { text: '📟 ' + t('wel.era2') }), h('li', { text: '🪩 ' + t('wel.era3') })));
-    const features = h('ul', { class: 'features' },
-      h('li', null, h('span', { 'aria-hidden': 'true', text: '🔒' }), h('div', null, h('strong', { text: t('wel.f1t') }), h('small', { text: t('wel.f1d') }))),
-      h('li', null, h('span', { 'aria-hidden': 'true', text: '👻' }), h('div', null, h('strong', { text: t('wel.f2t') }), h('small', { text: t('wel.f2d') }))),
-      h('li', null, h('span', { 'aria-hidden': 'true', text: '🤝' }), h('div', null, h('strong', { text: t('wel.f3t') }), h('small', { text: t('wel.f3d') }))));
-    // 홍보 카드 링: 지구본처럼 천천히 도는 3D 회전 갤러리(사진 2장 + 일러스트 6장). 마우스를 올리면 멈춘다
-    const photo = (src, w, hgt, alt) => h('img', { src, width: String(w), height: String(hgt), alt, loading: 'lazy', decoding: 'async', fetchpriority: 'low' });
-    const CARDS = [
-      { id: 'hero', media: photo('assets/img/ppippi-hero-720.webp', 720, 480, t('wel.imgAlt')) },
-      { id: 'grid', art: PROMO_ART.grid }, { id: 'chat', art: PROMO_ART.chat },
-      { id: 'street', media: photo('assets/img/ppippi-street.webp', 1200, 655, t('wel.streetAlt')) },
-      { id: 'events', art: PROMO_ART.events }, { id: 'safety', art: PROMO_ART.safety },
-      { id: 'voice', art: PROMO_ART.voice }, { id: 'daily', art: PROMO_ART.daily },
-    ];
-    const ringEl = h('div', { class: 'ring' }, CARDS.map((c, i) => {
-      const fig = h('figure', { class: 'pcard', style: `--i:${i}`, dataset: { id: c.id } });
-      if (c.art) { const a = h('span', { class: 'pcard-art', 'aria-hidden': 'true' }); a.innerHTML = c.art; fig.append(a); } else fig.append(c.media);
-      fig.append(h('figcaption', null, h('strong', { text: t(`promo.${c.id}.t`) }), h('small', { text: t(`promo.${c.id}.d`) })));
-      return fig;
-    }));
-    const promo = h('section', { class: 'promo', 'aria-label': t('promo.title') }, h('div', { class: 'ring-stage' }, ringEl));
     // 중앙: 회전하는 3D 지구본(나라마다 깜빡이는 핀) + 네온 간판 + 레트로 소품(LP 판, 카세트 — 직접 그린 SVG)
     const globeTitleEl = h('strong', { text: t('wel.globeTitle') });
     const globeFig = h('figure', { class: 'globe-fig', role: 'img', 'aria-label': t('wel.globeAlt') },
@@ -119,10 +98,28 @@ export function mount(root) {
     const pgCard = h('div', { class: 'pg-card' }, h('div', { class: 'pg-frame' }, pager, pgChip), pgStats);
     const paintPg = () => { const c = store.get(); const on = Boolean(c.me); pgSub.textContent = on ? t('wel.pgSubOn', { n: c.nearby.length }) : t('wel.pgSubOff'); stNear.textContent = on ? t('wel.stUnit', { n: c.nearby.length }) : '–'; };
     paintPg(); const unPg = store.subscribe(['nearby', 'me'], paintPg); unPgAll = unPg;
-    const BAR = [['📍', 'grid'], ['💬', 'chat'], ['🎤', 'voice'], ['🎉', 'events'], ['🔒', 'safety']];
-    const featBar = h('ul', { class: 'fbar' }, BAR.map(([ic, id]) => h('li', null, h('b', { 'aria-hidden': 'true', text: ic }), h('strong', { text: t(`promo.${id}.t`) }), h('small', { text: t(`promo.${id}.d`) }))));
-    const pstreet = h('figure', { class: 'pstreet', 'aria-hidden': 'true' }, photo('assets/img/ppippi-street.webp', 1200, 655, ''), h('figcaption', null, h('strong', { text: t('promo.street.t') }), h('small', { text: t('promo.street.d') })));
-    wrap.append(h('div', { class: 'wl wl-a' }, heroBlock, features, pgCard), panel, h('div', { class: 'wl wl-b' }, globeFig), promo, featBar, pstreet);
+    // v6.20.6: 메인 하단 '발견→연결→대화→만남' 4단계 3D 카드. 스크롤로 보이면 차례로 펼쳐지고, 카드·그림은 CSS 3D 로 떠다닌다(포인터 기울기는 PC 만)
+    const stepsEl = h('section', { class: 'steps', 'aria-labelledby': 'stepsH' });
+    const defsEl = h('span', { class: 'steps-defs', 'aria-hidden': 'true' }); defsEl.innerHTML = `<svg width="0" height="0" focusable="false">${STEPS_DEFS}</svg>`;
+    const stepCards = [1, 2, 3, 4].map((n) => {
+      const art = h('div', { class: 'step-art' }); art.innerHTML = `<svg viewBox="0 0 380 500" role="img" aria-label="${t('stp.a' + n)}" focusable="false">${STEPS_ART[n - 1]}</svg>`;
+      return h('article', { class: 'step', dataset: { n: String(n) }, style: `--k:${n - 1}` },
+        h('div', { class: 'step-in' }, art,
+          h('div', { class: 'step-tx' }, h('span', { class: 'step-no', 'aria-hidden': 'true', text: String(n) }), h('h3', { text: t('stp.t' + n) }), h('p', { text: t('stp.d' + n) }))));
+    });
+    const stepRow = h('div', { class: 'step-row' });
+    stepCards.forEach((c, i) => { stepRow.append(c); if (i < 3) stepRow.append(h('i', { class: 'step-arrow', 'aria-hidden': 'true', text: '➜' })); });
+    stepsEl.append(defsEl, h('h2', { id: 'stepsH', class: 'steps-h', text: t('stp.h') }), stepRow);
+    const stepsReduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (stepsReduce || typeof IntersectionObserver !== 'function') stepsEl.classList.add('is-in');
+    else { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { stepsEl.classList.add('is-in'); io.disconnect(); } }, { threshold: 0.12 }); io.observe(stepsEl); unSteps = () => io.disconnect(); }
+    if (!stepsReduce && typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      stepCards.forEach((c) => { // 마우스를 올리면 카드가 포인터 쪽으로 기운다
+        c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); c.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width) - 0.5) * 16}deg`); c.style.setProperty('--rx', `${(0.5 - ((e.clientY - r.top) / r.height)) * 12}deg`); c.classList.add('tilt'); });
+        c.addEventListener('pointerleave', () => { c.classList.remove('tilt'); c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); });
+      });
+    }
+    wrap.append(h('div', { class: 'wl wl-a' }, heroBlock, pgCard), panel, h('div', { class: 'wl wl-b' }, globeFig), stepsEl);
     // v5.2.2: 무거운 3D(지구본 캔버스·카드 궤도)는 첫 화면이 그려지고 입력이 가능해진 뒤로 미룬다(저사양 폰에서 탭 반응 지연 방지)
     // v6.4.0: 방문자 위치/국가에 맞춰 지구본 시작 지점을 정한다 — 한국이면 기존 한반도 확대 연출, 그 밖의 나라는 그 나라 도시에서 시작해 세계 도시를 순회한다.
     // 위치는 홈이 그려진 뒤 늦게 잡힐 수 있어서, 처음에 위치 없이 시작했다면 위치가 감지되는 순간 한 번만 다시 맞춘다
@@ -149,9 +146,6 @@ export function mount(root) {
     };
     const startFx = () => {
       idleH = null; if (!wrap.isConnected) return;
-      const pcMq = window.matchMedia?.(wrap.classList.contains('has-nav') ? '(min-width: 1400px)' : '(min-width: 1180px)');
-      const orbitOn = () => { if (pcMq?.matches) { stopOrbit?.(); stopOrbit = null; } else if (!stopOrbit && wrap.isConnected) stopOrbit = startOrbit(promo.firstChild, [...ringEl.children]); };
-      orbitOn(); pcMq?.addEventListener?.('change', orbitOn); unMq = () => pcMq?.removeEventListener?.('change', orbitOn);
       buildGlobe();
       if (gSrc !== 'gps') unMe = store.subscribe(['me'], () => { if (store.get().me && gSrc !== 'gps') { unMe?.(); unMe = null; buildGlobe(); } });
     };
@@ -389,5 +383,5 @@ export function mount(root) {
   root.append(wrap);
   if (isInviteVisit() && s.phase !== 'ready') { try { if (!sessionStorage.getItem('ppippi.invSeen')) { sessionStorage.setItem('ppippi.invSeen', '1'); setTimeout(() => toast(t('inv.welcome'), 'ok', 6000), 800); } } catch { /* 무시 */ } } // v6.1.0: 초대 링크로 온 사람에게 환영 안내
   const bgm = createBgm({ loggedIn: s.phase === 'ready' }); root.append(bgm.el); // v6.0.11: 배경음악(음원이 있을 때만 버튼 표시)
-  return { unmount() { unWx(); bgm.destroy(); try { unPgAll?.(); unPgType?.(); } catch { /* 무시 */ } clearTimeout(slowTimer); unHome?.(); unMe?.(); unMe = null; unMq?.(); unMq = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
+  return { unmount() { unWx(); bgm.destroy(); try { unPgAll?.(); unPgType?.(); } catch { /* 무시 */ } clearTimeout(slowTimer); unHome?.(); unSteps?.(); unMe?.(); unMe = null; unMq?.(); unMq = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
 }

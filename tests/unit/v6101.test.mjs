@@ -6,7 +6,7 @@ const rd = (f) => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'
 test('메인 화면 격자: 쓰는 영역 이름이 모두 정의돼 있고 옛 이름(pager)을 쓰지 않는다', () => {
   const css = rd('src/css/landing.css');
   const areas = new Set(); for (const m of css.matchAll(/grid-template-areas:\s*([^;}]+)[;}]/g)) for (const n of m[1].matchAll(/[a-z0-9]+(?=['\s])/g)) if (n[0] !== 'a') areas.add(n[0]);
-  for (const need of ['hero', 'globe', 'pgcard', 'panel', 'fbar']) assert.ok(areas.has(need), `grid area ${need}`);
+  for (const need of ['hero', 'globe', 'pgcard', 'panel', 'steps']) assert.ok(areas.has(need), `grid area ${need}`);
   assert.ok(!/'pager'/.test(css), "'pager' 영역 이름은 pgcard 로 바뀜");
   for (const m of css.matchAll(/\.welcome \.(?:pg-card|hero|panel|globe-fig|promo|features|fbar|pstreet) ?\{[^}]*grid-area:\s*([a-z0-9]+)/g)) assert.ok(areas.has(m[1]), `grid-area ${m[1]} 가 어떤 template 에도 없음`);
 });

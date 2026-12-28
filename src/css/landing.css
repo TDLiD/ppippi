@@ -32,22 +32,20 @@ body:has(.page.welcome)::before {
 /* ───────── v6.10.1 레이아웃: 모바일 1열 → 태블릿 2열 → PC 3단(삐삐 카드 | 지구본 | 로그인·접속 카드) + 아래 기능 카드 5장 ─────────
    PC(≥1180px)는 제목을 가운데 위에 두고 세 열을 한 줄로 놓는다. 본문 폭 기준으로 좌측 사이드바(232px)를 빼도 세 열이 눌리지 않는 최소폭이다. */
 .welcome .wl { display: contents; }
-.page.welcome { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'globe' 'pgcard' 'panel' 'feat' 'fbar' 'street' 'promo'; gap: 18px; align-content: start; }
+.page.welcome { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'globe' 'pgcard' 'panel' 'steps'; gap: 18px; align-content: start; }
 .page.welcome .hero { grid-area: hero; padding: 6px 2px 0; }
 .page.welcome .globe-fig { grid-area: globe; justify-self: center; width: min(100%, 440px); margin-inline: auto; } /* 비율(aspect-ratio)이 있는 그리드 항목은 가로로 늘어나지 않고 왼쪽에 붙으므로, 폭과 정렬을 직접 지정 */
 .page.welcome .panel { grid-area: panel; }
-.page.welcome .features { grid-area: feat; }
-.page.welcome .promo { grid-area: promo; }
 .page.welcome .pg-card { grid-area: pgcard; }
 @media (min-width: 640px) {
-  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(300px, 0.9fr); grid-template-areas: 'hero hero' 'globe globe' 'pgcard panel' 'feat feat' 'fbar fbar' 'street street' 'promo promo'; column-gap: 24px; row-gap: 18px; align-items: start; }
+  .page.welcome { grid-template-columns: minmax(0, 1fr) minmax(300px, 0.9fr); grid-template-areas: 'hero hero' 'globe globe' 'pgcard panel' 'steps steps'; column-gap: 24px; row-gap: 18px; align-items: start; }
   .page.welcome .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .page.welcome .hero { align-items: center; text-align: center; }
   .page.welcome .hero .lead { max-width: 60ch; }
   .welcome .hero .eyebrow, .welcome .hero .eras { align-self: center; justify-content: center; }
 }
 @media (min-width: 1180px) {
-  .page.welcome:not(.has-nav) { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) minmax(300px, 370px); grid-template-areas: 'hero hero hero' 'pgcard globe panel' 'fbar fbar fbar'; column-gap: 28px; row-gap: 18px; align-items: center; align-content: start;
+  .page.welcome:not(.has-nav) { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) minmax(300px, 370px); grid-template-areas: 'hero hero hero' 'pgcard globe panel' 'steps steps steps'; column-gap: 28px; row-gap: 18px; align-items: center; align-content: start;
     max-width: 1560px; margin-inline: auto; padding: 14px 24px 28px; box-sizing: border-box; }
   .page.welcome:not(.has-nav) .features, .page.welcome:not(.has-nav) .promo, .page.welcome:not(.has-nav) .pstreet, .page.welcome:not(.has-nav) .hero .eyebrow, .page.welcome:not(.has-nav) .hero .eras { display: none; }
   .page.welcome:not(.has-nav) .hero h1 { font-size: clamp(34px, 3.3vw, 58px); }
@@ -58,7 +56,7 @@ body:has(.page.welcome)::before {
   .page.welcome:not(.has-nav) .panel { align-self: center; position: static; }
 }
 @media (min-width: 1400px) {
-  .page.welcome.has-nav { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) minmax(300px, 370px); grid-template-areas: 'hero hero hero' 'pgcard globe panel' 'fbar fbar fbar'; column-gap: 28px; row-gap: 18px; align-items: center; align-content: start;
+  .page.welcome.has-nav { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) minmax(300px, 370px); grid-template-areas: 'hero hero hero' 'pgcard globe panel' 'steps steps steps'; column-gap: 28px; row-gap: 18px; align-items: center; align-content: start;
     max-width: 1560px; margin-inline: auto; padding: 14px 24px 28px; box-sizing: border-box; }
   .page.welcome.has-nav .features, .page.welcome.has-nav .promo, .page.welcome.has-nav .pstreet, .page.welcome.has-nav .hero .eyebrow, .page.welcome.has-nav .hero .eras { display: none; }
   .page.welcome.has-nav .hero h1 { font-size: clamp(34px, 3.3vw, 58px); }
@@ -186,7 +184,7 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
 .welcome .hub-tx { display: grid; gap: 1px; min-width: 0; }
 .welcome .hub-tx strong { font-size: 16px; }
 .welcome .hub-tx small { font-size: 12.5px; opacity: .75; }
-@media (max-width: 639.98px) { .page.welcome.is-member { grid-template-areas: 'panel' 'hero' 'globe' 'pgcard' 'feat' 'fbar' 'street' 'promo'; } } /* v5.9.3: 회원이면 바로가기를 맨 위에 */
+@media (max-width: 639.98px) { .page.welcome.is-member { grid-template-areas: 'panel' 'hero' 'globe' 'pgcard' 'steps'; } } /* v5.9.3: 회원이면 바로가기를 맨 위에 */
 
 /* v5.9.4: 메인 화면(회원) — 접속자 요약 + 작은 바로가기 */
 .welcome .live-box { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: rgb(255 255 255 / 7%); border: 1px solid rgb(255 255 255 / 12%); }
@@ -233,19 +231,6 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
 @media (max-width: 699px) { .app:has(> .tabbar:not([hidden])) .bgm-wrap { bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 10px); } } /* 하단 탭바(휴대폰) 위로 */
 @media (max-width: 639px) { .bgm-wrap { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); width: min(300px, calc(100vw - 20px)); } }
 
-/* v6.14.9: 소개 화면의 '기능 5칸 바'(.fbar)와 '그 거리, 내 근처에서'(.pstreet) 기본 스타일 — 없어서 목록 점·그림 원본 높이(655px)로 나왔다 */
-.page.welcome .fbar { grid-area: fbar; list-style: none; margin: 0; padding: 2px; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
-.page.welcome .fbar::-webkit-scrollbar { display: none; }
-.page.welcome .fbar li { flex: 1 0 150px; scroll-snap-align: start; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 9px 11px; border-radius: 14px; border: 1px solid rgb(255 255 255 / 12%); background: rgb(255 255 255 / 5%); }
-.page.welcome .fbar li b { grid-row: 1 / span 2; font-size: 20px; line-height: 1; }
-.page.welcome .fbar li strong { font-size: 13px; font-weight: 800; line-height: 1.25; }
-.page.welcome .fbar li small { font-size: 11.5px; line-height: 1.3; color: rgb(255 255 255 / 68%); }
-.page.welcome .pstreet { grid-area: street; position: relative; margin: 0 auto; width: min(100%, 720px); aspect-ratio: 21 / 8; max-height: clamp(150px, 26vh, 260px); border-radius: 18px; overflow: hidden; border: 1px solid rgb(255 255 255 / 14%); box-shadow: 0 8px 26px rgb(0 0 0 / 35%); background: #0c0a20; }
-.page.welcome .pstreet img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
-.page.welcome .pstreet figcaption { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 1px; padding: 26px 14px 10px; color: #fff; line-height: 1.25; background: linear-gradient(180deg, transparent, rgb(8 6 20 / 82%)); }
-.page.welcome .pstreet figcaption strong { font-size: clamp(14px, 1.2vw + 8px, 18px); font-weight: 900; color: #fff3cf; }
-.page.welcome .pstreet figcaption small { font-size: clamp(11px, .6vw + 8px, 13px); color: rgb(255 255 255 / 82%); }
-@media (max-width: 639.98px) { .page.welcome .pstreet { aspect-ratio: 16 / 8; max-height: 190px; } }
 
 /* v6.15.0 휴대폰(<640px): 로그인 전 홈 화면을 짧게 — 요소 순서는 그대로 두고 크기만 줄인다 */
 @media (max-width: 639.98px) {
@@ -270,3 +255,73 @@ html.lite .pcard { position: relative; left: 0; top: 0; margin: 0; flex: none; s
 .page.welcome .pg-type { text-shadow: 0 0 6px rgb(120 255 190 / 35%); }
 @keyframes pagerSway { 0%, 100% { transform: translateX(-9px) rotate(-1.6deg); } 50% { transform: translateX(9px) rotate(1.6deg); } }
 @media (prefers-reduced-motion: reduce) { .page.welcome .pager { animation: none; } }
+
+/* v6.20.6 메인 하단 '발견→연결→대화→만남' 4단계 3D 카드 — 모바일(세로 1열) · 태블릿(2×2) · PC(가로 4열 + 화살표) */
+.page.welcome .steps { grid-area: steps; min-width: 0; padding: 6px 0 10px; }
+.steps-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.steps-h { margin: 0 0 14px; text-align: center; font-size: clamp(18px, 2.2vw + 10px, 30px); font-weight: 900; letter-spacing: -0.02em; text-wrap: balance; background: linear-gradient(90deg, #fff, #ffc2e6 55%, #a8dcff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.step-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-width: min(100%, 340px); margin-inline: auto; align-items: stretch; }
+.step-arrow { justify-self: center; font-style: normal; font-size: 22px; line-height: 1; color: #ff7ac0; text-shadow: 0 0 12px rgb(255 79 163 / 90%); transform: rotate(90deg); margin: -2px 0; }
+.step { perspective: 1100px; min-width: 0; }
+.step-in { position: relative; display: flex; flex-direction: column; height: 100%; transform-style: preserve-3d; border-radius: 28px; border: 1.5px solid rgb(255 255 255 / 30%); background: linear-gradient(160deg, rgb(255 255 255 / 18%), rgb(255 255 255 / 5%)); box-shadow: 0 24px 48px -14px rgb(5 5 30 / 70%), inset 0 1px 0 rgb(255 255 255 / 45%); opacity: 0; transform: rotateY(-70deg) translateY(28px); will-change: transform; }
+.step-art { transform: translateZ(34px); border-radius: 26px 26px 0 0; overflow: hidden; }
+.step-art svg { display: block; width: 100%; height: auto; overflow: hidden; }
+.step-tx { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 4px; align-items: center; padding: 6px 18px 18px; transform: translateZ(20px); }
+.step-no { grid-row: 1; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-weight: 800; font-size: 20px; color: #fff; background: linear-gradient(135deg, #ff4fa3, #c2177c); box-shadow: 0 0 20px rgb(255 79 163 / 75%), inset 0 2px 0 rgb(255 255 255 / 50%); }
+.step-tx h3 { grid-row: 1; margin: 0; font-size: clamp(26px, 2vw + 14px, 38px); font-weight: 900; letter-spacing: 1px; line-height: 1.1; color: #fff; }
+.step-tx p { grid-column: 1 / -1; margin: 2px 0 0; font-size: clamp(14px, .5vw + 11px, 17px); line-height: 1.5; color: rgb(255 255 255 / 90%); word-break: keep-all; text-wrap: balance; }
+.steps.is-in .step-in { animation: stepIn .95s cubic-bezier(.2, .8, .2, 1) calc(var(--k) * .2s) both, stepFloat 7s ease-in-out calc(var(--k) * .2s + .95s) infinite; }
+.steps.is-in .step-arrow { animation: stepArrow 1.6s ease-in-out infinite; }
+.step.tilt .step-in { animation: none; opacity: 1; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(18px); transition: transform .12s ease-out; box-shadow: 0 34px 60px -14px rgb(5 5 30 / 80%), 0 0 30px rgb(255 79 163 / 25%), inset 0 1px 0 rgb(255 255 255 / 55%); }
+@keyframes stepIn { from { opacity: 0; transform: rotateY(-70deg) translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes stepFloat { 0%, 100% { opacity: 1; transform: translateY(0) rotateX(0) rotateY(0); } 25% { opacity: 1; transform: translateY(-7px) rotateX(2deg) rotateY(-4deg); } 75% { opacity: 1; transform: translateY(-3px) rotateX(-2deg) rotateY(4deg); } }
+@keyframes stepArrow { 0%, 100% { opacity: .55; translate: 0 -2px; } 50% { opacity: 1; translate: 0 3px; } }
+/* 그림 안쪽 요소의 3D 움직임 (카드가 펼쳐진 뒤부터) */
+.steps svg g[class*='s-'], .steps svg use[class*='s-'] { transform-box: fill-box; transform-origin: center; }
+.steps.is-in .s-fl { animation: sFl 4.6s ease-in-out infinite; }
+.steps.is-in .s-pin { animation: sPin 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.steps.is-in .s-ring { animation: sRing 2.8s ease-out infinite; }
+.steps.is-in .s-tw { animation: sTw 2.6s ease-in-out infinite; }
+.steps.is-in .s-pulse { animation: sPulse 1.9s ease-in-out infinite; }
+.steps.is-in .s-hugL { animation: sHugL 3.4s ease-in-out infinite; transform-origin: 50% 100%; }
+.steps.is-in .s-hugR { animation: sHugR 3.4s ease-in-out infinite; transform-origin: 50% 100%; }
+.steps.is-in .s-pop { animation: sPop 6s ease-out infinite; }
+.steps.is-in .s-wig { animation: sWig 3.2s ease-in-out infinite; }
+.steps.is-in .s-bob { animation: sBob 2.8s ease-in-out infinite; }
+.steps.is-in .s-cup { animation: sCup 3.6s ease-in-out infinite; }
+.steps .s-d1 { animation-delay: -.4s !important; } .steps .s-d2 { animation-delay: -1.2s !important; } .steps .s-d3 { animation-delay: -2s !important; } .steps .s-d4 { animation-delay: -2.8s !important; }
+.steps .s-p1 { animation-delay: 0s !important; } .steps .s-p2 { animation-delay: .5s !important; } .steps .s-p3 { animation-delay: 1s !important; } .steps .s-p4 { animation-delay: 1.5s !important; } .steps .s-p5 { animation-delay: 2s !important; }
+@keyframes sFl { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-9px) scale(1.06); } }
+@keyframes sPin { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-12px) scale(1.05, .97); } }
+@keyframes sRing { 0% { transform: scale(.8); opacity: 1; } 100% { transform: scale(1.25); opacity: .15; } }
+@keyframes sTw { 0%, 100% { transform: scale(.5) rotate(0); opacity: .35; } 50% { transform: scale(1.15) rotate(45deg); opacity: 1; } }
+@keyframes sPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+@keyframes sHugL { 0%, 100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(12px) rotate(3deg); } }
+@keyframes sHugR { 0%, 100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(-12px) rotate(-3deg); } }
+@keyframes sPop { 0%, 6% { transform: scale(.4); opacity: 0; } 14%, 88% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes sWig { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg) translateY(-4px); } }
+@keyframes sBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes sCup { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+/* 태블릿: 2×2 (화살표 숨김) */
+@media (min-width: 640px) {
+  .step-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; max-width: 760px; }
+  .step-arrow { display: none; }
+  .step-tx { padding: 8px 22px 22px; }
+}
+/* PC: 가로 4열 + 단계 사이 화살표 */
+@media (min-width: 1100px) {
+  .step-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; max-width: 1480px; align-items: center; }
+  .step-arrow { display: block; transform: none; font-size: 28px; padding: 0 4px; }
+  .steps.is-in .step-arrow { animation-name: stepArrowX; }
+  .step-in { height: auto; }
+}
+@keyframes stepArrowX { 0%, 100% { opacity: .55; translate: -3px 0; } 50% { opacity: 1; translate: 4px 0; } }
+@media (hover: hover) { .step-in { transition: box-shadow .25s ease; } }
+@media (prefers-reduced-motion: reduce) {
+  .step-in { opacity: 1 !important; transform: none !important; animation: none !important; }
+  .steps *, .steps .step-arrow { animation: none !important; }
+}
+html.lite .step-in { opacity: 1 !important; transform: none !important; animation: none !important; }
+html.lite .steps *, html.lite .steps .step-arrow { animation: none !important; }
+.page.welcome .steps .steps-h { text-align: center; padding: 0; border: 0; }
+.page.welcome .steps .steps-h::before, .page.welcome .steps .steps-h::after { display: none; }
