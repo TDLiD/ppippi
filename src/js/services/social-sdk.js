@@ -14,6 +14,18 @@ const loadFb = () => (fbP ||= loadScript('https://connect.facebook.net/en_US/sdk
   window.FB.init({ appId: SOCIAL.facebookAppId, cookie: false, xfbml: false, version: SOCIAL.facebookApiVersion });
 }).catch((e) => { fbP = null; throw e; }));
 
+/** v6.20.5: 팝업이 바로 닫히거나(3초 미만 = 사용자가 취소한 게 아니라 실패) 응답이 없는 경우를 '조용히 끝나지' 않게 오류 코드로 바꾼다 */
+const guard = (start, label) => new Promise((res, rej) => {
+  const t0 = Date.now(); let done = false;
+  const timer = setTimeout(() => { if (!done) { done = true; console.warn(`[social] ${label} 응답 없음`); rej(err('auth/popup-timeout')); } }, 180000);
+  start().then((v) => { if (!done) { done = true; clearTimeout(timer); res(v); } }, (e) => {
+    if (done) return; done = true; clearTimeout(timer);
+    const early = String(e?.code) === 'auth/popup-closed-by-user' && Date.now() - t0 < 3000;
+    console.warn(`[social] ${label} 실패`, e?.code || e, `${Date.now() - t0}ms`);
+    rej(early ? err('auth/popup-closed-early') : e);
+  });
+});
+
 /** 로그인 화면이 뜨는 즉시 SDK 를 미리 받아 둔다(버튼을 누른 '그 순간'에 팝업을 열어야 iOS 가 막지 않는다) */
 export function preloadSocial() {
   try { if (SOCIAL.googleClientId) loadGis().catch(() => {}); if (SOCIAL.facebookAppId) loadFb().catch(() => {}); } catch { /* 무시 */ }
@@ -22,18 +34,18 @@ export function preloadSocial() {
 export function googleAccessToken() {
   const g = SOCIAL.googleClientId && window.google?.accounts?.oauth2;
   if (!g) return null;
-  return new Promise((res, rej) => {
+  return guard(() => new Promise((res, rej) => {
     const tc = g.initTokenClient({
       client_id: SOCIAL.googleClientId, scope: 'openid email profile', prompt: 'select_account',
       callback: (r) => (r?.access_token ? res(r.access_token) : rej(err(r?.error === 'access_denied' ? 'auth/popup-closed-by-user' : `auth/google-${String(r?.error || 'failed').replace(/[^a-z]+/g, '-')}`))),
       error_callback: (e) => rej(err(e?.type === 'popup_failed_to_open' ? 'auth/popup-blocked' : e?.type === 'popup_closed' ? 'auth/popup-closed-by-user' : 'auth/google-failed')),
     });
     tc.requestAccessToken();
-  });
+  }), 'google');
 }
 export function facebookAccessToken() {
   if (!SOCIAL.facebookAppId || !window.FB) return null;
-  return new Promise((res, rej) => {
+  return guard(() => new Promise((res, rej) => {
     window.FB.login((r) => (r?.authResponse?.accessToken ? res(r.authResponse.accessToken) : rej(err('auth/popup-closed-by-user'))), { scope: 'email' });
-  });
+  }), 'facebook');
 }

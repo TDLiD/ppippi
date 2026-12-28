@@ -666,3 +666,8 @@
 - 원인: v6.20.1 에서 Safari 에 한해 initializeAuth 에 팝업 리졸버를 넘겨, 인증 상태 확인이 firebaseapp.com 의 gapi·iframe 로딩이 끝나야 완료됨 → 'early' 상태가 길어짐.
 - 변경: Google·Facebook 토큰 방식이 모두 설정(social.js)된 경우에는 리졸버를 시작 때 넘기지 않는다. 하나라도 비어 있으면 기존대로(팝업 대체 경로 유지).
 - 미검증: 실제 iPhone 속도.
+
+## 0-100. v6.20.5 — 소셜 로그인 '조용한 실패' 제거(iPad)
+- 증상: iPad 에서 Google/Facebook 버튼을 눌러도 아무 반응이 없음. iPad 화면(세로·가로)에서 버튼이 가려지지 않고 눌리는 것은 확인.
+- 변경: 팝업이 3초 안에 닫히면 취소가 아니라 실패(auth/popup-closed-early)로 표시, 180초 무응답이면 auth/popup-timeout 으로 풀어 줌(socialBusy 고착 방지). 콘솔에 [social] 로그.
+- 미검증: 실제 iPad 동작(원인 미확정 — 이번 변경은 원인 확인용 + 고착 방지).
