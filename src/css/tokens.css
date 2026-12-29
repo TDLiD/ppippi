@@ -1,12 +1,13 @@
 /* 디자인 토큰 + 리셋. 색/간격/반경은 여기서만 정의한다. */
 :root {
-  --brand: #ff5a4f;
-  --brand-strong: #e8433a;
+  --brand: #d93a30; /* v6.21.0: 글자·테두리용 — 흰 바탕 대비 4.5:1 이상 */
+  --brand-strong: #b92a22;
+  --brand-fill: #d4342c; /* 흰 글자를 얹는 단추·말풍선 */
   --brand-2: #ff3d7f;
   --brand-soft: #ffeae6;
   --accent: #0fb5a3;
   --violet: #7c5cff;
-  --grad: linear-gradient(135deg, #ff6b5a 0%, #ff3d7f 100%);
+  --grad: linear-gradient(135deg, #d93a30 0%, #d61f69 100%);
   --grad-cool: linear-gradient(135deg, #7c5cff 0%, #2bb5ff 100%);
   --bg: #f8f4f1;
   --surface: #ffffff;
@@ -34,6 +35,8 @@
 /* 화면 모드: 기본은 시스템 설정, 내 정보에서 라이트/다크 강제 가능 (html[data-theme]) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --brand: #ff7a70;
+    --brand-strong: #ffa39b;
     --brand-soft: #3a1e2a;
     --bg: #0b0c15;
     --surface: #141626;
@@ -48,6 +51,8 @@
   }
 }
 :root[data-theme="dark"] {
+    --brand: #ff7a70;
+    --brand-strong: #ffa39b;
     --brand-soft: #3a1e2a;
     --bg: #0b0c15;
     --surface: #141626;

@@ -10,8 +10,8 @@ test('plan: 새 안 읽은 메시지·인사만 사용자별 1건', () => {
   }, waves: { a: { x: { t: 2500 } }, d: { y: { t: 100 } } } });
   const m = Object.fromEntries(items.map((i) => [i.uid, i]));
   assert.deepEqual(Object.keys(m).sort(), ['a', 'c']);
-  assert.match(m.a.body, /메시지와 인사/); assert.equal(m.a.url, '#/chats');
-  assert.equal(m.c.url, '#/chats');
+  assert.match(m.a.body, /메시지와 인사/); assert.equal(m.a.url, '#/inbox');
+  assert.equal(m.c.url, '#/inbox');
 });
 test('plan: 한 채팅만이면 그 채팅으로 이동, 본문 내용은 포함하지 않는다', () => {
   const [it] = plan({ since: S, userChats: { a: { cx: { t: 2000, lu: 'b', u: 1, l: '비밀 내용' } } } });

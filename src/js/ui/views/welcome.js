@@ -21,6 +21,22 @@ import { validId, validEmail, passwordChecks, idHint, suggestEmail, normalizeId 
 import { load, save, remove } from '../../utils/storage.js';
 import { openSignupDone } from '../signup-done.js';
 
+/** v6.21.0: 그림 속 움직임은 한 번에 카드 1장만(1→2→3→4 차례로) — 4장이 동시에 움직이면 SVG 를 계속 다시 그려 휴대폰 CPU 를 크게 쓴다. 화면 밖·숨은 탭에서는 멈춘다 */
+const STEP_MS = 4600;
+function activateStep(cards, card) { cards.forEach((c) => c.classList.toggle('act', c === card)); }
+function runSteps(el, cards) {
+  let i = -1; let timer = 0; let seen = false;
+  const next = () => { if (document.hidden || cards.some((c) => c.classList.contains('tilt'))) return; i = (i + 1) % cards.length; activateStep(cards, cards[i]); };
+  const stop = () => { clearInterval(timer); timer = 0; activateStep(cards, null); };
+  const io = new IntersectionObserver((es) => {
+    if (!es[es.length - 1].isIntersecting) { stop(); return; }
+    if (!seen) { seen = true; el.classList.add('is-in'); }
+    if (!timer) { timer = setInterval(next, STEP_MS); setTimeout(() => { if (timer && i < 0) next(); }, 1700); }
+  }, { threshold: 0.12 });
+  io.observe(el);
+  return () => { io.disconnect(); stop(); };
+}
+
 export function mount(root) {
   const unWx = mountWeatherFx(root, { getMe: () => store.get().me, fetchW: fetchWeather, fixed: true }); // v6.12.9: 위치 날씨 배경
   const s = store.get();
@@ -113,10 +129,11 @@ export function mount(root) {
     stepsEl.append(defsEl, h('h2', { id: 'stepsH', class: 'steps-h', text: t('stp.h') }), stepRow);
     const stepsReduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (stepsReduce || typeof IntersectionObserver !== 'function') stepsEl.classList.add('is-in');
-    else { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { stepsEl.classList.add('is-in'); io.disconnect(); } }, { threshold: 0.12 }); io.observe(stepsEl); unSteps = () => io.disconnect(); }
+    else unSteps = runSteps(stepsEl, stepCards);
     if (!stepsReduce && typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches) {
       stepCards.forEach((c) => { // 마우스를 올리면 카드가 포인터 쪽으로 기운다
         c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); c.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width) - 0.5) * 16}deg`); c.style.setProperty('--rx', `${(0.5 - ((e.clientY - r.top) / r.height)) * 12}deg`); c.classList.add('tilt'); });
+        c.addEventListener('pointerenter', () => activateStep(stepCards, c));
         c.addEventListener('pointerleave', () => { c.classList.remove('tilt'); c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); });
       });
     }
@@ -382,6 +399,8 @@ export function mount(root) {
     } else go('home');
   }
   root.append(wrap);
+  // v6.21.0: 프로필 만들기 칸이 화면 아래에 있으면(태블릿 세로 등) 그 자리로 옮겨 준다
+  if (s.phase === 'needProfile') requestAnimationFrame(() => { const p = wrap.querySelector('.panel[data-mode="profile"]'); if (p && p.getBoundingClientRect().top > innerHeight * 0.45) p.scrollIntoView({ block: 'start' }); });
   if (isInviteVisit() && s.phase !== 'ready') { try { if (!sessionStorage.getItem('ppippi.invSeen')) { sessionStorage.setItem('ppippi.invSeen', '1'); setTimeout(() => toast(t('inv.welcome'), 'ok', 6000), 800); } } catch { /* 무시 */ } } // v6.1.0: 초대 링크로 온 사람에게 환영 안내
   const bgm = createBgm({ loggedIn: s.phase === 'ready' }); root.append(bgm.el); // v6.0.11: 배경음악(음원이 있을 때만 버튼 표시)
   return { unmount() { unWx(); bgm.destroy(); try { unPgAll?.(); unPgType?.(); } catch { /* 무시 */ } clearTimeout(slowTimer); unHome?.(); unSteps?.(); unMe?.(); unMe = null; unMq?.(); unMq = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };

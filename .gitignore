@@ -22,3 +22,6 @@ backup-*/
 
 # v6.14.0: 빌드 산출물(npm run build)
 dist/
+
+# v6.21.0: 게스트 정리 내역(회원 식별자 포함)
+purge-guests-*.json

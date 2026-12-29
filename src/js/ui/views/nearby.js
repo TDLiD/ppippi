@@ -70,6 +70,10 @@ export function mount(root) {
   for (const el of [fresh, purposeSel, langSel, intSel, fltCountry]) el.addEventListener('change', () => actions.setFilter({ [el.dataset.flt]: el.value }));
   activeChk.addEventListener('change', () => actions.setFilter({ active: activeChk.checked }));
   verChk.addEventListener('change', () => actions.setFilter({ verified: verChk.checked }));
+  // v6.21.0: 휴대폰·태블릿에서는 필터를 접어 두고 사람 목록이 먼저 보이게 한다(PC 는 왼쪽 열에 항상 펼침)
+  let fltOpen = false;
+  const fltBtn = h('button', { class: 'btn btn-soft btn-sm flt-toggle', type: 'button', id: 'flt-toggle', 'aria-expanded': 'false', onclick: () => { fltOpen = !fltOpen; filterBar.classList.toggle('open', fltOpen); fltBtn.setAttribute('aria-expanded', String(fltOpen)); } });
+  const countFilters = (f) => [f.fresh && f.fresh !== 'any', f.purpose, f.lang, f.interest, f.country, f.active, f.verified].filter(Boolean).length;
   const refreshBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('nb.refresh'), dataset: { act: 'refresh' }, text: '↻' });
   const statusText = h('span', { class: 'status-text' });
   const ghost = h('span', { class: 'pill pill-ghost', text: t('nb.hidden'), hidden: true });
@@ -85,6 +89,10 @@ export function mount(root) {
     onChat: (p) => { location.hash = `#/chat/${actions.chatIdWith(p.uid)}`; },
     onMore: (p) => onMore(p),
   });
+  // v6.21.0: 카드는 PAGE 장씩만 그린다. 끝에 가까워지면 자동으로, 또는 단추로 더 본다
+  const PAGE = 20; let shown = PAGE; let shownKey = '';
+  const moreBtn = h('button', { class: 'btn btn-soft btn-block nb-more', type: 'button', id: 'nb-more', hidden: true, onclick: () => { shown += PAGE; render(); } });
+  const moreIo = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && !moreBtn.hidden) { shown += PAGE; render(); } }, { rootMargin: '500px' }) : null;
   const empty = h('div', { class: 'empty', hidden: true });
   // v6.0.2: 같은 나라에서 접속 중이지만 위치를 올리지 않은 사람 + 내 위치 게시 상태 안내
   const onlineHead = h('h2', { class: 'nb-online-title', hidden: true });
@@ -112,10 +120,11 @@ export function mount(root) {
         h('div', { class: 'toolbar scopebar' }, scopeBar),
         radioBar,
         countryBar,
+        fltBtn,
         filterBar),
       h('div', { class: 'nb-main' },
         h('div', { class: 'statusline' }, statusText, ghost, modeBar, sortSel, refreshBtn),
-        errBox, pubBox, autoBox, nudge, gate, skeleton, deck.el, list, empty, onlineHead, onlineList),
+        errBox, pubBox, autoBox, nudge, gate, skeleton, deck.el, list, moreBtn, empty, onlineHead, onlineList),
     ),
   );
 
@@ -174,6 +183,7 @@ export function mount(root) {
     ghost.hidden = s.visible;
     fresh.value = s.filters.fresh; langSel.value = s.filters.lang; purposeSel.value = s.filters.purpose || ''; intSel.value = s.filters.interest; activeChk.checked = s.filters.active; verChk.checked = Boolean(s.filters.verified);
     resetBtn.hidden = isDefaultFilters(s.filters);
+    const nf = countFilters(s.filters); setText(fltBtn, `⚙️ ${t('flt.title')}${nf ? ` · ${nf}` : ''}`);
 
     const loading = locOk && status === 'loading' && items.length === 0;
     skeleton.hidden = !loading;
@@ -184,8 +194,12 @@ export function mount(root) {
     errBox.hidden = !(locOk && status === 'error');
     if (!errBox.hidden) setText(errBox, t('nb.error', { e: errMsg }));
 
+    const sk = `${s.scope}|${s.country}|${s.radius}|${s.sort}|${JSON.stringify(s.filters)}`; if (sk !== shownKey) { shownKey = sk; shown = PAGE; }
+    const left = items.length - shown;
+    moreBtn.hidden = !locOk || cardsOn || left <= 0;
+    if (!moreBtn.hidden) { setText(moreBtn, t('nb.more', { n: left })); moreIo?.unobserve(moreBtn); moreIo?.observe(moreBtn); }
     if (locOk && !cardsOn) {
-      reconcile(list, items, {
+      reconcile(list, items.slice(0, shown), {
         key: (p) => p.uid,
         create: (p) => { const el = createPersonCard(); updatePersonCard(el, p, ctxOf(s, p)); return el; },
         update: (el, p) => updatePersonCard(el, p, ctxOf(s, p)),
@@ -193,7 +207,7 @@ export function mount(root) {
     }
 
     // 위치 없이 접속 중인 사람(내 주변 범위에서만) — 목록 아래에 함께
-    const extras = !inCty && locOk ? s.nearOnline.filter((p) => passesFilters(p, s.filters)).slice(0, Math.max(0, LIMITS.MAX_RESULTS - s.nearby.length)) : []; // 화면 카드 수 상한(성능) 안에서만
+    const extras = !inCty && locOk && left <= 0 ? s.nearOnline.filter((p) => passesFilters(p, s.filters)).slice(0, Math.max(0, LIMITS.MAX_RESULTS - s.nearby.length)) : []; // 화면 카드 수 상한(성능) 안에서만
     onlineHead.hidden = !extras.length; onlineList.hidden = !extras.length;
     if (extras.length) {
       setText(onlineHead, t('nb.onlineT', { n: extras.length }));
@@ -308,7 +322,7 @@ export function mount(root) {
 
   return {
     unmount() {
-      daily.destroy(); deck.destroy();
+      moreIo?.disconnect(); daily.destroy(); deck.destroy();
       root.removeEventListener('click', onClick);
       unsub();
       clearInterval(tick);

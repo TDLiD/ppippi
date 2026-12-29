@@ -80,6 +80,9 @@ const wrapLon = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
 const lerpLon = (a, b, u) => a + wrapLon(b - a) * u;
 
 /** 지구본을 container 에 그린다. opts.mode='world' + opts.stops 이면 한국 확대 없이 여러 도시를 차례로 돈다. 반환: { destroy } */
+/** v6.21.0: 한 장 그리는 데 걸린 시간(ms) → 다음 장까지의 간격(ms). 약 30fps 를 넘지 않고, 느린 기기는 15fps 까지 낮춰 CPU 여유를 남긴다 */
+export const frameGap = (cost, touch = false) => Math.min(66, Math.max(touch ? 42 : 31, cost * 3));
+
 export function createGlobe(container, opts = {}) {
   const stops = Array.isArray(opts.stops) && opts.stops.length ? opts.stops : null;
   // 연출 종류: 'korea'(한반도 확대) · 'zoom'(opts.zoom 의 지역 확대 — 해안선·핀을 호출자가 준다) · 'tour'(확대 없이 도시 순회, 해안선 데이터를 못 받았을 때의 대체)
@@ -113,7 +116,8 @@ export function createGlobe(container, opts = {}) {
   let raf = 0, running = false, visible = true, t0 = performance.now(), last = t0;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('lite');
 
-  let dprCap = (navigator.hardwareConcurrency || 4) <= 4 ? 1.5 : 2; // v4.1.0: 저사양 기기는 해상도를 낮춰 부하 감소
+  const touchDev = !!window.matchMedia?.('(pointer: coarse)').matches; let lastDraw = 0; let cost = 8; // v6.21.0: 초당 약 30장이면 충분하다(끌어서 돌릴 때만 최대 속도)
+  let dprCap = touchDev || (navigator.hardwareConcurrency || 4) <= 4 ? 1.5 : 2; // v4.1.0: 저사양 기기는 해상도를 낮춰 부하 감소
   let slow = 0;
   const resize = () => {
     const r = container.getBoundingClientRect();
@@ -519,10 +523,13 @@ export function createGlobe(container, opts = {}) {
 
   function frame(now) {
     raf = 0;
-    if (!dragging && Math.abs(off) > 0.0005) off *= 0.96; else if (!dragging) off = 0;
-    if (!dragging && Math.abs(velocity) > 0.0004) { off += velocity; velocity *= 0.94; }
+    if (!dragging && now - lastDraw < frameGap(cost, touchDev)) { if (running) raf = requestAnimationFrame(frame); return; }
+    lastDraw = now;
+    if (!dragging && Math.abs(off) > 0.0005) off *= 0.92; else if (!dragging) off = 0;
+    if (!dragging && Math.abs(velocity) > 0.0004) { off += velocity * 1.9; velocity *= 0.885; }
     const tw = performance.now(); draw(now);
     // 그리는 데 오래(>24ms) 걸리는 기기는 해상도를 1배로 낮춘다(한 번만, 연속 20프레임 기준)
+    cost += ((performance.now() - tw) - cost) * 0.15; // 그리는 시간의 이동 평균 → 느린 기기일수록 간격을 넓힌다
     if (performance.now() - tw > 24) { if (++slow >= 20 && dprCap > 1) { dprCap = 1; slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
     if (running) raf = requestAnimationFrame(frame);
   }

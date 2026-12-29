@@ -74,3 +74,9 @@ export const EVENT_TEMPLATES = [
 export function rehostDraft(ev, days = 7) {
   return { t: ev.t, p: ev.p, at: Number(ev.at) + days * DAY, cap: ev.cap, i: ev.i || '', d: ev.d || '' };
 }
+/** v6.21.0 정기 모임: 같은 요일·시각의 다음 주 모임(지역 시간 기준). 2주 상한을 넘으면 null */
+export function nextWeek(form, now = Date.now()) {
+  const d = new Date(form.at); d.setDate(d.getDate() + 7);
+  const at = d.getTime();
+  return Number.isFinite(at) && at <= now + EVENTS.MAX_AHEAD_MS ? { ...form, at } : null;
+}

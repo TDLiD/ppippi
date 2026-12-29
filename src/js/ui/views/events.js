@@ -4,10 +4,11 @@ import { h, setText } from '../../utils/dom.js';
 import { store } from '../../core/state.js';
 import { actions } from '../../core/actions.js';
 import { EVENTS, INTERESTS, INTEREST_BY_ID } from '../../config/constants.js';
-import { headcount, isFull, seatsOf, relWhen, filterEvents, eventDistance, topicsOf, rehostDraft, EVENT_TEMPLATES } from '../../services/events.js';
+import { headcount, isFull, seatsOf, relWhen, filterEvents, eventDistance, topicsOf, rehostDraft, nextWeek, EVENT_TEMPLATES } from '../../services/events.js';
 import { formatDistance } from '../../utils/geo.js';
 import { t, interestLabel } from '../../i18n/index.js';
 import { setAvatar } from '../avatar.js';
+import { toast } from '../toast.js';
 import { verifiedEl } from '../verified.js';
 import { confirmSheet } from '../sheet.js';
 import { rankEvents, topicScores, isRecommendedTopic } from '../../services/evreview.js';
@@ -122,15 +123,25 @@ export function mount(root) {
       i: h('select', { class: 'select', 'aria-label': t('ev.f.topic'), dataset: { f: 'i' } }, h('option', { value: '', text: t('ev.f.noTopic') }), INTERESTS.map((x) => h('option', { value: x.id, text: `${x.icon} ${interestLabel(x.id, x.label)}` }))),
       d: h('textarea', { class: 'input', rows: 3, maxlength: EVENTS.DESC_MAX, placeholder: t('ev.f.desc'), 'aria-label': t('ev.f.desc'), dataset: { f: 'd' } }),
     };
+    const weekly = h('input', { type: 'checkbox', dataset: { f: 'weekly' } }); // v6.21.0: 다음 주 같은 시간 모임도 함께 연다(정기 모임)
     f.cap.value = String(pre?.cap || 6);
     if (pre) { f.t.value = pre.t; f.p.value = pre.p; f.i.value = pre.i || ''; f.d.value = pre.d || ''; }
     const tpl = h('div', { class: 'ev-tpl', role: 'group', 'aria-label': t('ev.tpl') }, h('small', { class: 'muted', text: t('ev.tpl') }), EVENT_TEMPLATES.map((x) => h('button', { class: 'chip', type: 'button', dataset: { tpl: x.id }, text: `${x.icon} ${t(`ev.tpl.${x.id}.t`)}`, onclick: () => { f.t.value = t(`ev.tpl.${x.id}.t`).slice(0, EVENTS.TITLE_MAX); f.d.value = t(`ev.tpl.${x.id}.d`).slice(0, EVENTS.DESC_MAX); f.i.value = x.topic; f.cap.value = String(x.cap); } })));
     const dlg = h('dialog', { class: 'sheet' }, h('div', { class: 'sheet-body' },
       h('h3', { class: 'sheet-title', text: t('ev.new') }), tpl, f.t, f.p, f.at, f.cap, f.i, f.d,
+      h('label', { class: 'chk-inline ev-weekly' }, weekly, h('span', { text: `🔁 ${t('ev.f.weekly')}` })),
       h('p', { class: 'muted small', text: t('ev.f.note') }),
       h('div', { class: 'sheet-actions' },
         h('button', { class: 'btn btn-primary btn-block', type: 'button', dataset: { act: 'ev-submit' }, text: t('ev.f.submit'), onclick: async () => {
-          const ok = await actions.eventCreate({ t: f.t.value, p: f.p.value, at: new Date(f.at.value).getTime(), cap: Number(f.cap.value), i: f.i.value, d: f.d.value });
+          const btn = dlg.querySelector('[data-act="ev-submit"]'); if (btn.disabled) return; btn.disabled = true;
+          let ok = false;
+          try {
+            const form = { t: f.t.value, p: f.p.value, at: new Date(f.at.value).getTime(), cap: Number(f.cap.value), i: f.i.value, d: f.d.value };
+            const next = weekly.checked ? nextWeek(form) : null;
+            if (weekly.checked && !next) { toast(t('ev.err.weekly'), 'error'); return; }
+            ok = await actions.eventCreate(form);
+            if (ok && next) await actions.eventCreate(next);
+          } finally { btn.disabled = false; }
           if (ok) { dlg.close(); load(); }
         } }),
         h('button', { class: 'btn btn-plain btn-block', type: 'button', text: t('common.cancel'), onclick: () => dlg.close() }))));

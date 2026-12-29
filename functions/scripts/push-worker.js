@@ -24,7 +24,7 @@ function plan({ userChats = {}, waves = {}, since }) {
     const msg = s.msgs > 0; const wv = s.waves > 0;
     const title = 'ppippi';
     const body = msg && wv ? '새 메시지와 인사가 도착했어요 · New message & hi' : msg ? '새 메시지가 도착했어요 · New message' : '누군가 인사했어요 👋 · Someone said hi';
-    const url = msg && s.msgs === 1 && !wv ? `#/chat/${s.chat}` : msg ? '#/chats' : '#/friends';
+    const url = msg && s.msgs === 1 && !wv ? `#/chat/${s.chat}` : msg ? '#/inbox' : '#/friends';
     return { uid, title, body, url, tag: 'ppippi-digest' };
   });
 }
