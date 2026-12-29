@@ -119,6 +119,7 @@ function bootMember() {
     if (stay === '/welcome') homeReq = true;
   } catch { /* 저장 불가 환경 */ }
   $('.brand')?.addEventListener('click', () => { if (store.get().phase === 'ready') homeReq = true; });
+  let peek = null;
   const router = createRouter({
     outlet: $('#view'),
     routes,
@@ -147,6 +148,7 @@ function bootMember() {
       const view = $('#view'); view.querySelector(':scope > .site-footer')?.remove();
       if (!route.fullscreen && route.path !== '/map') { const f = siteFooter(); view.append(f); requestAnimationFrame(() => { if (f.parentNode === view && view.lastElementChild !== f) view.append(f); }); } // 뷰가 나중에 내용을 덧붙여도 푸터는 맨 아래
       view.focus({ preventScroll: true });
+      peek?.route(); // v6.22.0: 새 화면의 탭 경계에서 아바타가 고개를 내민다
     },
   });
 
@@ -270,6 +272,13 @@ function bootMember() {
     const next = () => { const f = todo.shift(); if (!f) return; f().catch(() => {}); idle(next, { timeout: 4000 }); };
     idle(next, { timeout: 4000 });
   });
+  // v6.22.0: 탭 경계에서 고개 내미는 아바타(장식) — 로그인 뒤 한가할 때 불러온다. 데이터 절약 모드면 건너뜀
+  let peekAsked = false;
+  const askPeek = () => {
+    if (peekAsked || store.get().phase !== 'ready' || navigator.connection?.saveData) return;
+    peekAsked = true; setTimeout(() => import('./ui/peek.js').then((m) => { peek = m.startPeek(); }).catch(() => { peekAsked = false; }), 1200);
+  };
+  store.subscribe(['phase'], askPeek); askPeek();
   initInstall();
   startAnimGuard(); // v6.14.0: 화면 밖·반복 애니메이션 일시정지(CPU·배터리 절약)
   // v6.1.0: 열어 둔 사이 새 버전이 나오면 새로고침 안내(자동 새로고침은 입력 중인 내용을 잃을 수 있어 하지 않는다)

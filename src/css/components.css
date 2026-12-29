@@ -865,3 +865,32 @@ dialog.signup-done .sheet-msg { line-height: 1.55; }
   .page-nearby .daily-card { flex-basis: 168px; }
 }
 .ev-tpl > small { flex: none; white-space: nowrap; }
+
+/* v6.22.0 탭 경계에서 고개 내미는 아바타(ui/peek.js). 경계선 쪽만 잘라(clip-path) 뒤에서 나오는 것처럼 보이게 한다 */
+.peek { position: fixed; z-index: 2; pointer-events: none; contain: layout style; }
+.peek-side { clip-path: inset(-60px -90px -60px 0); }
+.peek-right { clip-path: inset(-60px 0 -60px -90px); }
+.peek-up { clip-path: inset(-60px -60px 0 -60px); }
+.peek-body { width: 100%; height: 100%; transition: transform .6s cubic-bezier(.45, 0, .7, .4); filter: drop-shadow(0 5px 9px rgb(10 6 34 / 32%)); }
+.peek.on .peek-body { transition: transform .95s cubic-bezier(.2, 1.25, .35, 1); }
+.peek-side .peek-body { transform: translateX(-112%) rotate(4deg); transform-origin: 20% 90%; }
+.peek-side.on .peek-body { transform: translateX(-20%) rotate(24deg); }
+.peek-right .peek-body { transform: translateX(112%) rotate(-4deg); transform-origin: 80% 90%; }
+.peek-right.on .peek-body { transform: translateX(20%) rotate(-24deg); }
+.peek-up .peek-body { transform: translateY(108%); }
+.peek-up.on .peek-body { transform: translateY(12%); }
+.peek-head { display: block; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 92%; user-select: none; }
+.peek.on .peek-head[data-move='nod'] { animation: pkNod 1.15s ease-in-out .95s 3; }
+.peek.on .peek-head[data-move='tilt'] { animation: pkTilt 1.9s ease-in-out .85s 2; }
+.peek.on .peek-head[data-move='look'] { animation: pkLook 2s ease-in-out .85s 2; }
+.peek.on .peek-head[data-move='hop'] { animation: pkHop 1.25s ease-in-out .95s 3; }
+@keyframes pkNod { 0%, 100% { transform: none; } 45% { transform: translateY(7%) scale(1.02, .95); } 70% { transform: translateY(-2%); } }
+@keyframes pkTilt { 0%, 100% { transform: none; } 25% { transform: rotate(-11deg); } 70% { transform: rotate(10deg); } }
+@keyframes pkLook { 0%, 100% { transform: perspective(420px) none; } 28% { transform: perspective(420px) rotateY(-28deg) rotate(-3deg); } 70% { transform: perspective(420px) rotateY(28deg) rotate(3deg); } }
+@keyframes pkHop { 0%, 100% { transform: none; } 35% { transform: translateY(-7%) rotate(4deg) scale(.98, 1.03); } 60% { transform: translateY(4%) rotate(-3deg) scale(1.03, .97); } }
+@media (prefers-reduced-motion: reduce) {
+  .peek .peek-body { transition: opacity .4s !important; opacity: 0; }
+  .peek.on .peek-body { opacity: 1; }
+  .peek-side .peek-body { transform: translateX(-20%) rotate(24deg); } .peek-right .peek-body { transform: translateX(20%) rotate(-24deg); } .peek-up .peek-body { transform: translateY(12%); }
+}
+@media print { .peek { display: none; } }
