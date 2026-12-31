@@ -172,7 +172,7 @@ export function mount(root) {
   let deck = null;
   if (deckAllowed()) {
     page.className = 'page deck page-dash-deck'; const foot = h('div', { class: 'deck-foot' });
-    deck = createDeck(page, { effect: 'cube', slideClass: 'page page-dash', groups: () => (mqPhone.matches ? [
+    deck = createDeck(page, { effect: 'mist', slideClass: 'page page-dash', groups: () => (mqPhone.matches ? [
       { items: [verifyBar.el, hero, tiles, quick, attCard.el] }, { items: [boltCard, todoCard] }, { items: [picksRow, trio] }, { items: [place.el, foot] }] : [
       { items: [verifyBar.el, hero, tiles, quick] }, { items: [attCard.el, boltCard] }, { items: [todoCard, picksRow] }, { items: [trio, place.el, foot] }]) });
   } else page.append(verifyBar.el, hero, attCard.el, todoCard, boltCard, tiles, quick, picksRow, trio, place.el); // v5.3.1: 날씨·뉴스 카드는 맨 아래

@@ -1,6 +1,6 @@
 // v6.23.0 자동 회전 화면(덱): 긴 페이지를 기능별 화면으로 나눠 4초마다 다음 화면이 아래에서 올라온다. 끝나면 처음으로 돌아가 계속 돈다.
 //  · effect 'stack'(첫 화면): 새 화면이 아래에서 올라와 덮고, 앞 화면은 작아지며 뒤로 물러난다
-//  · effect 'cube'(대시보드): 입체 상자가 위로 구르듯 넘어간다
+//  · effect 'mist'(대시보드): 앞 화면이 안개 속으로 흐려지고 새 화면이 안개가 걷히듯 나타난다(v6.23.1, 이전 'cube' 대체)
 //  · 멈춤: 마우스가 브라우저 안에 있을 때 / 터치·휠·키보드 조작 뒤 8초 / 글 입력 중 / 창이 열린 때 / 숨은 탭 / 일시정지 단추
 //  · 화면 높이에 다 들어가지 않는 묶음은 자동으로 여러 화면으로 나눈다(기기마다 화면 수가 다르다)
 //  · 모션 줄이기·간단 모드에서는 만들지 않는다(예전처럼 이어진 페이지)
@@ -8,7 +8,7 @@ import { h } from '../utils/dom.js';
 import { load, save } from '../utils/storage.js';
 import { t } from '../i18n/index.js';
 
-export const DWELL_MS = 4000; export const TOUCH_HOLD_MS = 8000; const ANIM_MS = 950; const TICK_MS = 200;
+export const DWELL_MS = 4000; export const TOUCH_HOLD_MS = 8000; const ANIM_MS = { stack: 900, mist: 1500 }; const TICK_MS = 200;
 
 export const deckAllowed = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && !document.documentElement.dataset.simple;
 /** 다음 화면 번호(빈 화면은 건너뛰고 끝에서 처음으로 돈다). 갈 곳이 없으면 -1 */
@@ -32,6 +32,7 @@ export function createDeck(el, { effect = 'stack', slideClass = '', groups, hold
   const dots = h('div', { class: 'deck-dots' });
   const pauseBtn = h('button', { class: 'deck-pause', type: 'button', onclick: () => { off = !off; save('deckOff', off); waited = 0; paintBar(); } });
   const bar = h('nav', { class: 'deck-bar', 'aria-label': t('deck.nav') }, pauseBtn, dots);
+  if (effect === 'mist') el.append(h('div', { class: 'deck-fog', 'aria-hidden': 'true' }));
   el.append(bar);
 
   const typing = () => { const a = document.activeElement; return !!a && el.contains(a) && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === 'INPUT' && a.type !== 'checkbox')); };
@@ -45,7 +46,7 @@ export function createDeck(el, { effect = 'stack', slideClass = '', groups, hold
     let k = 0;
     dots.replaceChildren(...slides.map((_, i) => { if (!u[i]) return null; k += 1; return h('button', { class: `deck-dot${i === cur ? ' on' : ''}`, type: 'button', 'aria-label': t('deck.go', { n: k }), 'aria-current': i === cur ? 'true' : null, onclick: () => { touchedAt = Date.now(); go(i, i >= cur ? 1 : -1); } }); }).filter(Boolean));
   }
-  const mkSlide = (g) => { const s = h('div', { class: `deck-slide ${slideClass} ${g.cls || ''}` }); s.append(...g.items); el.insertBefore(s, bar); return s; };
+  const mkSlide = (g) => { const s = h('div', { class: `deck-slide ${slideClass} ${g.cls || ''}` }); s.append(...g.items); el.insertBefore(s, el.querySelector(':scope > .deck-fog') || bar); return s; };
   const needOf = (s) => { s.style.removeProperty('--fit'); return s.scrollHeight; };
 
   /** 묶음 → 화면. 넘치는 묶음은 뒤쪽 항목부터 새 화면으로 넘긴다 */
@@ -70,19 +71,24 @@ export function createDeck(el, { effect = 'stack', slideClass = '', groups, hold
     paintBar();
   }
 
+  /** 다음 화면의 사진을 미리 받아 둔다 — 넘어온 뒤에 사진이 뒤늦게 뜨며 깜빡이지 않게 */
+  const warm = (i) => { const s = slides[i]; if (!s || s.dataset.warm) return; s.dataset.warm = '1'; s.querySelectorAll('img[loading="lazy"]').forEach((m) => { m.loading = 'eager'; }); };
+
   function go(i, dir = 1) {
     if (dead || busy || i < 0 || i === cur || !slides[i]) return false;
-    const a = slides[cur]; const b = slides[i]; busy = true; waited = 0; cur = i; b.scrollTop = 0;
-    el.style.setProperty('--dh', `${el.clientHeight}px`);
-    const d = dir > 0 ? 'up' : 'down'; a.classList.add(`out-${d}`); b.classList.add('is-on', `in-${d}`); paintBar();
-    setTimeout(() => { a.classList.remove('is-on', `out-${d}`); b.classList.remove(`in-${d}`); busy = false; }, ANIM_MS);
+    const a = slides[cur]; const b = slides[i]; busy = true; waited = 0; cur = i; b.scrollTop = 0; warm(i);
+    const d = dir > 0 ? 'up' : 'down'; a.classList.add(`out-${d}`); b.classList.add('is-on', `in-${d}`); el.classList.add('moving'); paintBar();
+    // 새 화면의 애니메이션이 실제로 끝난 뒤 정리한다(느린 기기에서 중간에 끊겨 튀지 않게). 신호가 안 오면 시간으로 마무리
+    let ft = 0;
+    const end = (e) => { if (e && e.target !== b) return; clearTimeout(ft); b.removeEventListener('animationend', end); a.classList.remove('is-on', `out-${d}`); b.classList.remove(`in-${d}`); el.classList.remove('moving'); busy = false; };
+    b.addEventListener('animationend', end); ft = setTimeout(end, ANIM_MS[effect] + 700);
     return true;
   }
   const step = (dir) => go(nextIndex(cur, dir, usable()), dir);
 
   const timer = setInterval(() => {
     if (paused()) { waited = 0; return; } // 멈췄다가 풀리면 다시 4초를 채운다
-    if (busy) return; waited += TICK_MS; if (waited >= DWELL_MS) step(1);
+    if (busy) return; waited += TICK_MS; if (waited === 1000) warm(nextIndex(cur, 1, usable())); if (waited >= DWELL_MS) step(1);
   }, TICK_MS);
 
   // ── 조작 ── 마우스가 브라우저 안에 있으면 멈추고, 밖으로 나가면 다시 돈다
@@ -95,7 +101,7 @@ export function createDeck(el, { effect = 'stack', slideClass = '', groups, hold
     if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || !slides[cur]) return;
     const now = Date.now(); const idle = now - wheelAt > 160; wheelAt = now; touchedAt = now; const dir = e.deltaY > 0 ? 1 : -1;
     if (!busy && room(dir)) { wheelLock = now + 250; return; } // 화면 안에 더 볼 내용이 있으면 먼저 스크롤
-    e.preventDefault(); if (!busy && now > wheelLock && (idle || now > wheelLock + 900) && Math.abs(e.deltaY) > 4) { wheelLock = now + ANIM_MS; step(dir); }
+    e.preventDefault(); if (!busy && now > wheelLock && (idle || now > wheelLock + 900) && Math.abs(e.deltaY) > 4) { wheelLock = now + ANIM_MS[effect]; step(dir); }
   };
   let ts = null;
   const onTs = (e) => { touchedAt = Date.now(); const p = e.touches[0]; ts = e.touches.length === 1 && !e.target.closest('canvas, input, textarea, select') ? { x: p.clientX, y: p.clientY, up: !room(1), down: !room(-1) } : null; };
