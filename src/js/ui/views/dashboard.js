@@ -16,6 +16,7 @@ import { createPlaceInfo } from '../components/place-info.js';
 import { buildTodo } from '../../services/todo.js';
 import { boltPick, boltWhen } from '../../services/bolt.js';
 import { createAttendCard } from '../components/attendance-card.js';
+import { createDeck, deckAllowed } from '../deck.js';
 import { createVerifyBanner } from '../components/verify-banner.js';
 import { maskText, maskEnabled } from '../../services/profanity.js';
 import { parseM } from '../../services/plan.js';
@@ -166,7 +167,15 @@ export function mount(root) {
   paintFold(); mqPhone.addEventListener?.('change', paintFold);
 
   const verifyBar = createVerifyBanner(); // v6.12.0: 이메일 가입 후 인증 전에만 보이는 안내 띠
-  page.append(verifyBar.el, hero, attCard.el, todoCard, boltCard, tiles, quick, h('div', { class: 'dash-grid' }, picksBox), h('div', { class: 'dash-trio' }, actCard, safeCard, profCard), place.el); // v5.3.1: 날씨·뉴스 카드는 맨 아래
+  // v6.23.0: 기능별 화면으로 나눠 자동으로 넘긴다(① 오늘·내 주변 ② 출석·번개 ③ 할 일·추천 ④ 활동·안전·프로필·위치 정보). 모션 줄이기·간단 모드면 예전처럼 한 페이지
+  const picksRow = h('div', { class: 'dash-grid' }, picksBox); const trio = h('div', { class: 'dash-trio' }, actCard, safeCard, profCard);
+  let deck = null;
+  if (deckAllowed()) {
+    page.className = 'page deck page-dash-deck'; const foot = h('div', { class: 'deck-foot' });
+    deck = createDeck(page, { effect: 'cube', slideClass: 'page page-dash', groups: () => (mqPhone.matches ? [
+      { items: [verifyBar.el, hero, tiles, quick, attCard.el] }, { items: [boltCard, todoCard] }, { items: [picksRow, trio] }, { items: [place.el, foot] }] : [
+      { items: [verifyBar.el, hero, tiles, quick] }, { items: [attCard.el, boltCard] }, { items: [todoCard, picksRow] }, { items: [trio, place.el, foot] }]) });
+  } else page.append(verifyBar.el, hero, attCard.el, todoCard, boltCard, tiles, quick, picksRow, trio, place.el); // v5.3.1: 날씨·뉴스 카드는 맨 아래
 
   // ───────── 렌더 ─────────
   const sigs = {};
@@ -341,5 +350,5 @@ export function mount(root) {
   paint(); loadEvents(); actions.attendLoad();
   const tick = setInterval(() => { sigs.greet = ''; sigs.act = ''; paint(); }, 60000); // 인사말(시간대)·'n분 전' 표기 갱신
   const unLoc = store.subscribe(['me'], () => loadEvents());
-  return { unmount() { unWx(); mqPhone.removeEventListener?.('change', paintFold); dead = true; clearInterval(tick); un(); unAtt(); verifyBar.destroy(); unLoc(); picks.destroy?.(); place.destroy(); } };
+  return { unmount() { deck?.destroy(); unWx(); mqPhone.removeEventListener?.('change', paintFold); dead = true; clearInterval(tick); un(); unAtt(); verifyBar.destroy(); unLoc(); picks.destroy?.(); place.destroy(); } };
 }

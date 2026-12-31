@@ -9,6 +9,7 @@ import { STEPS_DEFS, STEPS_ART } from '../steps-art.js';
 import { flagOf, detectCountry, detectCountryByTz } from '../../utils/country.js';
 import { countryName, fetchWeather } from '../../services/placeinfo.js';
 import { mountWeatherFx } from '../weather-fx.js';
+import { createDeck, deckAllowed } from '../deck.js';
 import { preloadSocial } from '../../services/social-sdk.js';
 import { resolveGlobeTarget, buildTour } from '../../utils/globe-target.js';
 import { buildRegion, pinsFor, zoomable } from '../../utils/region-map.js';
@@ -44,6 +45,7 @@ export function mount(root) {
   let stopOrbit = null;
   let slowTimer = 0;
   let unPgAll = null;
+  let startDeck = null;
   let unPgType = null;
   let idleH = null; let unHome = null; let unMe = null; let unMq = null; let unSteps = null;
   const wrap = h('section', { class: 'page welcome' });
@@ -137,7 +139,15 @@ export function mount(root) {
         c.addEventListener('pointerleave', () => { c.classList.remove('tilt'); c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); });
       });
     }
-    wrap.append(h('div', { class: 'wl wl-a' }, heroBlock, pgCard), panel, h('div', { class: 'wl wl-b' }, globeFig), stepsEl);
+    // v6.23.0: 기능별 화면으로 나눠 자동으로 넘긴다. 프로필 만들기 중이거나 모션 줄이기·간단 모드면 예전처럼 한 페이지
+    if (s.phase !== 'needProfile' && deckAllowed()) {
+      const foot = h('div', { class: 'deck-foot' });
+      startDeck = () => createDeck(wrap, { effect: 'stack', slideClass: 'ws',
+        groups: () => (innerWidth >= 1180 ? [{ items: [heroBlock, pgCard, globeFig, panel], cls: 'ws-login', keep: true }, { items: [stepsEl, foot] }]
+          : innerWidth >= 640 ? [{ items: [heroBlock, pgCard, panel], cls: 'ws-login', keep: true }, { items: [globeFig, stepsEl, foot] }]
+            : [{ items: [heroBlock, panel] }, { items: [globeFig, pgCard] }, { items: [stepsEl, foot] }]),
+        hold: () => !['home', 'member'].includes(panel.dataset.mode) || !!panel.querySelector('#agree:checked') }); // 로그인·가입하는 중에는 넘기지 않는다
+    } else wrap.append(h('div', { class: 'wl wl-a' }, heroBlock, pgCard), panel, h('div', { class: 'wl wl-b' }, globeFig), stepsEl);
     // v5.2.2: 무거운 3D(지구본 캔버스·카드 궤도)는 첫 화면이 그려지고 입력이 가능해진 뒤로 미룬다(저사양 폰에서 탭 반응 지연 방지)
     // v6.4.0: 방문자 위치/국가에 맞춰 지구본 시작 지점을 정한다 — 한국이면 기존 한반도 확대 연출, 그 밖의 나라는 그 나라 도시에서 시작해 세계 도시를 순회한다.
     // 위치는 홈이 그려진 뒤 늦게 잡힐 수 있어서, 처음에 위치 없이 시작했다면 위치가 감지되는 순간 한 번만 다시 맞춘다
@@ -399,9 +409,10 @@ export function mount(root) {
     } else go('home');
   }
   root.append(wrap);
+  const deck = startDeck?.();
   // v6.21.0: 프로필 만들기 칸이 화면 아래에 있으면(태블릿 세로 등) 그 자리로 옮겨 준다
   if (s.phase === 'needProfile') requestAnimationFrame(() => { const p = wrap.querySelector('.panel[data-mode="profile"]'); if (p && p.getBoundingClientRect().top > innerHeight * 0.45) p.scrollIntoView({ block: 'start' }); });
   if (isInviteVisit() && s.phase !== 'ready') { try { if (!sessionStorage.getItem('ppippi.invSeen')) { sessionStorage.setItem('ppippi.invSeen', '1'); setTimeout(() => toast(t('inv.welcome'), 'ok', 6000), 800); } } catch { /* 무시 */ } } // v6.1.0: 초대 링크로 온 사람에게 환영 안내
   const bgm = createBgm({ loggedIn: s.phase === 'ready' }); root.append(bgm.el); // v6.0.11: 배경음악(음원이 있을 때만 버튼 표시)
-  return { unmount() { unWx(); bgm.destroy(); try { unPgAll?.(); unPgType?.(); } catch { /* 무시 */ } clearTimeout(slowTimer); unHome?.(); unSteps?.(); unMe?.(); unMe = null; unMq?.(); unMq = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
+  return { unmount() { deck?.destroy(); unWx(); bgm.destroy(); try { unPgAll?.(); unPgType?.(); } catch { /* 무시 */ } clearTimeout(slowTimer); unHome?.(); unSteps?.(); unMe?.(); unMe = null; unMq?.(); unMq = null; if (idleH) { idleH.idle ? cancelIdleCallback(idleH.id) : clearTimeout(idleH.id); idleH = null; } globe?.destroy(); globe = null; stopOrbit?.(); stopOrbit = null; } };
 }

@@ -146,7 +146,9 @@ function bootMember() {
         else a.removeAttribute('aria-current');
       }
       const view = $('#view'); view.querySelector(':scope > .site-footer')?.remove();
-      if (!route.fullscreen && route.path !== '/map') { const f = siteFooter(); view.append(f); requestAnimationFrame(() => { if (f.parentNode === view && view.lastElementChild !== f) view.append(f); }); } // 뷰가 나중에 내용을 덧붙여도 푸터는 맨 아래
+      const deckFoot = view.querySelector('.deck-foot'); // v6.23.0: 자동 회전 화면에서는 마지막 화면 안에 푸터를 넣는다
+      if (deckFoot) deckFoot.replaceChildren(siteFooter());
+      else if (!route.fullscreen && route.path !== '/map') { const f = siteFooter(); view.append(f); requestAnimationFrame(() => { if (f.parentNode === view && view.lastElementChild !== f) view.append(f); }); } // 뷰가 나중에 내용을 덧붙여도 푸터가 맨 아래
       view.focus({ preventScroll: true });
       peek?.route(); // v6.22.0: 새 화면의 탭 경계에서 아바타가 고개를 내민다
     },

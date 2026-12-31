@@ -1,0 +1,68 @@
+/* v6.23.0 자동 회전 화면(ui/deck.js) */
+.view.has-deck { overflow: hidden; display: block; }
+.view.has-deck > .site-footer { display: none; }
+.deck.page { display: block !important; position: relative; height: 100%; max-width: none !important; width: 100%; margin: 0 !important; padding: 0 !important; overflow: hidden; overflow: clip; perspective: 1500px; }
+.deck-slide { position: absolute; inset: 0 0 42px; max-width: none; margin: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; visibility: hidden; transform: translateY(130%); align-content: safe center !important; grid-auto-rows: max-content; }
+.deck-slide > * { zoom: var(--fit, 1); }
+.deck-slide.is-on { visibility: visible; transform: none; }
+.deck-foot { order: 99 !important; grid-column: 1 / -1; align-self: end; min-width: 0; }
+.deck-foot .site-footer { margin: 0; padding-bottom: 6px; }
+/* 아래 가운데: 일시정지 + 화면 점 */
+.deck-bar { position: absolute; z-index: 6; left: 50%; bottom: 5px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 0 8px 0 2px; height: 32px; border-radius: 999px; background: rgb(20 14 44 / 72%); border: 1px solid rgb(255 255 255 / 20%); }
+.deck-bar[hidden] { display: none; }
+.deck-dots { display: flex; }
+.deck-bar button { appearance: none; border: 0; background: none; color: #fff; cursor: pointer; padding: 0; height: 32px; }
+.deck-pause { width: 34px; font-size: 12px; line-height: 1; }
+.deck-dot { width: 24px; display: grid; place-items: center; }
+.deck-dot::before { content: ''; width: 8px; height: 8px; border-radius: 99px; background: rgb(255 255 255 / 45%); transition: width .3s, background .3s; }
+.deck-dot.on::before { width: 20px; background: #ff7ac0; }
+.deck-bar button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; border-radius: 99px; }
+
+/* 효과 1 — 첫 화면 'stack': 새 화면이 아래에서 올라와 덮고, 앞 화면은 뒤로 물러난다 */
+.deck-stack .in-up { z-index: 2; animation: dkStackIn .9s cubic-bezier(.2, .85, .25, 1) both; }
+.deck-stack .out-up { z-index: 1; animation: dkStackOut .75s cubic-bezier(.4, 0, .6, 1) both; }
+.deck-stack .in-down { z-index: 1; animation: dkStackOut .85s cubic-bezier(.2, .8, .3, 1) reverse both; }
+.deck-stack .out-down { z-index: 2; animation: dkStackIn .75s cubic-bezier(.4, 0, .7, .4) reverse both; }
+@keyframes dkStackIn { from { transform: translateY(104%) scale(.96); opacity: .4; } 55% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes dkStackOut { from { transform: none; opacity: 1; } 60% { opacity: 0; } to { transform: translateY(-9%) scale(.8); opacity: 0; } }
+/* 효과 2 — 대시보드 'cube': 입체 상자가 위로 구른다 */
+.deck-cube .deck-slide { transform-origin: 50% 50% calc(var(--dh, 700px) / -2); backface-visibility: hidden; }
+.deck-cube .in-up { animation: dkCubeIn .93s cubic-bezier(.55, .05, .25, 1) both; }
+.deck-cube .out-up { animation: dkCubeOut .93s cubic-bezier(.55, .05, .25, 1) both; }
+.deck-cube .in-down { animation: dkCubeOut .93s cubic-bezier(.75, 0, .45, .95) reverse both; }
+.deck-cube .out-down { animation: dkCubeIn .93s cubic-bezier(.75, 0, .45, .95) reverse both; }
+@keyframes dkCubeIn { from { transform: rotateX(-90deg); opacity: .25; } to { transform: rotateX(0); opacity: 1; } }
+@keyframes dkCubeOut { from { transform: rotateX(0); opacity: 1; } to { transform: rotateX(90deg); opacity: .25; } }
+
+/* 첫 화면 배치 */
+.page.welcome.deck .auth-panel { position: relative; }
+.page.welcome.deck .globe-canvas { border-radius: 28px; }
+.page.welcome.deck .ws { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 10px 14px; justify-items: stretch; }
+.page.welcome.deck .ws > * { grid-area: auto; min-width: 0; }
+.page.welcome.deck .ws > .globe-fig { justify-self: center; width: min(100%, 440px, 56vh); }
+.page.welcome.deck .ws > .pg-card { width: 100%; max-width: 420px; justify-self: center; }
+.page.welcome.deck .ws > .hero { width: 100%; }
+@media (min-width: 640px) {
+  .page.welcome.deck .ws { padding: 14px 24px; gap: 18px 24px; }
+  .page.welcome.deck .ws-login { grid-template-columns: minmax(0, 1fr) minmax(300px, 370px); justify-content: center; align-items: center; }
+  .page.welcome.deck .ws-login > .hero { grid-column: 1 / -1; }
+}
+@media (min-width: 1180px) {
+  .page.welcome.deck .ws { padding: 14px max(24px, calc((100% - 1512px) / 2)); }
+  .page.welcome.deck .ws-login { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) minmax(300px, 370px); column-gap: 28px; }
+  .page.welcome.deck .ws-login > .globe-fig { width: clamp(380px, calc(100vh - 460px), 560px); }
+}
+/* 4단계 카드가 한 화면을 쓰므로 PC 에서는 그림을 크게(세로 카드) */
+@media (min-width: 1100px) and (min-height: 740px) {
+  .deck .step-in { flex-direction: column; align-items: stretch; }
+  .deck .step-art { flex: none; border-radius: 22px 22px 0 0; aspect-ratio: auto; height: clamp(250px, calc(100vh - 500px), 470px); }
+  .deck .step-tx { display: grid; padding: 8px 18px 18px; }
+  .deck .step-no { margin-bottom: 0; }
+}
+/* 낮은 PC 화면: 인사 영역을 줄여 한 화면에 */
+@media (min-width: 1000px) and (max-height: 780px) { .deck .dash-hero { min-height: 0; padding-block: 18px; } .deck .dash-radar { max-width: 46vh; } }
+/* 대시보드 배치: 화면마다 기존 .page-dash 격자를 그대로 쓴다 */
+.deck.page-dash-deck .deck-slide { padding-bottom: 8px; }
+@media (max-width: 639.98px) { .deck.page-dash-deck .deck-slide { padding-top: 8px; gap: 10px; } .deck-foot .site-footer { padding-top: 10px; } .deck-foot .sf-about, .deck-foot .sf-qr { display: none; } }
+@media (max-width: 699px) { .deck.page-dash-deck .deck-slide { display: grid; grid-template-columns: minmax(0, 1fr); } .deck.page-dash-deck .deck-slide > * { grid-column: 1 / -1 !important; } }
+.app .view.has-deck ~ .peek { z-index: 7; }

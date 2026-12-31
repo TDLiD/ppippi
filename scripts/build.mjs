@@ -39,13 +39,13 @@ export async function runBuild({ quiet = false } = {}) {
   const jsBytes = outs.reduce((a, [, o]) => a + o.bytes, 0);
   log(`JS  ${outs.length}개 조각, 합계 ${kb(jsBytes)} (엔트리 ${kb(entry[1].bytes)})`);
 
-  // 2) CSS — 원래 적용 순서(tokens, layout, components, premium, tabs, landing, dashboard, trust, footer)를 그대로 유지하는 5묶음
+  // 2) CSS — 원래 적용 순서(tokens, layout, components, premium, tabs, landing, dashboard, trust, footer, deck)를 그대로 유지하는 5묶음
   const GROUPS = [
     ['a', ['tokens', 'layout', 'components', 'premium'], 'core'],
     ['t', ['tabs'], 'app'],
     ['l', ['landing'], 'landing'],
     ['d', ['dashboard'], 'app'],
-    ['z', ['trust', 'footer'], 'core'],
+    ['z', ['trust', 'footer', 'deck'], 'core'],
   ];
   mkdirSync(join(OUT, 'css'), { recursive: true });
   const cssFiles = [];
