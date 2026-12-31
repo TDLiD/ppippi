@@ -1,5 +1,6 @@
 // 지도 화면: Leaflet 을 이 화면에 들어올 때만 지연 로딩. 캔버스 렌더러 + 마커 재사용 + 개수 상한.
 // 타일: OpenStreetMap 공개 타일 서버(소규모/개발용). 트래픽이 늘면 전용 타일 제공자로 교체 (docs/ROADMAP.md).
+import { createMapFog } from '../map-fog.js';
 import { qlineEl } from '../qline.js';
 import { parseQ } from '../../services/qcard.js';
 import { h } from '../../utils/dom.js';
@@ -34,6 +35,7 @@ export async function mount(root) {
   const hint = h('div', { class: 'map-hint', text: t('map.loading') });
   holder.append(mapEl, hint, h('div', { class: 'map-titlechip', 'aria-hidden': 'true' }, h('span', { class: 'mb-dot' }), h('strong', { text: t('hero.map.t') }), h('small', { text: t('hero.map.s') })));
   root.append(holder);
+  const fog = createMapFog(mapEl); // v6.24.0: 안개 속에서 나타나는 지도
 
   let dead = false;
   let map = null;
@@ -45,6 +47,7 @@ export async function mount(root) {
       loadScript(LEAFLET.js),
     ]);
   } catch {
+    fog.destroy();
     hint.replaceChildren(
       h('p', { text: t('map.failed') }),
       h('a', { class: 'btn btn-soft', href: '#/nearby', text: t('map.toList') }),
@@ -75,7 +78,7 @@ export async function mount(root) {
   const layerBtns = {};
   function setBase(k) {
     baseLayers.forEach((l) => l.remove());
-    baseKey = k; baseLayers = BASES[k](); baseLayers.forEach((l, i) => { l.addTo(map); l.setZIndex?.(i); });
+    baseKey = k; baseLayers = BASES[k](); baseLayers.forEach((l, i) => { l.addTo(map); l.setZIndex?.(i); }); baseLayers[0].once('load', () => fog.ready());
     mapEl.dataset.base = k;
     for (const [id, b] of Object.entries(layerBtns)) { b.classList.toggle('on', id === k); b.setAttribute('aria-pressed', String(id === k)); }
     try { localStorage.setItem('ppippi-map-base', k); } catch { /* 무시 */ }
@@ -301,7 +304,7 @@ export async function mount(root) {
   const paintFlt = () => { fltOff.hidden = isDefaultFilters(store.get().filters); };
   paintFlt(); const unsubFlt = store.subscribe(['filters'], paintFlt);
   holder.append(h('div', { class: 'map-layers', role: 'group', 'aria-label': t('map.layer') }, [['map', '🗺', t('map.layer.map')], ['sat', '🛰', t('map.layer.sat')], ['dark', '🌙', t('map.layer.dark')]].map(([k, ic, lb]) => {
-    const b = h('button', { type: 'button', class: 'ml-btn', title: lb, 'aria-label': lb, onclick: () => setBase(k) }, h('span', { 'aria-hidden': 'true', text: ic }), h('small', { text: lb }));
+    const b = h('button', { type: 'button', class: 'ml-btn', title: lb, 'aria-label': lb, onclick: () => { if (k === baseKey) return; fog.replay(); setBase(k); } }, h('span', { 'aria-hidden': 'true', text: ic }), h('small', { text: lb }));
     layerBtns[k] = b; return b;
   })));
   setBase(baseKey);
@@ -310,6 +313,7 @@ export async function mount(root) {
   return {
     unmount() {
       dead = true;
+      fog.destroy();
       unsub();
       unsubBadge();
       unsubScale();

@@ -1,5 +1,5 @@
 // v6.23.0 자동 회전 화면(덱): 긴 페이지를 기능별 화면으로 나눠 4초마다 다음 화면이 아래에서 올라온다. 끝나면 처음으로 돌아가 계속 돈다.
-//  · effect 'stack'(첫 화면): 새 화면이 아래에서 올라와 덮고, 앞 화면은 작아지며 뒤로 물러난다
+//  · effect 'neon'(첫 화면): 네온 수평선이 아래에서 위로 지나가며 새 화면을 드러낸다(v6.24.0, 이전 'stack' 대체)
 //  · effect 'mist'(대시보드): 앞 화면이 안개 속으로 흐려지고 새 화면이 안개가 걷히듯 나타난다(v6.23.1, 이전 'cube' 대체)
 //  · 멈춤: 마우스가 브라우저 안에 있을 때 / 터치·휠·키보드 조작 뒤 8초 / 글 입력 중 / 창이 열린 때 / 숨은 탭 / 일시정지 단추
 //  · 화면 높이에 다 들어가지 않는 묶음은 자동으로 여러 화면으로 나눈다(기기마다 화면 수가 다르다)
@@ -8,7 +8,7 @@ import { h } from '../utils/dom.js';
 import { load, save } from '../utils/storage.js';
 import { t } from '../i18n/index.js';
 
-export const DWELL_MS = 4000; export const TOUCH_HOLD_MS = 8000; const ANIM_MS = { stack: 900, mist: 1500 }; const TICK_MS = 200;
+export const DWELL_MS = 4000; export const TOUCH_HOLD_MS = 8000; const ANIM_MS = { neon: 1300, mist: 1500 }; const TICK_MS = 200;
 
 export const deckAllowed = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && !document.documentElement.dataset.simple;
 /** 다음 화면 번호(빈 화면은 건너뛰고 끝에서 처음으로 돈다). 갈 곳이 없으면 -1 */
@@ -25,14 +25,14 @@ export const fitZoom = (need, avail, min = 0.88) => (need <= avail || avail <= 0
  * @param groups () => [{ items: Element[], cls?: string, keep?: boolean }] — 지금 화면 폭에 맞는 기능별 묶음
  * @param hold   () => boolean — 추가 멈춤 조건
  */
-export function createDeck(el, { effect = 'stack', slideClass = '', groups, hold = () => false } = {}) {
+export function createDeck(el, { effect = 'neon', slideClass = '', groups, hold = () => false } = {}) {
   const view = el.parentElement; let slides = []; let cur = 0; let busy = false; let dead = false;
   let mouseIn = false; let touchedAt = 0; let waited = 0; let off = load('deckOff', false) === true; let lastW = 0; const born = Date.now(); let seen = new WeakMap();
   el.classList.add('deck', `deck-${effect}`); view.classList.add('has-deck');
   const dots = h('div', { class: 'deck-dots' });
   const pauseBtn = h('button', { class: 'deck-pause', type: 'button', onclick: () => { off = !off; save('deckOff', off); waited = 0; paintBar(); } });
   const bar = h('nav', { class: 'deck-bar', 'aria-label': t('deck.nav') }, pauseBtn, dots);
-  if (effect === 'mist') el.append(h('div', { class: 'deck-fog', 'aria-hidden': 'true' }));
+  el.append(h('div', { class: effect === 'mist' ? 'deck-veil deck-fog' : 'deck-veil deck-neonline', 'aria-hidden': 'true' }));
   el.append(bar);
 
   const typing = () => { const a = document.activeElement; return !!a && el.contains(a) && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === 'INPUT' && a.type !== 'checkbox')); };
@@ -46,7 +46,7 @@ export function createDeck(el, { effect = 'stack', slideClass = '', groups, hold
     let k = 0;
     dots.replaceChildren(...slides.map((_, i) => { if (!u[i]) return null; k += 1; return h('button', { class: `deck-dot${i === cur ? ' on' : ''}`, type: 'button', 'aria-label': t('deck.go', { n: k }), 'aria-current': i === cur ? 'true' : null, onclick: () => { touchedAt = Date.now(); go(i, i >= cur ? 1 : -1); } }); }).filter(Boolean));
   }
-  const mkSlide = (g) => { const s = h('div', { class: `deck-slide ${slideClass} ${g.cls || ''}` }); s.append(...g.items); el.insertBefore(s, el.querySelector(':scope > .deck-fog') || bar); return s; };
+  const mkSlide = (g) => { const s = h('div', { class: `deck-slide ${slideClass} ${g.cls || ''}` }); s.append(...g.items); el.insertBefore(s, el.querySelector(':scope > .deck-veil') || bar); return s; };
   const needOf = (s) => { s.style.removeProperty('--fit'); return s.scrollHeight; };
 
   /** 묶음 → 화면. 넘치는 묶음은 뒤쪽 항목부터 새 화면으로 넘긴다 */
@@ -77,10 +77,10 @@ export function createDeck(el, { effect = 'stack', slideClass = '', groups, hold
   function go(i, dir = 1) {
     if (dead || busy || i < 0 || i === cur || !slides[i]) return false;
     const a = slides[cur]; const b = slides[i]; busy = true; waited = 0; cur = i; b.scrollTop = 0; warm(i);
-    const d = dir > 0 ? 'up' : 'down'; a.classList.add(`out-${d}`); b.classList.add('is-on', `in-${d}`); el.classList.add('moving'); paintBar();
+    const d = dir > 0 ? 'up' : 'down'; a.classList.add(`out-${d}`); b.classList.add('is-on', `in-${d}`); el.classList.add('moving', `mv-${d}`); paintBar();
     // 새 화면의 애니메이션이 실제로 끝난 뒤 정리한다(느린 기기에서 중간에 끊겨 튀지 않게). 신호가 안 오면 시간으로 마무리
     let ft = 0;
-    const end = (e) => { if (e && e.target !== b) return; clearTimeout(ft); b.removeEventListener('animationend', end); a.classList.remove('is-on', `out-${d}`); b.classList.remove(`in-${d}`); el.classList.remove('moving'); busy = false; };
+    const end = (e) => { if (e && e.target !== b) return; clearTimeout(ft); b.removeEventListener('animationend', end); a.classList.remove('is-on', `out-${d}`); b.classList.remove(`in-${d}`); el.classList.remove('moving', `mv-${d}`); busy = false; };
     b.addEventListener('animationend', end); ft = setTimeout(end, ANIM_MS[effect] + 700);
     return true;
   }

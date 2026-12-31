@@ -142,7 +142,7 @@ export function mount(root) {
     // v6.23.0: 기능별 화면으로 나눠 자동으로 넘긴다. 프로필 만들기 중이거나 모션 줄이기·간단 모드면 예전처럼 한 페이지
     if (s.phase !== 'needProfile' && deckAllowed()) {
       const foot = h('div', { class: 'deck-foot' });
-      startDeck = () => createDeck(wrap, { effect: 'stack', slideClass: 'ws',
+      startDeck = () => createDeck(wrap, { effect: 'neon', slideClass: 'ws',
         groups: () => (innerWidth >= 1180 ? [{ items: [heroBlock, pgCard, globeFig, panel], cls: 'ws-login', keep: true }, { items: [stepsEl, foot] }]
           : innerWidth >= 640 ? [{ items: [heroBlock, pgCard, panel], cls: 'ws-login', keep: true }, { items: [globeFig, stepsEl, foot] }]
             : [{ items: [heroBlock, panel] }, { items: [globeFig, pgCard] }, { items: [stepsEl, foot] }]),
